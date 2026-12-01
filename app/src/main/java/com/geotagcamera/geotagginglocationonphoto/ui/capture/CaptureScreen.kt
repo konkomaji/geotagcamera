@@ -68,11 +68,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -124,6 +126,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -181,6 +184,9 @@ private val MAX_CAPTURE_16_9 = Size(4032, 2268)
 
 /** Zoom chip + shutter row, with breathing room. The frame shrinks before these do. */
 private val MIN_CONTROLS_HEIGHT = 196.dp
+
+/** Space kept above and below the measured controls in portrait. */
+private val CONTROLS_BREATHING = 16.dp
 
 @Composable
 fun CaptureScreen(
@@ -451,6 +457,10 @@ private fun CameraContent(
             .addUseCase(preview)
             .addUseCase(imageCapture)
             .build()
+        // Drop the old camera first: while the session is closing (the phone
+        // maker's Night/HDR extensions can take long to close), taps, pinch and
+        // exposure must not call into it, or the UI thread waits on it (ANR).
+        camera = null
         val result = runCatching {
             bound.unbindFrom(p)
             p.bindToLifecycle(lifecycleOwner, selector, group).also { bound.set(preview, imageCapture) }
@@ -506,7 +516,7 @@ private fun CameraContent(
     fun applyZoom(target: Float) {
         val clamped = target.coerceIn(minZoom, maxZoom)
         zoomRatio = clamped
-        camera?.cameraControl?.setZoomRatio(clamped)
+        camera?.let { runCatching { it.cameraControl.setZoomRatio(clamped) } }
     }
 
     val onShutter: () -> Unit = {
@@ -553,7 +563,7 @@ private fun CameraContent(
                 exposureVisibleAt = System.currentTimeMillis()
                 camera?.let { cam ->
                     val point = previewView.meteringPointFactory.createPoint(offset.x, offset.y)
-                    cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
+                    runCatching { cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build()) }
                 }
             },
             onPinch = { factor -> applyZoom(zoomRatio * factor) },
@@ -565,7 +575,7 @@ private fun CameraContent(
                     onChange = { i ->
                         exposureIndex = i
                         exposureVisibleAt = System.currentTimeMillis()
-                        camera?.cameraControl?.setExposureCompensationIndex(i)
+                        camera?.let { runCatching { it.cameraControl.setExposureCompensationIndex(i) } }
                     }
                 )
             },
@@ -642,7 +652,13 @@ private fun CameraContent(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 ) {
                     val ratio = viewfinderRatio(aspect, landscape = false)
-                    val roomForFrame = maxHeight - MIN_CONTROLS_HEIGHT
+                    // The controls' real height depends on the phone (the mode row only
+                    // shows when the camera has native modes) and on the font size, so
+                    // it is measured, and the frame gives way rather than the shutter.
+                    val density = LocalDensity.current
+                    var controlsNeed by remember { mutableStateOf(MIN_CONTROLS_HEIGHT) }
+                    val controlsRoom = maxOf(MIN_CONTROLS_HEIGHT, controlsNeed + CONTROLS_BREATHING)
+                    val roomForFrame = (maxHeight - controlsRoom).coerceAtLeast(0.dp)
                     val targetHeight = if (ratio == null) roomForFrame else minOf(maxWidth / ratio, roomForFrame)
                     val targetWidth = if (ratio == null) maxWidth else minOf(maxWidth, targetHeight * ratio)
                     // The frame grows or shrinks from the top edge, the way the stock camera does it.
@@ -655,7 +671,12 @@ private fun CameraContent(
                             contentAlignment = Alignment.TopCenter
                         ) { viewfinder(Modifier.size(frameWidth, frameHeight)) }
                         Column(
-                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                // Measure at natural height (never squeezed), centred in the room left.
+                                .wrapContentHeight(unbounded = true)
+                                .onSizeChanged { controlsNeed = with(density) { it.height.toDp() } },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
                         ) {
@@ -1132,7 +1153,8 @@ private fun ThumbnailControl(lastCaptureUri: String?, onClick: () -> Unit, rotat
 private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(76.dp)
+            // Fixed touch target: a tight parent must never shrink the shutter.
+            .requiredSize(76.dp)
             .graphicsLayer {
                 val s = scale()
                 scaleX = s; scaleY = s

@@ -27,6 +27,14 @@ class CapturePreferences(private val context: Context) {
         val ACTIVE_PROJECT = longPreferencesKey("active_project_id")
         val NOTE = stringPreferencesKey("capture_note")
         val FLASH = intPreferencesKey("flash_mode")
+        val COPY_FOLDER = stringPreferencesKey("copy_folder_uri")
+    }
+
+    /** Tree Uri of a folder (an SD card, say) that every saved photo is also copied to, or null. */
+    val copyFolder: Flow<String?> = context.captureDataStore.data.map { it[Keys.COPY_FOLDER]?.takeIf { s -> s.isNotBlank() } }
+
+    suspend fun setCopyFolder(uri: String?) {
+        context.captureDataStore.edit { if (uri == null) it.remove(Keys.COPY_FOLDER) else it[Keys.COPY_FOLDER] = uri }
     }
 
     val activeProjectId: Flow<Long?> = context.captureDataStore.data.map { it[Keys.ACTIVE_PROJECT]?.takeIf { id -> id > 0 } }

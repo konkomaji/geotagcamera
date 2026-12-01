@@ -6,6 +6,7 @@ import android.content.IntentSender
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import java.io.File
 
@@ -75,6 +76,23 @@ object MediaStoreImageSaver {
         }
         return context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
     }
+
+    /**
+     * Writes a copy of [sourceFile] into the folder the user picked (a tree Uri
+     * from the system folder picker, so it can be an SD card). Returns false
+     * if the folder is gone, unwritable or full; the photo is already safe in
+     * the gallery, so callers only tell the user.
+     */
+    fun copyToFolder(context: Context, treeUri: Uri, sourceFile: File, displayName: String): Boolean = runCatching {
+        val resolver = context.contentResolver
+        val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
+        val doc = DocumentsContract.createDocument(resolver, parent, "image/jpeg", displayName) ?: return false
+        val wrote = runCatching {
+            resolver.openOutputStream(doc)?.use { out -> sourceFile.inputStream().use { it.copyTo(out) } } != null
+        }.getOrDefault(false)
+        if (!wrote) runCatching { DocumentsContract.deleteDocument(resolver, doc) }
+        wrote
+    }.getOrDefault(false)
 
     /** `name.jpg`, or `name_2.jpg`, `name_3.jpg`… — never an existing file. */
     private fun uniqueFile(dir: File, displayName: String): File {

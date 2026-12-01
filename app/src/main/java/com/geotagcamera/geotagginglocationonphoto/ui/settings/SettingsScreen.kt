@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Map
@@ -316,6 +317,22 @@ private fun SettingsContent(
                 checked = autoDismiss,
                 onChange = { checked -> viewModel.setAutoDismissReview(checked) }
             )
+            val copyFolder by viewModel.copyFolder.collectAsStateWithLifecycle()
+            val pickFolder = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
+            ) { uri -> uri?.let { viewModel.setCopyFolder(it) } }
+            HorizontalDivider(Modifier.padding(start = 16.dp))
+            NavRow(
+                Icons.Outlined.Folder,
+                "Also copy photos to a folder",
+                copyFolder?.let { folderLabel(it) } ?: "Off. Pick a folder, for example on your SD card",
+                onClick = { pickFolder.launch(null) }
+            )
+            if (copyFolder != null) {
+                TextButton(onClick = { viewModel.setCopyFolder(null) }, modifier = Modifier.padding(start = 8.dp)) {
+                    Text("Stop copying")
+                }
+            }
         }
 
         SettingsCard("More") {
@@ -434,6 +451,11 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
         modifier = Modifier.clickable { onChange(!checked) }
     )
 }
+
+/** A readable name for a picked tree Uri, e.g. "primary:DCIM/Geo" or "1A2B-3C4D:Photos". */
+private fun folderLabel(uri: String): String = runCatching {
+    android.net.Uri.parse(uri).lastPathSegment?.substringAfter("tree/")?.ifBlank { null }
+}.getOrNull() ?: "Folder selected"
 
 @Composable
 private fun NavRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {

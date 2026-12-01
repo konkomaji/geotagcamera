@@ -652,6 +652,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val filename = ReviewFilename.generate(geocode?.place, capturedAtEpochMs)
         val sizeBytes = file.length()
         val uri = MediaStoreImageSaver.save(context, file, filename) ?: return null
+        capturePreferences.copyFolder.first()?.let { folder ->
+            val copied = MediaStoreImageSaver.copyToFolder(context, Uri.parse(folder), file, filename)
+            if (!copied) _notices.tryEmit("Saved, but the copy to your chosen folder failed. Check the folder in Settings.")
+        }
         val id = photoDao.insert(
             PhotoEntity(
                 filePath = uri.toString(),

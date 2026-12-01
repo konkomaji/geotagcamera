@@ -50,6 +50,26 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launchSafely(tag = "Settings") { stampPreferences.edit(transform) }
     }
 
+    private val capturePreferences = com.geotagcamera.geotagginglocationonphoto.data.CapturePreferences(application)
+
+    /** Folder (for example on an SD card) that every photo is also copied to, or null. */
+    val copyFolder: StateFlow<String?> = capturePreferences.copyFolder
+        .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setCopyFolder(uri: Uri?) {
+        viewModelScope.launchSafely(tag = "Settings") {
+            val resolver = getApplication<Application>().contentResolver
+            // Release the old folder's grant before taking the new one.
+            copyFolder.value?.let { old ->
+                runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            }
+            if (uri != null) {
+                runCatching { resolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            }
+            capturePreferences.setCopyFolder(uri?.toString())
+        }
+    }
+
     fun setAutoDismissReview(enabled: Boolean) {
         viewModelScope.launchSafely(tag = "Settings") { stampPreferences.setAutoDismissReview(enabled) }
     }
