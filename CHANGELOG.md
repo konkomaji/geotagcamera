@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/).
 
-## [1.4.4] - Unreleased
+## [1.4.4] - 2026-12-02
 
 Camera controls, a way to hear back from the developer, and fixes from user reports and an app-wide review. Installs over 1.4.x and keeps your photos, projects and settings.
 
@@ -23,7 +23,19 @@ Camera controls, a way to hear back from the developer, and fixes from user repo
 - On small screens and with large text, the shutter and zoom buttons are never squeezed; the picture gets smaller instead.
 - The review screen no longer says "Signed" for a photo that was saved without a signature (mock location, or a broken key store). It now says "Not signed".
 - Auto-close review no longer closes the review while the share sheet is open.
-- Smaller fixes in Gallery, photo details, Verify, offline maps, Settings and the report screen (see the release notes).
+- **Gallery** opens faster with many photos: it checks only the photos on screen, remembers results between visits, and no longer re-reads every file each time. The filter chips are no longer covered by the photos, landscape respects the navigation bar, and dialogs and the chosen filter survive rotation.
+- **Photo details** now show the note, project, place, altitude and bearing; a photo deleted outside the app shows "Photo file missing" with a way to remove it; a failed delete says so.
+- The system delete prompt no longer appears twice after rotating the screen.
+- **Verify** never shows the result of an earlier, slower check for a different photo.
+- **Report a problem** keeps your attachments and keeps sending when you rotate the phone.
+- **Delete all data** now also removes projects, all settings (including the copy folder and its access), saved offline map areas, report conversations, crash details and the app's log, and confirms when it is done.
+- **Settings**: a folder is only kept if Android granted access to it; the folder shows as "Internal storage" or "SD card" with its path; a logo that can't be read says so; switching between Field and Professional asks first, because it changes your stamp fields.
+- **Offline maps**: asks for location (or opens Settings when it was denied), no duplicate areas from a double tap, and plain-language errors.
+- Opening a shared photo or a reply notification works from a cold start; the crash and consent dialogs no longer appear on top of each other.
+- Google Play version: the first-run screen no longer says "No analytics"; it says usage statistics are optional and only with your consent.
+
+### Changed
+- Kotlin 2.4, MapLibre 13.8, Material 1.14 and other library updates.
 
 ## [1.4.3] - 2026-11-11
 

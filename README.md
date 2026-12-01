@@ -81,12 +81,15 @@ Most geotagging camera apps make you sit through ads before the camera opens, lo
 ### Capture
 - Camera built on CameraX that adapts to the phone: zoom presets come from the real lenses (0.5x only with an ultra-wide lens), the flash button only shows when there is a flash, and the phone maker's Auto, Night, HDR, Portrait and Retouch modes appear when the phone offers them through CameraX Extensions
 - Tap-to-focus with exposure compensation, pinch zoom, rule-of-thirds grid, front and back camera. Front-camera photos match the mirrored preview
+- Volume keys take the photo (handy with gloves or on a tripod), plus a 3 or 10 second self-timer
+- Focus and exposure lock, a level indicator that turns green when the horizon is straight (the tilt is saved in the photo's XMP), and a torch for dark spaces
+- Photos keep the camera's own EXIF details: lens, aperture, shutter speed, ISO, focal length
 - 4:3, 16:9, 1:1 and Full ratios with a smooth switch. The saved photo matches the on-screen frame exactly and stays upright however you hold the phone. Captures are capped at about 12 MP
 - Live stamp preview in the viewfinder, drawn by the same code that burns the stamp into the photo
 - Two stamp styles. **Bar** (default) is a full-width strip along the top or bottom edge with every field you turn on, about a sixth of a portrait photo. **Minimal** is a small coordinates-and-time label
 - Long-press and drag the stamp to move it. Bar snaps to the top or bottom edge, Minimal to one of nine positions
 - GPS position, altitude, accuracy, direction, capture time and time-zone offset are also written to EXIF, so GIS and photo tools read them automatically
-- Photos go straight to your gallery in Pictures/GeoTagCamera
+- Photos go straight to your gallery in Pictures/GeoTagCamera, and can also be copied to any folder you pick, such as one on an SD card
 - After each shot: Retake (discards the photo), Share or Done. The review can close on its own if you turn that on
 
 ### Built for the field
@@ -191,7 +194,7 @@ Everything stays on your phone unless you share it or turn on an optional online
 - Your settings and organization logo
 - The signing key, inside the Android Keystore
 
-App data is excluded from Android backup, cloud backup and device-to-device transfer. **About & legal → Delete all data** removes the database, settings, logo and caches. Photos already in your gallery stay until you delete them.
+App data is excluded from Android backup, cloud backup and device-to-device transfer. **About & legal → Delete all data** removes the database, projects, settings, logo, caches, offline map areas and report conversations. Photos already in your gallery stay until you delete them.
 
 **What leaves your device, and when**
 
@@ -207,7 +210,7 @@ There are no ads and no automatic crash reporting. The GitHub and F-Droid versio
 
 The **Google Play version** (coming soon) adds one thing: anonymous usage statistics through Google Analytics for Firebase, **only if you agree** when the app asks. Both options (usage, and approximate demographics) start switched off, and you can change them in Settings. Photos, locations, addresses and anything you type are never sent. Details: [PRIVACY.md](PRIVACY.md#google-play-version-usage-statistics).
 
-**Problem reports** go to the developer only when you press Send, and you see what's included first. Screenshots are cleaned of hidden data (including GPS) before sending.
+**Problem reports** go to the developer only when you press Send, and you see what's included first. Screenshots are cleaned of hidden data (including GPS) before sending. The developer can answer: while a report is open, the app checks the same website every few hours and shows a notification, and you reply under **Settings → My reports**. Only your phone can read that conversation.
 
 ## Permissions
 
@@ -217,6 +220,9 @@ The **Google Play version** (coming soon) adds one thing: anonymous usage statis
 | Location (fine and coarse) | GPS for the stamp and EXIF, only while the camera screen is visible, never in the background. Approximate-only still works |
 | Internet, network state | Stamp map and offline downloads (OpenFreeMap), optional weather (Open-Meteo). Network state lets the app warn before a big download on mobile data |
 | Storage (Android 9 and older only) | To save photos to the gallery. Android 10+ needs no storage permission |
+| Notifications (Android 13+) | Only to tell you the developer answered a report you sent. Asked only after you send one |
+| Run in background, after restart | Added by Android's WorkManager, used only to check for answers while a report conversation is open |
+| Folder access (optional) | Only the one folder you pick to copy photos to |
 
 That is the complete list. No contacts, no broad storage access on modern Android, no background location.
 
