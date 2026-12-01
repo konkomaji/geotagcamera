@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
 
     // Held above the nav graph so a "verify this photo" share can be consumed exactly once.
     private var shareUri by mutableStateOf<String?>(null)
+    private var openThread by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Every screen draws behind the system bars and pads itself by their
@@ -32,12 +33,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Only on a fresh launch: after rotation the activity is recreated with
         // the same intent, and re-reading it would push Verify a second time.
-        if (savedInstanceState == null) shareUri = extractSharedImageUri(intent)
+        if (savedInstanceState == null) {
+            shareUri = extractSharedImageUri(intent)
+            openThread = extractThread(intent)
+        }
         setContent {
             GeoTagCameraTheme {
                 GeoTagCameraApp(
                     shareUri = shareUri,
-                    onShareConsumed = { shareUri = null }
+                    onShareConsumed = { shareUri = null },
+                    openThread = openThread,
+                    onThreadConsumed = { openThread = null }
                 )
             }
         }
@@ -47,7 +53,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         shareUri = extractSharedImageUri(intent)
+        extractThread(intent)?.let { openThread = it }
     }
+
+    /** Report id from our own notification; checked so another app can't inject a route. */
+    private fun extractThread(intent: Intent?): String? =
+        intent?.getStringExtra(com.geotagcamera.geotagginglocationonphoto.support.ReplyCheckWorker.EXTRA_THREAD)
+            ?.takeIf { it.matches(Regex("""\d{8}-\d{6}-[0-9a-f]{6}""")) }
 
     private fun extractSharedImageUri(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_SEND) return null

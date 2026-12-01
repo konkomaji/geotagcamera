@@ -19,6 +19,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Offline maps: warn before a big download on mobile data, pause when offline. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 13+: "the developer answered your report" (support/ReplyCheckWorker.kt). Asked only after the user sends a report. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Pre-scoped-storage devices only (API 26-28) — see MediaStoreImageSaver -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

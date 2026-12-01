@@ -70,17 +70,7 @@ function reply(int $code, array $body): void {
     exit;
 }
 
-function field(array $in, string $key, int $max): string {
-    $v = $in[$key] ?? '';
-    if (!is_string($v)) return '';
-    // Strip control characters except tab and newline; cap length.
-    $v = preg_replace('/[^\P{C}\t\n]/u', '', $v) ?? '';
-    return mb_substr(trim($v), 0, $max);
-}
 
-function one_line(string $s): string {
-    return trim(preg_replace('/[\r\n]+/', ' ', $s) ?? '');
-}
 
 function dir_size(string $dir): int {
     $total = 0;
@@ -97,20 +87,9 @@ function rm_tree(string $dir): void {
     @rmdir($dir);
 }
 
-function hit(string $file, int $window, int $limit): bool {
-    $now = time();
-    $fh = @fopen($file, 'c+');
-    if (!$fh) return true; // never block reports because the limiter can't write
-    flock($fh, LOCK_EX);
-    $times = array_filter(array_map('intval', explode(',', (string)stream_get_contents($fh))), fn($t) => $t > $now - $window);
-    $ok = count($times) < $limit;
-    if ($ok) $times[] = $now;
-    ftruncate($fh, 0); rewind($fh); fwrite($fh, implode(',', $times));
-    flock($fh, LOCK_UN); fclose($fh);
-    return $ok;
-}
 
 require __DIR__ . '/mailer.php';
+require __DIR__ . '/thread-lib.php';
 
 
 /** True when sha256($input) starts with $bits zero bits. */
@@ -161,16 +140,27 @@ $saltFile = "$data/salt";
 if (!is_file($saltFile)) @file_put_contents($saltFile, bin2hex(random_bytes(16)));
 $salt = (string)@file_get_contents($saltFile);
 
-// Replay: a proof (and so a report body) is accepted once.
+// Replay: a proof (and so a report body) is accepted once. The app only resends
+// when it never got the first answer, so it never got that token either: hand
+// out a fresh one (the old one stops working) so the conversation still reaches it.
 $seenFile = "$data/seen/" . substr($contentHash, 0, 32);
-if (is_file($seenFile)) reply(200, ['ok' => true, 'id' => trim((string)@file_get_contents($seenFile)) ?: 'ok']);
+if (is_file($seenFile)) {
+    $seenId = trim((string)@file_get_contents($seenFile));
+    $seenDir = $seenId !== '' ? report_path($data, $seenId) : null;
+    if ($seenDir !== null && is_file("$seenDir/thread.json")) {
+        $token = bin2hex(random_bytes(32));
+        thread_update($seenDir, function (array $t) use ($token) { $t['token_hash'] = hash('sha256', $token); return $t; });
+        reply(200, ['ok' => true, 'id' => $seenId, 'token' => $token]);
+    }
+    reply(200, ['ok' => true, 'id' => $seenId ?: 'ok']);
+}
 
 // Housekeeping, at most once an hour: expire old reports, rate and replay files.
 $sweep = "$data/last_sweep";
 if (!is_file($sweep) || filemtime($sweep) < time() - 3600) {
     @touch($sweep);
     foreach (['reports', 'spam'] as $d) {
-        foreach (glob("$data/$d/*", GLOB_ONLYDIR) ?: [] as $r) if (filemtime($r) < time() - KEEP_DAYS * 86400) rm_tree($r);
+        foreach (glob("$data/$d/*", GLOB_ONLYDIR) ?: [] as $r) if (filemtime($r) < time() - report_keep_days($r, KEEP_DAYS) * 86400) rm_tree($r);
     }
     foreach (glob("$data/rate/*") ?: [] as $f) if (filemtime($f) < time() - 86400) @unlink($f);
     foreach (glob("$data/seen/*") ?: [] as $f) if (filemtime($f) < time() - 86400) @unlink($f);
@@ -267,8 +257,20 @@ $saved = @file_put_contents("$dir/report.json", json_encode(
     JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 )) !== false;
 
-// Quarantined: never emailed. The sender sees the same success as anyone else.
-if ($quarantine) reply(200, ['ok' => true, 'id' => $id]);
+// Quarantined: never emailed. The sender sees the same success as anyone else
+// (a token too, so the answer looks the same, but no thread exists for it).
+if ($quarantine) reply(200, ['ok' => true, 'id' => $id, 'token' => bin2hex(random_bytes(32))]);
+
+// ---- conversation: the app keeps the token and checks back for replies ---------------
+$token = bin2hex(random_bytes(32));
+$now = time();
+thread_update($dir, fn(array $t) => [
+    'token_hash' => hash('sha256', $token),
+    'status'     => 'open',
+    'dev_unread' => true,
+    'updated'    => $now,
+    'messages'   => [['from' => 'user', 'text' => $message, 'at' => $now]],
+]);
 
 // ---- mail ------------------------------------------------------------------------------
 $label   = ['problem' => 'Problem', 'idea' => 'Idea', 'question' => 'Question'][$kind];
@@ -279,6 +281,7 @@ $subject = ($score >= SPAM_FLAG ? '[possible spam] ' : '') . "[GeoTag Camera] $l
 
 $text  = "$message\n\n";
 $text .= "-- Report $id\n";
+$text .= "Reply in the app: " . SITE_ADMIN_URL . "?r=$id\n";
 if ($app !== '')     $text .= "App: $app\n";
 if ($contact !== '') $text .= "Reply to: $contact\n";
 if ($score > 0)      $text .= "Spam score $score: " . implode('; ', $why) . "\n";
@@ -319,4 +322,4 @@ if (is_array($smtp) && !empty($smtp['host']) && !empty($smtp['user']) && isset($
 if (!$mailed) @file_put_contents("$dir/mail-failed", date(DATE_RFC2822));
 
 if (!$mailed && !$saved) reply(502, ['ok' => false, 'error' => 'Could not deliver the report']);
-reply(200, ['ok' => true, 'id' => $id]);
+reply(200, ['ok' => true, 'id' => $id, 'token' => $token]);

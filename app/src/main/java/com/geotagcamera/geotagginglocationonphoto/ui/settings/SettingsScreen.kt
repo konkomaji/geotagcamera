@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Map
@@ -131,6 +132,7 @@ fun SettingsScreen(
     onOpenAboutLegal: () -> Unit = {},
     onOpenOfflineMaps: () -> Unit = {},
     onOpenReport: () -> Unit = {},
+    onOpenMyReports: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     val loaded by viewModel.fields.collectAsStateWithLifecycle()
@@ -152,7 +154,8 @@ fun SettingsScreen(
             onOpenVerify = onOpenVerify,
             onOpenAboutLegal = onOpenAboutLegal,
             onOpenOfflineMaps = onOpenOfflineMaps,
-            onOpenReport = onOpenReport
+            onOpenReport = onOpenReport,
+            onOpenMyReports = onOpenMyReports
         )
     }
 }
@@ -168,7 +171,8 @@ private fun SettingsContent(
     onOpenVerify: () -> Unit,
     onOpenAboutLegal: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
-    onOpenReport: () -> Unit
+    onOpenReport: () -> Unit,
+    onOpenMyReports: () -> Unit
 ) {
     var showAll by rememberSaveable(profile) { mutableStateOf(profile.showsAllSettings) }
     val pickLogo = rememberPhotoPicker { uri -> viewModel.setOrgLogo(uri) }
@@ -343,6 +347,19 @@ private fun SettingsContent(
             NavRow(Icons.Outlined.Info, "About & legal", "Privacy, terms, licences, delete app data", onOpenAboutLegal)
             HorizontalDivider(Modifier.padding(start = 56.dp))
             NavRow(Icons.Outlined.BugReport, "Report a problem", "Email the developer, with device details if you like", onOpenReport)
+            HorizontalDivider(Modifier.padding(start = 56.dp))
+            val myThreads by com.geotagcamera.geotagginglocationonphoto.support.ReportThreads.threads.collectAsStateWithLifecycle()
+            val unread = myThreads.count { it.unread }
+            NavRow(
+                Icons.Outlined.Forum,
+                "My reports",
+                when {
+                    unread > 0 -> "$unread new answer" + (if (unread > 1) "s" else "") + " from the developer"
+                    myThreads.isEmpty() -> "Answers to reports you send appear here"
+                    else -> "${myThreads.size} sent, read answers and reply"
+                },
+                onOpenMyReports
+            )
             if (com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable) {
                 var showConsent by remember { mutableStateOf(false) }
                 val consent by com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.consent.collectAsState()

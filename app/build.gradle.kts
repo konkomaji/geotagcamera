@@ -194,6 +194,9 @@ dependencies {
     // classic Material Components XML styles, Compose material3 alone doesn't ship them
     implementation(libs.material)
 
+    // Background check for answers to the user's own reports (support/ReplyCheckWorker.kt)
+    implementation(libs.androidx.work.runtime.ktx)
+
     // CameraX
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)

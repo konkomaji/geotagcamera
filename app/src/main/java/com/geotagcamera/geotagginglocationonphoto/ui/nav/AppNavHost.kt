@@ -68,6 +68,9 @@ private object Routes {
     const val OFFLINE_MAPS = "offlineMaps"
     const val LEGAL_DOC = "legal/{doc}"
     const val REPORT = "report?crash={crash}"
+    const val MY_REPORTS = "myReports"
+    const val REPORT_THREAD = "reportThread/{id}"
+    fun reportThread(id: String) = "reportThread/$id"
 
     fun legal(doc: com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDoc) = "legal/${doc.name}"
     fun report(crash: Boolean = false) = "report?crash=$crash"
@@ -77,7 +80,13 @@ private object Routes {
 }
 
 @Composable
-fun GeoTagCameraApp(shareUri: String? = null, onShareConsumed: () -> Unit = {}) {
+fun GeoTagCameraApp(
+    shareUri: String? = null,
+    onShareConsumed: () -> Unit = {},
+    /** A report conversation to open, from a "developer answered" notification. */
+    openThread: String? = null,
+    onThreadConsumed: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -144,6 +153,13 @@ fun GeoTagCameraApp(shareUri: String? = null, onShareConsumed: () -> Unit = {}) 
         popUpTo(Tab.Capture.route) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+    // Wait until launch/onboarding has handed over to the camera, then open the conversation on top.
+    LaunchedEffect(openThread, currentRoute == Tab.Capture.route) {
+        if (!openThread.isNullOrBlank() && currentRoute == Tab.Capture.route) {
+            navController.navigate(Routes.reportThread(openThread))
+            onThreadConsumed()
+        }
     }
     LaunchedEffect(shareUri) {
         if (!shareUri.isNullOrBlank()) {
@@ -232,7 +248,8 @@ fun GeoTagCameraApp(shareUri: String? = null, onShareConsumed: () -> Unit = {}) 
                     onOpenVerify = { navController.navigate(Routes.verify()) },
                     onOpenAboutLegal = { navController.navigate(Routes.ABOUT_LEGAL) },
                     onOpenOfflineMaps = { navController.navigate(Routes.OFFLINE_MAPS) },
-                    onOpenReport = { navController.navigate(Routes.report()) }
+                    onOpenReport = { navController.navigate(Routes.report()) },
+                    onOpenMyReports = { navController.navigate(Routes.MY_REPORTS) }
                 )
             }
             composable(
@@ -282,7 +299,26 @@ fun GeoTagCameraApp(shareUri: String? = null, onShareConsumed: () -> Unit = {}) 
             ) { entry ->
                 com.geotagcamera.geotagginglocationonphoto.support.ReportProblemScreen(
                     onBack = { navController.popBackStack() },
-                    fromCrash = entry.arguments?.getBoolean("crash") == true
+                    fromCrash = entry.arguments?.getBoolean("crash") == true,
+                    onOpenThread = { id ->
+                        navController.navigate(Routes.reportThread(id)) { popUpTo(Routes.REPORT) { inclusive = true } }
+                    }
+                )
+            }
+            composable(Routes.MY_REPORTS) {
+                com.geotagcamera.geotagginglocationonphoto.support.MyReportsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpen = { id -> navController.navigate(Routes.reportThread(id)) },
+                    onNewReport = { navController.navigate(Routes.report()) }
+                )
+            }
+            composable(
+                route = Routes.REPORT_THREAD,
+                arguments = listOf(androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.StringType })
+            ) { entry ->
+                com.geotagcamera.geotagginglocationonphoto.support.ReportThreadScreen(
+                    id = entry.arguments?.getString("id").orEmpty(),
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(Routes.OFFLINE_MAPS) {

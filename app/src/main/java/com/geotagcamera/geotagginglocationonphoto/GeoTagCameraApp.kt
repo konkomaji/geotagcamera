@@ -28,6 +28,15 @@ class GeoTagCameraApp : Application() {
                 cacheDir.listFiles { f -> f.name.startsWith("capture_") && f.lastModified() < cutoff }?.forEach { it.delete() }
             }
         }
+        // Answers to the user's own reports: keep the background check scheduled while a
+        // conversation is open, and look once now that the app is open.
+        appScope.launch(Dispatchers.IO) {
+            runCatching {
+                com.geotagcamera.geotagginglocationonphoto.support.ReplyCheckWorker.createChannel(this@GeoTagCameraApp)
+                com.geotagcamera.geotagginglocationonphoto.support.ReplyCheckWorker.sync(this@GeoTagCameraApp)
+                com.geotagcamera.geotagginglocationonphoto.support.ReplyCheckWorker.checkSoon(this@GeoTagCameraApp)
+            }
+        }
         // Picks up offline map downloads that were cut off when the app last closed.
         appScope.launch { runCatching { OfflineMaps.load(this@GeoTagCameraApp) } }
     }

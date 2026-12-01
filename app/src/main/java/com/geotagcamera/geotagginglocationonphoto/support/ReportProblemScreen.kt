@@ -65,7 +65,7 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReportProblemScreen(onBack: () -> Unit, fromCrash: Boolean = false) {
+fun ReportProblemScreen(onBack: () -> Unit, fromCrash: Boolean = false, onOpenThread: (String) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -78,6 +78,11 @@ fun ReportProblemScreen(onBack: () -> Unit, fromCrash: Boolean = false) {
     var includeCrash by rememberSaveable { mutableStateOf(crash != null) }
     var noEmailApp by rememberSaveable { mutableStateOf(false) }
     var contact by rememberSaveable { mutableStateOf("") }
+    var sentHasThread by rememberSaveable { mutableStateOf(false) }
+    // Asked only after a report is sent: the answer arrives as a notification.
+    val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
     var sending by remember { mutableStateOf(false) }
     var sentId by rememberSaveable { mutableStateOf<String?>(null) }
     val openedAt = rememberSaveable { System.currentTimeMillis() }
@@ -190,11 +195,15 @@ fun ReportProblemScreen(onBack: () -> Unit, fromCrash: Boolean = false) {
                 )
                 if (sentId != null) {
                     Text(
-                        "Sent. Thank you, the developer reads every report. Reference: $sentId",
+                        if (sentHasThread) "Sent. Thank you, the developer reads every report. You'll get a notification when they answer, and can reply under Settings > My reports. Reference: $sentId"
+                        else "Sent. Thank you, the developer reads every report. Reference: $sentId",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(vertical = Spacing.S)
                     )
+                    if (sentHasThread) {
+                        androidx.compose.material3.TextButton(onClick = { sentId?.let(onOpenThread) }) { Text("Open conversation") }
+                    }
                 }
                 Button(
                     onClick = {
@@ -206,6 +215,13 @@ fun ReportProblemScreen(onBack: () -> Unit, fromCrash: Boolean = false) {
                             when (result) {
                                 is ReportSender.Result.Sent -> {
                                     sentId = result.id
+                                    result.token?.let { token ->
+                                        ReportThreads.add(context, result.id, token, kind, message)
+                                        sentHasThread = true
+                                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                                            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                                        ) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
                                     com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.event("report_sent", mapOf("kind" to kind.name.lowercase(), "attachments" to attachments.size))
                                     if (crash != null) CrashCatcher.clear(context)
                                     attachments.clear()

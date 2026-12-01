@@ -53,7 +53,8 @@ object ReportSender {
         java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
     sealed interface Result {
-        data class Sent(val id: String) : Result
+        /** [token] lets this phone read and answer the conversation (absent from older servers). */
+        data class Sent(val id: String, val token: String?) : Result
         /** The server answered but refused (rate limit, too large). [message] is safe to show. */
         data class Rejected(val message: String) : Result
         /** No connection, timeout, server down. The email path still works. */
@@ -122,7 +123,7 @@ object ReportSender {
                 ?.bufferedReader()?.use { it.readText() }.orEmpty()
             val body = runCatching { JSONObject(text) }.getOrNull()
             when {
-                code in 200..299 && body?.optBoolean("ok") == true -> Result.Sent(body.optString("id"))
+                code in 200..299 && body?.optBoolean("ok") == true -> Result.Sent(body.optString("id"), body.optString("token").takeIf { it.matches(Regex("[0-9a-f]{64}")) })
                 code == 429 || code == 413 || code == 422 || code == 400 || code == 403 || code == 503 ->
                     Result.Rejected(body?.optString("error")?.takeIf { it.isNotBlank() } ?: "The report was not accepted.")
                 else -> Result.Offline
