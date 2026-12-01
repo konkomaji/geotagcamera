@@ -11,6 +11,7 @@ import com.geotagcamera.geotagginglocationonphoto.location.LocationProvider
 import com.geotagcamera.geotagginglocationonphoto.location.map.OfflineArea
 import com.geotagcamera.geotagginglocationonphoto.location.map.OfflineMaps
 import com.geotagcamera.geotagginglocationonphoto.util.Network
+import com.geotagcamera.geotagginglocationonphoto.support.AppLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,14 +56,27 @@ class OfflineMapsViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** True while a download is being set up; the button is disabled so a double tap can't start two. */
+    private val _starting = MutableStateFlow(false)
+    val starting: StateFlow<Boolean> = _starting.asStateFlow()
+
     fun download(radiusKm: Int) {
         val found = _here.value as? HereState.Found ?: return
+        if (_starting.value) return
+        _starting.value = true
         val name = found.placeName ?: "%.4f, %.4f".format(java.util.Locale.US, found.fix.latitude, found.fix.longitude)
         viewModelScope.launchSafely(tag = "OfflineMaps") {
-            val error = runCatching {
-                OfflineMaps.download(getApplication(), name, found.fix.latitude, found.fix.longitude, radiusKm)
-            }.getOrElse { it.message ?: "Couldn't start the download" }
-            _message.value = error ?: "Downloading $name ($radiusKm km)"
+            try {
+                val error = runCatching {
+                    OfflineMaps.download(getApplication(), name, found.fix.latitude, found.fix.longitude, radiusKm)
+                }.getOrElse {
+                    AppLog.w("OfflineMaps", "download failed", it)
+                    "Couldn't start the download. Try again."
+                }
+                _message.value = error ?: "Downloading $name ($radiusKm km). If the app is closed, it continues the next time you open it."
+            } finally {
+                _starting.value = false
+            }
         }
     }
 

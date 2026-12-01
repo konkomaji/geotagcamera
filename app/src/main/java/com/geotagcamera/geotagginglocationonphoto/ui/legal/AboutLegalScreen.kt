@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 
 private const val SOURCE_URL = "https://github.com/konkomaji/geotagcamera"
 private const val WEBSITE_URL = "https://konkomaji.com/geotagcamera/"
@@ -58,8 +59,11 @@ fun AboutLegalScreen(
 ) {
     val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    AppScaffold(title = "About & legal", onBack = onBack) { padding ->
+    AppScaffold(title = "About & legal", onBack = onBack, snackbarHostState = snackbar) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -128,16 +132,29 @@ fun AboutLegalScreen(
             Spacer(Modifier.height(28.dp))
             OutlinedButton(
                 onClick = { showDeleteDialog = true },
+                enabled = !deleting,
                 modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) { Text("Delete all app data", color = MaterialTheme.colorScheme.error) }
+            ) { Text(if (deleting) "Deleting" else "Delete all app data", color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(6.dp))
-            Body("Clears this app's photo index, caches, logo and settings. Your saved photos stay in your gallery.")
+            Body("Clears this app's photo index, projects, caches, offline maps, logo, settings and report conversations. Your saved photos stay in your gallery.")
         }
     }
 
     if (showDeleteDialog) {
         DeleteConfirmDialog(
-            onConfirm = { viewModel.deleteAllData { showDeleteDialog = false } },
+            onConfirm = {
+                showDeleteDialog = false
+                deleting = true
+                viewModel.deleteAllData { ok ->
+                    deleting = false
+                    scope.launch {
+                        snackbar.showSnackbar(
+                            if (ok) "App data deleted. Your photos are still in your gallery."
+                            else "Some app data couldn't be deleted. Try again."
+                        )
+                    }
+                }
+            },
             onDismiss = { showDeleteDialog = false }
         )
     }
@@ -152,7 +169,7 @@ private fun DeleteConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         title = { Text("Delete all app data?") },
         text = {
             Column {
-                Text("This clears the capture index, caches, org logo and settings. Photos already in your gallery are untouched. Type DELETE to confirm.")
+                Text("This clears the capture index, projects, caches, saved offline map areas, org logo, all settings and your report conversations. Photos already in your gallery are untouched. Type DELETE to confirm.")
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = typed,

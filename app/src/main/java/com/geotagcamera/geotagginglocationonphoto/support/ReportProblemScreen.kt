@@ -21,8 +21,9 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.IconButton
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,7 +66,12 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReportProblemScreen(onBack: () -> Unit, fromCrash: Boolean = false, onOpenThread: (String) -> Unit = {}) {
+fun ReportProblemScreen(
+    onBack: () -> Unit,
+    fromCrash: Boolean = false,
+    onOpenThread: (String) -> Unit = {},
+    viewModel: ReportProblemViewModel = viewModel()
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -78,34 +84,31 @@ fun ReportProblemScreen(onBack: () -> Unit, fromCrash: Boolean = false, onOpenTh
     var includeCrash by rememberSaveable { mutableStateOf(crash != null) }
     var noEmailApp by rememberSaveable { mutableStateOf(false) }
     var contact by rememberSaveable { mutableStateOf("") }
-    var sentHasThread by rememberSaveable { mutableStateOf(false) }
+    // Attachments, the send in flight and its result live in the ViewModel so a
+    // rotation neither cancels the upload nor deletes the files it is reading.
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val attachments = state.attachments
+    val sending = state.sending
+    val sentId = state.sentId
+    val sentHasThread = state.sentHasThread
     // Asked only after a report is sent: the answer arrives as a notification.
     val askNotifications = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { }
-    var sending by remember { mutableStateOf(false) }
-    var sentId by rememberSaveable { mutableStateOf<String?>(null) }
-    val openedAt = rememberSaveable { System.currentTimeMillis() }
-    val attachments = remember { mutableStateListOf<ReportAttachments.Prepared>() }
-    DisposableEffect(Unit) { onDispose { ReportAttachments.clear(context) } }
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(ReportAttachments.MAX_IMAGES + ReportAttachments.MAX_VIDEOS)
-    ) { uris ->
-        scope.launch {
-            for (uri in uris) {
-                when (val r = ReportAttachments.prepare(context, uri)) {
-                    is ReportAttachments.Outcome.Ok -> {
-                        val video = r.attachment.mime.startsWith("video/")
-                        val count = attachments.count { it.mime.startsWith("video/") == video }
-                        val limit = if (video) ReportAttachments.MAX_VIDEOS else ReportAttachments.MAX_IMAGES
-                        if (count < limit) attachments += r.attachment
-                        else { r.attachment.file.delete(); snackbar.showSnackbar("Up to ${ReportAttachments.MAX_IMAGES} screenshots and ${ReportAttachments.MAX_VIDEOS} recording.") }
-                    }
-                    is ReportAttachments.Outcome.Refused -> snackbar.showSnackbar(r.reason)
-                }
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { e ->
+            when (e) {
+                is ReportProblemViewModel.Event.Message -> launch { snackbar.showSnackbar(e.text) }
+                ReportProblemViewModel.Event.AskNotifications ->
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(ReportAttachments.MAX_IMAGES + ReportAttachments.MAX_VIDEOS)
+    ) { uris -> viewModel.addPicked(uris) }
 
     AppScaffold(title = "Report a problem", onBack = onBack, snackbarHostState = snackbar) { padding ->
         Column(
@@ -164,7 +167,7 @@ fun ReportProblemScreen(onBack: () -> Unit, fromCrash: Boolean = false, onOpenTh
                         )
                         Spacer(Modifier.size(Spacing.M))
                         Text(a.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { a.file.delete(); attachments.remove(a) }) {
+                        IconButton(onClick = { viewModel.remove(a) }) {
                             Icon(Icons.Outlined.Close, contentDescription = "Remove ${a.label}")
                         }
                     }
@@ -207,31 +210,7 @@ fun ReportProblemScreen(onBack: () -> Unit, fromCrash: Boolean = false, onOpenTh
                 }
                 Button(
                     onClick = {
-                        sending = true
-                        scope.launch {
-                            val log = if (includeLog) withContext(Dispatchers.IO) { ProblemReport.captureLog(context) } else null
-                            val result = ReportSender.send(context, kind, message, includeDevice, if (includeCrash) crash else null, log, contact, attachments.toList(), System.currentTimeMillis() - openedAt)
-                            sending = false
-                            when (result) {
-                                is ReportSender.Result.Sent -> {
-                                    sentId = result.id
-                                    result.token?.let { token ->
-                                        ReportThreads.add(context, result.id, token, kind, message)
-                                        sentHasThread = true
-                                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-                                            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                                        ) askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                    com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.event("report_sent", mapOf("kind" to kind.name.lowercase(), "attachments" to attachments.size))
-                                    if (crash != null) CrashCatcher.clear(context)
-                                    attachments.clear()
-                                    ReportAttachments.clear(context)
-                                    snackbar.showSnackbar("Report sent. Thank you.")
-                                }
-                                is ReportSender.Result.Rejected -> snackbar.showSnackbar(result.message)
-                                ReportSender.Result.Offline -> snackbar.showSnackbar("Couldn't reach the report server. Check your connection, or send it with your email app.")
-                            }
-                        }
+                        viewModel.send(kind, message, includeDevice, if (includeCrash) crash else null, includeLog, contact, clearCrash = crash != null)
                     },
                     enabled = !sending && sentId == null && message.trim().length >= 5,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.S)

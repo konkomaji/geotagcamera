@@ -138,8 +138,12 @@ fun SettingsScreen(
     val loaded by viewModel.fields.collectAsStateWithLifecycle()
     val autoDismiss by viewModel.autoDismissReview.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    androidx.compose.runtime.LaunchedEffect(viewModel) {
+        viewModel.messages.collect { snackbar.showSnackbar(it) }
+    }
 
-    AppScaffold(title = "Settings") { padding ->
+    AppScaffold(title = "Settings", snackbarHostState = snackbar) { padding ->
         val fields = loaded
         if (fields == null) {
             Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
@@ -176,6 +180,17 @@ private fun SettingsContent(
 ) {
     var showAll by rememberSaveable(profile) { mutableStateOf(profile.showsAllSettings) }
     val pickLogo = rememberPhotoPicker { uri -> viewModel.setOrgLogo(uri) }
+    // Switching profile rewrites the stamp toggles, so it asks first.
+    var pendingProfile by rememberSaveable { mutableStateOf<UserProfile?>(null) }
+    pendingProfile?.let { next ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingProfile = null },
+            title = { Text("Switch to ${next.title}?") },
+            text = { Text("This sets altitude, bearing and other stamp fields, and whether a signature is required, to the ${next.title} recommendations. Changes you made to those will be replaced. Your organisation name, logo and text stay.") },
+            confirmButton = { TextButton(onClick = { viewModel.setProfile(next); pendingProfile = null }) { Text("Switch") } },
+            dismissButton = { TextButton(onClick = { pendingProfile = null }) { Text("Cancel") } }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -193,9 +208,18 @@ private fun SettingsContent(
                 UserProfile.entries.forEachIndexed { i, p ->
                     SegmentedButton(
                         selected = p == profile,
-                        onClick = { if (p != profile) viewModel.setProfile(p) },
+                        onClick = { if (p != profile) pendingProfile = p },
                         shape = SegmentedButtonDefaults.itemShape(i, UserProfile.entries.size),
-                        label = { Text(p.title) }
+                        // No check icon and up to two lines: "Professional" must not be cut off at large font sizes.
+                        icon = {},
+                        label = {
+                            Text(
+                                p.title,
+                                maxLines = 2,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
                     )
                 }
             }
@@ -469,9 +493,23 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
     )
 }
 
-/** A readable name for a picked tree Uri, e.g. "primary:DCIM/Geo" or "1A2B-3C4D:Photos". */
+/**
+ * A readable name for a picked tree Uri. Its document id is "volume:path":
+ * "primary:DCIM/Geo" becomes "Internal storage > DCIM/Geo", and any other volume
+ * (an SD card or USB drive id such as "1A2B-3C4D") becomes "SD card > Photos".
+ */
 private fun folderLabel(uri: String): String = runCatching {
-    android.net.Uri.parse(uri).lastPathSegment?.substringAfter("tree/")?.ifBlank { null }
+    val id = android.net.Uri.parse(uri).lastPathSegment?.substringAfter("tree/")?.ifBlank { null } ?: return@runCatching null
+    if (':' !in id) return@runCatching id
+    val volume = id.substringBefore(':')
+    val path = id.substringAfter(':').trim('/')
+    val root = when {
+        volume.equals("primary", ignoreCase = true) -> "Internal storage"
+        volume.equals("home", ignoreCase = true) -> "Documents"
+        volume.equals("downloads", ignoreCase = true) || volume.equals("raw", ignoreCase = true) -> "Downloads"
+        else -> "SD card"
+    }
+    if (path.isEmpty()) root else "$root > $path"
 }.getOrNull() ?: "Folder selected"
 
 @Composable

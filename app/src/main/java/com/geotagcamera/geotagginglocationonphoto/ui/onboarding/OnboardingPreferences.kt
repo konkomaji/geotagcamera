@@ -41,4 +41,9 @@ class OnboardingPreferences(private val context: Context) {
     suspend fun setProfile(profile: UserProfile) {
         context.onboardingDataStore.edit { prefs -> prefs[Keys.PROFILE] = profile.name }
     }
+
+    /** "Delete all app data": the next launch starts at onboarding again. */
+    suspend fun clearAll() {
+        context.onboardingDataStore.edit { it.clear() }
+    }
 }

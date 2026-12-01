@@ -21,6 +21,10 @@ import java.io.FileOutputStream
 import com.geotagcamera.geotagginglocationonphoto.profile.UserProfile
 import com.geotagcamera.geotagginglocationonphoto.ui.onboarding.OnboardingPreferences
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import com.geotagcamera.geotagginglocationonphoto.storage.MediaStoreImageSaver
+import com.geotagcamera.geotagginglocationonphoto.support.AppLog
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val stampPreferences = StampPreferences(application)
@@ -31,7 +35,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         .map { it ?: UserProfile.FIELD }
         .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserProfile.FIELD)
 
-    /** Switching profile also applies its recommended stamp defaults. */
+    /** Switching profile also applies its recommended stamp defaults (the screen confirms first). */
     fun setProfile(profile: UserProfile) {
         viewModelScope.launchSafely(tag = "Settings") {
             onboardingPreferences.setProfile(profile)
@@ -56,17 +60,33 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val copyFolder: StateFlow<String?> = capturePreferences.copyFolder
         .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** One-shot messages for the Settings snackbar (a failed folder grant, an unreadable logo). */
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
     fun setCopyFolder(uri: Uri?) {
         viewModelScope.launchSafely(tag = "Settings") {
-            val resolver = getApplication<Application>().contentResolver
-            // Release the old folder's grant before taking the new one.
-            copyFolder.value?.let { old ->
-                runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-            }
+            val context = getApplication<Application>()
+            val resolver = context.contentResolver
+            val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            val old = copyFolder.value
             if (uri != null) {
-                runCatching { resolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                // Without a persistable grant, copies would silently fail after the next restart:
+                // keep the previous setting and say so instead of saving a folder we can't write to.
+                val taken = runCatching { resolver.takePersistableUriPermission(uri, flags) }
+                    .onFailure { AppLog.w("Settings", "takePersistableUriPermission failed", it) }
+                    .isSuccess
+                if (!taken) {
+                    _messages.send("Couldn't get lasting access to that folder. Pick another folder.")
+                    return@launchSafely
+                }
             }
             capturePreferences.setCopyFolder(uri?.toString())
+            // Release the old folder's grant only once the new choice is saved.
+            if (old != null && old != uri?.toString()) {
+                runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), flags) }
+            }
+            if (uri == null) runCatching { MediaStoreImageSaver.forgetCopies(context) }
         }
     }
 
@@ -96,7 +116,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 }.getOrDefault(false)
                 bitmap.recycle()
                 if (ok) file.absolutePath else { file.delete(); null }
-            } ?: return@launchSafely
+            } ?: run {
+                _messages.send("Couldn't read that image. Pick a PNG or JPEG logo.")
+                return@launchSafely
+            }
             stampPreferences.edit { it.copy(orgLogoUri = path, showOrgLogo = true) }
             // Old logos go only after the new one is written and saved.
             withContext(Dispatchers.IO) {

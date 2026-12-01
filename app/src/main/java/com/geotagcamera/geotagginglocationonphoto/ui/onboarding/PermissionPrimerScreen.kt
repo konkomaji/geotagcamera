@@ -197,7 +197,10 @@ private fun PermissionStep(onContinue: () -> Unit) {
     ) {
         Text("No ads. No paywall. No accounts.", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Text(
-            "No analytics, no ad SDK. Your photos never leave the device unless you share them.",
+            // The Play build has consent-gated usage statistics; never claim "no analytics" there.
+            if (com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable)
+                "No ad SDK. Optional, anonymous usage statistics only if you agree. Your photos never leave the device unless you share them."
+            else "No analytics, no ad SDK. Your photos never leave the device unless you share them.",
             color = Muted, fontSize = 12.sp
         )
     }

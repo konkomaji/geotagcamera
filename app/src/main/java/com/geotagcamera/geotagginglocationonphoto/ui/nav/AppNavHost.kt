@@ -104,9 +104,9 @@ fun GeoTagCameraApp(
 
     // Google Play build: ask about usage statistics once, on the camera after onboarding.
     val analyticsConsent by com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.consent.collectAsState()
-    if (com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable &&
+    val consentShowing = com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable &&
         !analyticsConsent.asked && currentRoute == Tab.Capture.route
-    ) {
+    if (consentShowing) {
         com.geotagcamera.geotagginglocationonphoto.ui.consent.AnalyticsConsentDialog(onDone = {})
     }
     androidx.compose.runtime.LaunchedEffect(currentRoute) {
@@ -120,10 +120,15 @@ fun GeoTagCameraApp(
         }
     }
     var crashOffer by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(currentRoute == Tab.Capture.route) {
-        if (currentRoute == Tab.Capture.route && com.geotagcamera.geotagginglocationonphoto.support.CrashCatcher.pending(appContext) != null) crashOffer = true
+    // Never stacked on the consent dialog: the crash offer waits until consent is answered.
+    androidx.compose.runtime.LaunchedEffect(currentRoute == Tab.Capture.route && !consentShowing) {
+        if (currentRoute == Tab.Capture.route && !consentShowing &&
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.geotagcamera.geotagginglocationonphoto.support.CrashCatcher.pending(appContext)
+            } != null
+        ) crashOffer = true
     }
-    if (crashOffer) {
+    if (crashOffer && !consentShowing) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
             title = { androidx.compose.material3.Text("GeoTag Camera closed or froze unexpectedly") },
@@ -154,15 +159,18 @@ fun GeoTagCameraApp(
         launchSingleTop = true
         restoreState = true
     }
-    // Wait until launch/onboarding has handed over to the camera, then open the conversation on top.
-    LaunchedEffect(openThread, currentRoute == Tab.Capture.route) {
-        if (!openThread.isNullOrBlank() && currentRoute == Tab.Capture.route) {
+    // Launch (and first-run onboarding) navigate on with popUpTo(inclusive), which would pop
+    // anything pushed on top of them meanwhile. So a notification or a shared image opens only
+    // once they have handed over to the app proper (on a warm start that is immediately).
+    val handedOver = currentRoute != null && currentRoute != Routes.LAUNCH && currentRoute != Routes.ONBOARDING
+    LaunchedEffect(openThread, handedOver) {
+        if (!openThread.isNullOrBlank() && handedOver) {
             navController.navigate(Routes.reportThread(openThread))
             onThreadConsumed()
         }
     }
-    LaunchedEffect(shareUri) {
-        if (!shareUri.isNullOrBlank()) {
+    LaunchedEffect(shareUri, handedOver) {
+        if (!shareUri.isNullOrBlank() && handedOver) {
             pendingVerifyUri = shareUri
             navController.navigate(Routes.verify())
             onShareConsumed()

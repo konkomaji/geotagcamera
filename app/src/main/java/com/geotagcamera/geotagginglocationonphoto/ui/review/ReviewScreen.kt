@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.GppBad
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -87,7 +88,7 @@ fun ReviewScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 16.dp)
     ) {
-        TopBar(onDone)
+        TopBar(onDone, review.signed)
 
         if (isLandscape) {
             Row(modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 12.dp)) {
@@ -106,7 +107,7 @@ fun ReviewScreen(
 }
 
 @Composable
-private fun TopBar(onBack: () -> Unit) {
+private fun TopBar(onBack: () -> Unit, signed: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth().height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -118,13 +119,19 @@ private fun TopBar(onBack: () -> Unit) {
         Row(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(AccentVerified.copy(alpha = 0.12f))
+                .background((if (signed) AccentVerified else Ink).copy(alpha = 0.12f))
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(Icons.Filled.Verified, contentDescription = null, tint = AccentVerified, modifier = Modifier.size(16.dp))
-            Text("Signed · SHA-256", color = AccentVerified, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            // Never claim a proof the photo doesn't carry (mock location, key store failure).
+            if (signed) {
+                Icon(Icons.Filled.Verified, contentDescription = null, tint = AccentVerified, modifier = Modifier.size(16.dp))
+                Text("Signed · SHA-256", color = AccentVerified, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            } else {
+                Icon(Icons.Filled.GppBad, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
+                Text("Not signed", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
         }
     }
 }

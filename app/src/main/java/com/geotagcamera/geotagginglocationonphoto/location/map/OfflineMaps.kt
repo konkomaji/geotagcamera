@@ -1,6 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.location.map
 
 import android.content.Context
+import com.geotagcamera.geotagginglocationonphoto.support.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +49,7 @@ data class OfflineArea(
  */
 object OfflineMaps {
 
+    private const val TAG = "OfflineMaps"
     const val MIN_ZOOM = 6.0
     const val MAX_ZOOM = 14.0
     val RADIUS_OPTIONS_KM = listOf(2, 5, 15, 30)
@@ -73,9 +75,19 @@ object OfflineMaps {
         list.forEach { region -> observe(region); refreshStatus(region) }
     }
 
-    /** Starts downloading a circle around the point. Returns an error message, or null on success. */
+    /**
+     * Starts downloading a circle around the point. Returns an error message, or null on success.
+     * An area already saved around the same spot (within 100 m) with the same radius is not
+     * created twice, so a double tap on Download can't queue a duplicate.
+     */
     suspend fun download(context: Context, name: String, latitude: Double, longitude: Double, radiusKm: Int): String? =
         withContext(Dispatchers.Main) {
+            val same = _areas.value.firstOrNull {
+                it.radiusKm == radiusKm && distanceKm(it.latitude, it.longitude, latitude, longitude) < 0.1
+            }
+            if (same != null) {
+                return@withContext if (same.complete) "This area is already saved." else "This area is already downloading."
+            }
             MapEngine.ensureInit(context)
             val bounds = boundsAround(latitude, longitude, radiusKm)
             val definition = OfflineTilePyramidRegionDefinition(
@@ -92,7 +104,10 @@ object OfflineMaps {
                     override fun onCreate(offlineRegion: OfflineRegion) { if (cont.isActive) cont.resume(offlineRegion) }
                     override fun onError(error: String) { failure = error; if (cont.isActive) cont.resume(null) }
                 })
-            } ?: return@withContext (failure ?: "Couldn't create the map area")
+            } ?: run {
+                AppLog.w(TAG, "createOfflineRegion failed: ${failure ?: "no reason"}")
+                return@withContext friendly(failure)
+            }
             regions[region.id] = region
             _areas.update { it + OfflineArea(region.id, name, latitude, longitude, radiusKm, created, downloading = true) }
             observe(region)
@@ -127,6 +142,17 @@ object OfflineMaps {
         ok
     }
 
+    /**
+     * Deletes every saved area ("Delete all app data"). Loads the list first, so
+     * areas from earlier sessions go too. True when all of them were removed.
+     */
+    suspend fun deleteAll(context: Context): Boolean {
+        runCatching { load(context) }
+        var ok = true
+        for (id in _areas.value.map { it.id }) if (!delete(id)) ok = false
+        return ok
+    }
+
     /** True when a saved, fully downloaded area covers the point. */
     fun covers(latitude: Double, longitude: Double): Boolean = _areas.value.any { area ->
         area.complete && distanceKm(area.latitude, area.longitude, latitude, longitude) <= area.radiusKm
@@ -158,8 +184,10 @@ object OfflineMaps {
                 val message = when (error.reason) {
                     OfflineRegionError.REASON_CONNECTION -> "No connection. Download resumes when you're back online."
                     OfflineRegionError.REASON_SERVER -> "Map server busy. Retrying."
-                    else -> "Download problem: ${error.message}"
+                    else -> friendly(error.message)
                 }
+                // MapLibre's own wording stays in the log for reports; the user sees plain language.
+                AppLog.w(TAG, "Offline region ${region.id} error ${error.reason}: ${error.message}")
                 patch(region.id) { it.copy(error = message) }
             }
             override fun mapboxTileCountLimitExceeded(limit: Long) {
@@ -182,6 +210,17 @@ object OfflineMaps {
             }
             override fun onError(error: String?) = Unit
         })
+    }
+
+    /** MapLibre's raw error strings mean nothing to a user; the raw text goes to [AppLog]. */
+    private fun friendly(raw: String?): String {
+        val r = raw.orEmpty().lowercase()
+        return when {
+            "space" in r || "disk" in r || "full" in r || "sqlite" in r -> "Not enough storage space. Free some space and try again."
+            "connect" in r || "network" in r || "timeout" in r || "host" in r -> "No connection. Download resumes when you're back online."
+            "limit" in r -> "Area too large. Pick a smaller radius."
+            else -> "The download stopped unexpectedly. Tap Resume to try again."
+        }
     }
 
     private fun apply(area: OfflineArea, status: OfflineRegionStatus) = area.copy(

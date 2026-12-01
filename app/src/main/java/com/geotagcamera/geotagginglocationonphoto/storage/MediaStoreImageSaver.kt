@@ -81,9 +81,11 @@ object MediaStoreImageSaver {
      * Writes a copy of [sourceFile] into the folder the user picked (a tree Uri
      * from the system folder picker, so it can be an SD card). Returns false
      * if the folder is gone, unwritable or full; the photo is already safe in
-     * the gallery, so callers only tell the user.
+     * the gallery, so callers only tell the user. The copy is remembered
+     * against [galleryUri] so deleting the photo (retake, gallery delete)
+     * removes the copy too.
      */
-    fun copyToFolder(context: Context, treeUri: Uri, sourceFile: File, displayName: String): Boolean = runCatching {
+    fun copyToFolder(context: Context, treeUri: Uri, sourceFile: File, displayName: String, galleryUri: Uri? = null): Boolean = runCatching {
         val resolver = context.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
         val doc = DocumentsContract.createDocument(resolver, parent, "image/jpeg", displayName) ?: return false
@@ -91,8 +93,27 @@ object MediaStoreImageSaver {
             resolver.openOutputStream(doc)?.use { out -> sourceFile.inputStream().use { it.copyTo(out) } } != null
         }.getOrDefault(false)
         if (!wrote) runCatching { DocumentsContract.deleteDocument(resolver, doc) }
+        if (wrote && galleryUri != null) copies(context).edit().putString(galleryUri.toString(), doc.toString()).apply()
         wrote
     }.getOrDefault(false)
+
+    private fun copies(context: Context) =
+        context.applicationContext.getSharedPreferences("folder_copies", Context.MODE_PRIVATE)
+
+    /** Removes the folder copies of these gallery photos, if any were made. Missing copies are ignored. */
+    fun deleteCopies(context: Context, galleryUris: List<Uri>) {
+        val prefs = copies(context)
+        val edit = prefs.edit()
+        for (uri in galleryUris) {
+            val doc = prefs.getString(uri.toString(), null) ?: continue
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(doc)) }
+            edit.remove(uri.toString())
+        }
+        edit.apply()
+    }
+
+    /** Forget every recorded copy (the files stay): used when the user stops copying or wipes app data. */
+    fun forgetCopies(context: Context) = copies(context).edit().clear().apply()
 
     /** `name.jpg`, or `name_2.jpg`, `name_3.jpg`… — never an existing file. */
     private fun uniqueFile(dir: File, displayName: String): File {
@@ -132,6 +153,9 @@ object MediaStoreImageSaver {
                 failed += uri
             }
         }
+        // The folder copy goes with the photo; for ones awaiting consent the
+        // caller's consent flow deletes the photo, and the copy is left as is.
+        if (deleted.isNotEmpty()) deleteCopies(context, deleted)
         val consent = if (blocked.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching { MediaStore.createDeleteRequest(resolver, blocked).intentSender }.getOrNull()
         } else null

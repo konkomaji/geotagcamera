@@ -75,7 +75,8 @@ sealed interface CaptureUiState {
     /** [required]: the user turned on "Require signature", so the sheet offers no Skip. */
     data class AwaitingSignature(val required: Boolean) : CaptureUiState
     /** Post-capture review takeover: the saved, signed photo plus its quotable name/size. */
-    data class Review(val photoId: Long, val uri: String, val filename: String, val sizeBytes: Long) : CaptureUiState
+    /** [signed]: false when the photo was saved without a proof (mock location, key store failure). */
+    data class Review(val photoId: Long, val uri: String, val filename: String, val sizeBytes: Long, val signed: Boolean = true) : CaptureUiState
     data class Error(val message: String) : CaptureUiState
     /**
      * Shot taken but no GPS fix yet. The photo is held (not lost) and saved
@@ -252,7 +253,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val note: String? = null,
         val projectId: Long? = null,
         /** Magnetic camera heading at the shutter press, like the capture time. */
-        val headingDegrees: Float? = null
+        val headingDegrees: Float? = null,
+        /** How the phone was held at the shutter press (level indicator), recorded in XMP. */
+        val tilt: Tilt? = null
     )
 
     init {
@@ -372,7 +375,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
      * saved photo is flipped to match what the user framed (stamp text is
      * drawn afterwards, on the upright image, so it is never mirrored).
      */
-    fun capture(imageCapture: ImageCapture, aspect: CaptureAspect, mirror: Boolean = false) {
+    fun capture(imageCapture: ImageCapture, aspect: CaptureAspect, mirror: Boolean = false, tilt: Tilt? = null) {
         if (_uiState.value != CaptureUiState.Idle) return
         val context = getApplication<Application>()
         // The moment the shutter was pressed is the capture time, for the
@@ -391,7 +394,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             file, capturedAt, squareCrop = aspect == CaptureAspect.RATIO_1_1,
             note = captureNote.value.trim().ifEmpty { null },
             projectId = activeProject.value?.id,
-            headingDegrees = _heading.value
+            headingDegrees = _heading.value,
+            tilt = tilt
         )
 
         _uiState.value = CaptureUiState.Processing
@@ -602,6 +606,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         sampleSize: Int = 1
     ): CaptureUiState.Review? {
         val context = getApplication<Application>()
+        // The camera's own EXIF (lens, ISO, shutter, ...) is read before the
+        // stamped re-encode below overwrites the file, then written back.
+        val cameraTags = ExifWriter.readCameraTags(file)
         var image = loadUprightBitmap(file, sampleSize) ?: return null
         if (capture.squareCrop) image = centerSquare(image)
 
@@ -645,15 +652,15 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             null
         }
         val proof = integrity?.let { UserCommentCodec.encode(it, capturedAtEpochMs) }
-        ExifWriter.write(file, fix, capturedAtEpochMs, proof)
-        if (proof != null) XmpWriter.write(file, proof)
-        else if (!fix.isMock) _notices.tryEmit("Saved without a signature: this phone's secure key store isn't working. The photo can't be verified later.")
+        ExifWriter.write(file, fix, capturedAtEpochMs, proof, cameraTags)
+        if (proof != null || capture.tilt != null) XmpWriter.write(file, proof, capture.tilt?.let { XmpWriter.Level(it.rollDegrees, it.pitchDegrees) })
+        if (proof == null && !fix.isMock) _notices.tryEmit("Saved without a signature: this phone's secure key store isn't working. The photo can't be verified later.")
 
         val filename = ReviewFilename.generate(geocode?.place, capturedAtEpochMs)
         val sizeBytes = file.length()
         val uri = MediaStoreImageSaver.save(context, file, filename) ?: return null
         capturePreferences.copyFolder.first()?.let { folder ->
-            val copied = MediaStoreImageSaver.copyToFolder(context, Uri.parse(folder), file, filename)
+            val copied = MediaStoreImageSaver.copyToFolder(context, Uri.parse(folder), file, filename, uri)
             if (!copied) _notices.tryEmit("Saved, but the copy to your chosen folder failed. Check the folder in Settings.")
         }
         val id = photoDao.insert(
@@ -685,7 +692,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 "in_project" to (capture.projectId != null)
             )
         )
-        return CaptureUiState.Review(id, uri.toString(), filename, sizeBytes)
+        return CaptureUiState.Review(id, uri.toString(), filename, sizeBytes, signed = integrity != null)
     }
 
     override fun onCleared() {

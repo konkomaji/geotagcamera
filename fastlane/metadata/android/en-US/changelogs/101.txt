@@ -1,0 +1,6 @@
+Camera: volume-key shutter, 3/10 s timer, focus and exposure lock, level, torch
+Answers to your reports arrive as a notification; reply in Settings > My reports
+Copy every photo to a folder you pick, such as an SD card
+Photos keep the camera's lens, ISO and shutter details
+Fixed a freeze with some phones' Night mode; review no longer says Signed for unsigned photos
+Many smaller fixes across the app

@@ -30,17 +30,21 @@ object XmpWriter {
     private val XPACKET_BOM = 0xFEFF.toChar().toString()
     private val PROOF_REGEX = Regex("<geotag:proof>(.*?)</geotag:proof>", RegexOption.DOT_MATCHES_ALL)
 
-    fun write(file: File, proofJson: String) {
-        file.writeBytes(embed(file.readBytes(), proofJson))
+    /** The phone's hold at the shutter press, from the level indicator's sensor. */
+    data class Level(val rollDegrees: Float, val pitchDegrees: Float)
+
+    fun write(file: File, proofJson: String?, level: Level? = null) {
+        if (proofJson == null && level == null) return
+        file.writeBytes(embed(file.readBytes(), proofJson, level))
     }
 
     fun read(file: File): String? = extract(file.readBytes())
 
     /** Returns [jpeg] with an XMP APP1 segment carrying [proofJson] inserted; input unchanged if it isn't a JPEG. */
-    fun embed(jpeg: ByteArray, proofJson: String): ByteArray {
+    fun embed(jpeg: ByteArray, proofJson: String?, level: Level? = null): ByteArray {
         if (jpeg.size < 2 || u(jpeg[0]) != 0xFF || u(jpeg[1]) != 0xD8) return jpeg
 
-        val packet = xmpPacket(proofJson).toByteArray(Charsets.UTF_8)
+        val packet = xmpPacket(proofJson, level).toByteArray(Charsets.UTF_8)
         val idBytes = XMP_NAMESPACE_ID.toByteArray(Charsets.UTF_8)
         val contentLen = 2 + idBytes.size + packet.size // length field counts itself + payload
         if (contentLen > 0xFFFF) return jpeg // too large for one APP1 — refuse rather than corrupt
@@ -86,13 +90,17 @@ object XmpWriter {
         return null
     }
 
-    private fun xmpPacket(proofJson: String): String {
-        val proof = escapeXml(proofJson)
+    private fun xmpPacket(proofJson: String?, level: Level? = null): String {
+        val proof = proofJson?.let { "<geotag:proof>" + escapeXml(it) + "</geotag:proof>" }.orEmpty()
+        val tilt = level?.let {
+            "<geotag:rollDegrees>" + String.format(java.util.Locale.US, "%.1f", it.rollDegrees) + "</geotag:rollDegrees>" +
+                "<geotag:pitchDegrees>" + String.format(java.util.Locale.US, "%.1f", it.pitchDegrees) + "</geotag:pitchDegrees>"
+        }.orEmpty()
         return "<?xpacket begin=\"" + XPACKET_BOM + "\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>" +
             "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">" +
             "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" +
             "<rdf:Description rdf:about=\"\" xmlns:geotag=\"https://geotagcamera.app/ns/1.0/\">" +
-            "<geotag:proof>" + proof + "</geotag:proof>" +
+            proof + tilt +
             "</rdf:Description></rdf:RDF></x:xmpmeta>" +
             "<?xpacket end=\"w\"?>"
     }

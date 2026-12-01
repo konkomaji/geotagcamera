@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
@@ -63,6 +64,20 @@ import com.geotagcamera.geotagginglocationonphoto.location.map.OfflineArea
 import com.geotagcamera.geotagginglocationonphoto.location.map.OfflineMaps
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
 import com.geotagcamera.geotagginglocationonphoto.util.NetworkState
+import com.geotagcamera.geotagginglocationonphoto.ui.permissions.hasLocationPermission
+import com.geotagcamera.geotagginglocationonphoto.ui.permissions.openAppSettings
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.Locale
 
 /**
@@ -79,6 +94,38 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf<OfflineArea?>(null) }
     var confirmMetered by remember { mutableStateOf<Int?>(null) }
+    val starting by viewModel.starting.collectAsStateWithLifecycle()
+
+    // Location access: without it "Save this area" has nothing to centre on. Offer the
+    // system dialog, and once Android stops showing it ("Don't ask again"), the app's settings page.
+    val context = LocalContext.current
+    var hasLocation by remember { mutableStateOf(hasLocationPermission(context)) }
+    var permanentlyDenied by rememberSaveable { mutableStateOf(false) }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        hasLocation = result.values.any { it }
+        if (hasLocation) {
+            permanentlyDenied = false
+            viewModel.locate()
+        } else {
+            val activity = context.findActivity()
+            permanentlyDenied = activity != null &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_FINE_LOCATION) &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+    }
+    // Coming back from system Settings: pick up a newly granted permission.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val now = hasLocationPermission(context)
+                if (now && !hasLocation) { permanentlyDenied = false; viewModel.locate() }
+                hasLocation = now
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(message) {
         message?.let { snackbar.showSnackbar(it); viewModel.messageShown() }
@@ -96,6 +143,13 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
                 SaveAreaCard(
                     here = here,
                     network = network,
+                    starting = starting,
+                    hasLocation = hasLocation,
+                    permanentlyDenied = permanentlyDenied,
+                    onAskLocation = {
+                        askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                    },
+                    onOpenSettings = { openAppSettings(context) },
                     onRetryLocate = viewModel::locate,
                     onDownload = { radius ->
                         if (network == NetworkState.METERED) confirmMetered = radius else viewModel.download(radius)
@@ -120,7 +174,8 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
             }
             item {
                 Text(
-                    "Maps: ${MapEngine.ATTRIBUTION}. Places you photograph while online are also kept offline automatically, up to about 150 MB.",
+                    "Maps: ${MapEngine.ATTRIBUTION}. Places you photograph while online are also kept offline automatically, up to about 150 MB. " +
+                        "Downloads run while the app is open; if it is closed, an unfinished area continues the next time you open the app.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp).padding(top = 8.dp, start = 4.dp, end = 4.dp)
@@ -173,7 +228,17 @@ private fun ConnectionRow(network: NetworkState) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SaveAreaCard(here: HereState, network: NetworkState, onRetryLocate: () -> Unit, onDownload: (Int) -> Unit) {
+private fun SaveAreaCard(
+    here: HereState,
+    network: NetworkState,
+    starting: Boolean,
+    hasLocation: Boolean,
+    permanentlyDenied: Boolean,
+    onAskLocation: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRetryLocate: () -> Unit,
+    onDownload: (Int) -> Unit
+) {
     var radius by rememberSaveable { mutableStateOf(5) }
     Card {
         Text("Save this area", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -188,13 +253,32 @@ private fun SaveAreaCard(here: HereState, network: NetworkState, onRetryLocate: 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.LocationOff, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.width(8.dp))
-                    Text("Location unavailable. Turn on location and allow access, then try again.", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        when {
+                            hasLocation -> "Location unavailable. Turn on location, then try again."
+                            permanentlyDenied -> "Location access is off for this app. Allow it in Settings > Permissions > Location."
+                            else -> "Allow location access to save the area around you."
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
                 Spacer(Modifier.size(8.dp))
-                OutlinedButton(onClick = onRetryLocate) {
-                    Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Try again")
+                when {
+                    hasLocation -> OutlinedButton(onClick = onRetryLocate) {
+                        Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Try again")
+                    }
+                    permanentlyDenied -> OutlinedButton(onClick = onOpenSettings) {
+                        Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Open settings")
+                    }
+                    else -> Button(onClick = onAskLocation) {
+                        Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Allow location")
+                    }
                 }
             }
             is HereState.Found -> {
@@ -222,10 +306,11 @@ private fun SaveAreaCard(here: HereState, network: NetworkState, onRetryLocate: 
                 Spacer(Modifier.size(8.dp))
                 Text("About ${formatBytes(bytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.size(12.dp))
-                Button(onClick = { onDownload(radius) }, enabled = network != NetworkState.OFFLINE, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                Button(onClick = { onDownload(radius) }, enabled = network != NetworkState.OFFLINE && !starting, modifier = Modifier.fillMaxWidth()) {
+                    if (starting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (network == NetworkState.OFFLINE) "Connect to download" else "Download")
+                    Text(if (network == NetworkState.OFFLINE) "Connect to download" else if (starting) "Starting" else "Download")
                 }
             }
         }
@@ -308,4 +393,10 @@ private fun formatBytes(bytes: Long): String = when {
     bytes >= 1_000_000_000 -> "%.1f GB".format(Locale.US, bytes / 1e9)
     bytes >= 1_000_000 -> "%.0f MB".format(Locale.US, bytes / 1e6)
     else -> "%.0f KB".format(Locale.US, (bytes / 1e3).coerceAtLeast(1.0))
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

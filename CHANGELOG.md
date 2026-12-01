@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/).
 
+## [1.4.4] - Unreleased
+
+Camera controls, a way to hear back from the developer, and fixes from user reports and an app-wide review. Installs over 1.4.x and keeps your photos, projects and settings.
+
+### Added
+- **Volume keys as shutter.** Press volume up or down (or a hardware camera key) to take the photo while the camera is open. When the camera can't shoot, the keys change the volume as usual.
+- **Self-timer** of 3 or 10 seconds, from the top bar. Press the shutter again to cancel the countdown.
+- **Focus and exposure lock.** Tap to focus, then the lock button above the exposure slider holds focus, exposure and white balance. Tap the picture again to release it.
+- **Level indicator.** The grid button now cycles off, grid, grid with a horizon line that turns green when the phone is level (upright or sideways). How the phone was held is saved in the photo's XMP data.
+- **Torch.** The flash button has a fourth step, a constant light for dark rooms, ducts and pits.
+- **Camera details kept.** Photos now keep the camera's own EXIF data (maker and model, lens, aperture, shutter speed, ISO, focal length, white balance), which the stamping step used to drop.
+- **Copy photos to a folder** (Settings, Capture): every photo is also copied to a folder you pick, which can be on an SD card. Retake and delete remove the copy too.
+- **Answers to your reports.** After you send a report, the developer can answer it. You get a notification and can read and reply under Settings, My reports. Only your phone can read the conversation. The app asks for notification permission only after you send a report.
+
+### Fixed
+- A freeze on some phones (seen on a Nothing Phone) when switching to or from the phone maker's Night mode while touching the screen.
+- On small screens and with large text, the shutter and zoom buttons are never squeezed; the picture gets smaller instead.
+- The review screen no longer says "Signed" for a photo that was saved without a signature (mock location, or a broken key store). It now says "Not signed".
+- Auto-close review no longer closes the review while the share sheet is open.
+- Smaller fixes in Gallery, photo details, Verify, offline maps, Settings and the report screen (see the release notes).
+
 ## [1.4.3] - 2026-11-11
 
 A small maintenance release. Installs over 1.4.x and keeps your photos, projects and settings.

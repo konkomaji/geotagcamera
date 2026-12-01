@@ -52,7 +52,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.Spacing
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
@@ -64,6 +66,8 @@ fun MyReportsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNewReport: (
     val snackbar = remember { SnackbarHostState() }
     val threads by ReportThreads.threads.collectAsState()
     var refreshing by remember { mutableStateOf(false) }
+    // The store is SharedPreferences + JSON: read it off the main thread, render from the StateFlow.
+    var loaded by remember { mutableStateOf(false) }
 
     suspend fun refresh(quiet: Boolean) {
         refreshing = true
@@ -75,7 +79,11 @@ fun MyReportsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNewReport: (
             ReportThreads.Outcome.Offline -> snackbar.showSnackbar("No connection. Answers will arrive later.")
         }
     }
-    LaunchedEffect(Unit) { ReportThreads.all(context); refresh(quiet = true) }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { ReportThreads.all(context) }
+        loaded = true
+        refresh(quiet = true)
+    }
 
     AppScaffold(
         title = "My reports",
@@ -86,6 +94,10 @@ fun MyReportsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNewReport: (
             else IconButton(onClick = { scope.launch { refresh(quiet = false) } }) { Icon(Icons.Outlined.Refresh, contentDescription = "Check for answers") }
         }
     ) { padding ->
+        if (!loaded && threads.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
+            return@AppScaffold
+        }
         if (threads.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(padding).padding(Spacing.XL), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("No reports yet", style = MaterialTheme.typography.titleMedium)
@@ -133,14 +145,21 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val threads by ReportThreads.threads.collectAsState()
-    val thread = threads.firstOrNull { it.id == id } ?: ReportThreads.find(context, id)
+    val thread = threads.firstOrNull { it.id == id }
+    var loaded by remember { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(id) { ReportThreads.refresh(context) }
-    LaunchedEffect(thread?.developerCount) { if (thread?.unread == true) ReportThreads.markSeen(context, id) }
+    LaunchedEffect(id) {
+        withContext(Dispatchers.IO) { ReportThreads.all(context) }
+        loaded = true
+        ReportThreads.refresh(context)
+    }
+    LaunchedEffect(thread?.developerCount) {
+        if (thread?.unread == true) withContext(Dispatchers.IO) { ReportThreads.markSeen(context, id) }
+    }
     LaunchedEffect(thread?.messages?.size) { thread?.messages?.size?.takeIf { it > 0 }?.let { listState.animateScrollToItem(it - 1) } }
 
     AppScaffold(
@@ -152,7 +171,9 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
         }
     ) { padding ->
         if (thread == null) {
-            Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { Text("This report is no longer on this phone.") }
+            Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+                if (loaded) Text("This report is no longer on this phone.") else CircularProgressIndicator()
+            }
             return@AppScaffold
         }
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
@@ -220,7 +241,13 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
             onDismissRequest = { confirmDelete = false },
             title = { Text("Remove this conversation?") },
             text = { Text("It is removed from this phone and you will not get further answers to it. The developer keeps their copy until it expires.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; ReportThreads.remove(context, id); onBack() }) { Text("Remove") } },
+            confirmButton = { TextButton(onClick = {
+                confirmDelete = false
+                // Application context: the write outlives this screen, which closes right away.
+                val app = context.applicationContext
+                scope.launch(Dispatchers.IO) { ReportThreads.remove(app, id) }
+                onBack()
+            }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
         )
     }

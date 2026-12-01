@@ -34,6 +34,16 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.BrokenImage
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.LocationCity
+import androidx.compose.material.icons.outlined.Terrain
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -78,7 +88,10 @@ fun PhotoDetailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val consent by viewModel.deleteConsent.collectAsStateWithLifecycle()
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); viewModel.messageShown() } }
     val deviceKey = remember { PhotoIntegrity.devicePublicKeyBase64OrNull() }
 
     LaunchedEffect(photoId) { viewModel.load(photoId) }
@@ -87,15 +100,20 @@ fun PhotoDetailScreen(
         viewModel.onDeleteConsentResult(result.resultCode == Activity.RESULT_OK)
     }
     LaunchedEffect(consent) {
-        consent?.let { consentLauncher.launch(IntentSenderRequest.Builder(it).build()) }
+        // Cleared before launching, so a recreated screen doesn't show the prompt a second time.
+        consent?.let {
+            viewModel.onDeleteConsentLaunched()
+            consentLauncher.launch(IntentSenderRequest.Builder(it).build())
+        }
     }
 
     val photo = state.photo
     AppScaffold(
         title = "Photo",
         onBack = onBack,
+        snackbarHostState = snackbar,
         actions = {
-            if (photo != null) {
+            if (photo != null && !state.fileMissing) {
                 IconButton(onClick = { shareImage(context, photo.filePath) }) {
                     Icon(Icons.Outlined.Share, contentDescription = "Share")
                 }
@@ -110,6 +128,7 @@ fun PhotoDetailScreen(
             photo == null -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), Alignment.Center) {
                 Text("This photo is no longer available.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            state.fileMissing -> FileMissing(Modifier.fillMaxSize().padding(padding), onRemove = viewModel::removeEntry)
             else -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -144,9 +163,18 @@ fun PhotoDetailScreen(
                             (photo.accuracyMeters?.let { "  ·  ±${it.toInt()} m" } ?: ""),
                         copyable = true
                     )
+                    photo.altitudeMeters?.let {
+                        DetailRow(Icons.Outlined.Terrain, "Altitude", String.format(Locale.US, "%.0f m", it))
+                    }
+                    photo.bearingDegrees?.let {
+                        DetailRow(Icons.Outlined.Explore, "Bearing", String.format(Locale.US, "%.0f° %s", it, compassPoint(it)))
+                    }
+                    photo.placeName?.takeIf { it.isNotBlank() }?.let { DetailRow(Icons.Outlined.LocationCity, "Place", it) }
                     photo.address?.let {
                         DetailRow(Icons.Outlined.Place, "Address", it + if (photo.addressFromCache) "\n(from offline cache)" else "")
                     }
+                    state.projectName?.let { DetailRow(Icons.Outlined.Folder, "Project", it) }
+                    photo.note?.takeIf { it.isNotBlank() }?.let { DetailRow(Icons.AutoMirrored.Outlined.Notes, "Note", it) }
                     photo.orgLabel?.let { DetailRow(Icons.Outlined.Business, "Organisation", it) }
                     if (photo.fieldWorkerSignature) DetailRow(Icons.Outlined.Draw, "Signature", "Field worker signature attached")
                 }
@@ -180,6 +208,35 @@ fun PhotoDetailScreen(
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
         )
     }
+}
+
+/** The index still lists the photo but its file was deleted outside the app. */
+@Composable
+private fun FileMissing(modifier: Modifier, onRemove: () -> Unit) {
+    Box(modifier.padding(32.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(
+                Icons.Outlined.BrokenImage, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(56.dp)
+            )
+            Text("Photo file missing", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                "This photo was deleted or moved outside the app, so it can't be shown or verified. " +
+                    "Its entry here can be removed.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            OutlinedButton(onClick = onRemove) { Text("Remove from gallery") }
+        }
+    }
+}
+
+/** "N", "NE", ... for a bearing in degrees. */
+private fun compassPoint(degrees: Float): String {
+    val points = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+    val normalized = ((degrees % 360f) + 360f) % 360f
+    return points[((normalized + 22.5f) / 45f).toInt() % 8]
 }
 
 @Composable

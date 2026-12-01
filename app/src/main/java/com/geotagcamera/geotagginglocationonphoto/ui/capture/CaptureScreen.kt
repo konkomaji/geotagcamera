@@ -84,6 +84,13 @@ import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.GridOff
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Timer10
+import androidx.compose.material.icons.filled.Timer3
+import androidx.compose.material.icons.filled.TimerOff
 import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.outlined.Folder
@@ -156,7 +163,9 @@ import com.geotagcamera.geotagginglocationonphoto.ui.permissions.hasLocationPerm
 import com.geotagcamera.geotagginglocationonphoto.ui.permissions.openAppSettings
 import com.geotagcamera.geotagginglocationonphoto.ui.review.ReviewScreen
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.GeoTagChromeTheme
+import androidx.compose.ui.graphics.drawscope.rotate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
@@ -289,7 +298,15 @@ private fun CameraContent(
     var hasFrontCamera by remember { mutableStateOf(false) }
     val flashMode by viewModel.flashMode.collectAsStateWithLifecycle()
     var aspect by remember { mutableStateOf(CaptureAspect.RATIO_4_3) }
-    var gridOn by remember { mutableStateOf(true) }
+    // The grid button cycles off -> grid -> grid + level.
+    var gridMode by rememberSaveable { mutableIntStateOf(GRID_ON) }
+    val gridOn = gridMode != GRID_OFF
+    // Self-timer: 0, 3 or 10 s. A press during the countdown cancels it.
+    var timerSeconds by rememberSaveable { mutableIntStateOf(0) }
+    var countdown by remember { mutableStateOf<Int?>(null) }
+    var countdownJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // Focus and exposure held at the tapped point until the next tap.
+    var focusLocked by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var minZoom by remember { mutableFloatStateOf(1f) }
@@ -394,7 +411,7 @@ private fun CameraContent(
     }
 
     LaunchedEffect(flashMode, imageCapture, hasFlash) {
-        imageCapture.flashMode = if (hasFlash) flashMode else ImageCapture.FLASH_MODE_OFF
+        imageCapture.flashMode = if (hasFlash && flashMode != FLASH_TORCH) flashMode else ImageCapture.FLASH_MODE_OFF
     }
 
     var provider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
@@ -508,8 +525,14 @@ private fun CameraContent(
     // Auto-dismiss the review takeover if the user turned it on (off by default).
     LaunchedEffect(uiState, autoDismiss) {
         if (autoDismiss && uiState is CaptureUiState.Review) {
-            delay(4000)
-            viewModel.dismissReview()
+            // Count only time this screen is in front: the share sheet pauses it,
+            // and closing the review under an open share sheet lost the photo's context.
+            lifecycleOwner.lifecycle.currentStateFlow.collectLatest { state ->
+                if (state.isAtLeast(Lifecycle.State.RESUMED)) {
+                    delay(4000)
+                    viewModel.dismissReview()
+                }
+            }
         }
     }
 
@@ -519,7 +542,25 @@ private fun CameraContent(
         camera?.let { runCatching { it.cameraControl.setZoomRatio(clamped) } }
     }
 
-    val onShutter: () -> Unit = {
+    // Gravity sensor for the level and for recording how the phone was held.
+    // Held outside composition state reads: only the level's draw phase reads it.
+    val gravity = remember { mutableStateOf<FloatArray?>(null) }
+    DisposableEffect(Unit) {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+        val sensor = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY)
+            ?: sm?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(e: android.hardware.SensorEvent) { gravity.value = e.values.copyOf(3) }
+            override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+        }
+        if (sm != null && sensor != null) sm.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
+        onDispose { sm?.unregisterListener(listener) }
+    }
+    val currentDisplayRotation by rememberUpdatedState(displayRotation)
+    /** Gravity in screen axes (x right, y up), so tablets that rotate read correctly too. */
+    fun screenGravity(): FloatArray? = gravity.value?.let { g -> toScreenAxes(g, currentDisplayRotation) }
+
+    val takeShot: () -> Unit = {
         scope.launch {
             shutterScale.animateTo(0.9f, tween(90))
             shutterScale.animateTo(1f, tween(90))
@@ -528,7 +569,41 @@ private fun CameraContent(
             shutterFlash.snapTo(0.35f)
             shutterFlash.animateTo(0f, tween(260))
         }
-        viewModel.capture(imageCapture, aspect, mirror = lensFacing == CameraSelector.DEFAULT_FRONT_CAMERA)
+        val tilt = screenGravity()?.let { Tilt.fromGravity(it[0], it[1], it[2]) }
+        viewModel.capture(imageCapture, aspect, mirror = lensFacing == CameraSelector.DEFAULT_FRONT_CAMERA, tilt = tilt)
+    }
+    val onShutter: () -> Unit = {
+        when {
+            countdown != null -> { countdownJob?.cancel(); countdown = null }
+            timerSeconds == 0 -> takeShot()
+            else -> countdownJob = scope.launch {
+                try {
+                    for (s in timerSeconds downTo 1) { countdown = s; delay(1000) }
+                } finally {
+                    countdown = null
+                }
+                if (viewModel.uiState.value is CaptureUiState.Idle) takeShot()
+            }
+        }
+    }
+
+    // Torch: the flash button's fourth step, a constant light for dark spaces.
+    LaunchedEffect(flashMode, camera, hasFlash) {
+        camera?.let { cam -> runCatching { cam.cameraControl.enableTorch(hasFlash && flashMode == FLASH_TORCH) } }
+    }
+    // A rebind starts with focus and exposure free again.
+    LaunchedEffect(camera) { focusLocked = false }
+    fun toggleFocusLock() {
+        val cam = camera ?: return
+        if (focusLocked) {
+            unlockFocusExposure(cam, cameraMode == ExtensionMode.NONE)
+            focusLocked = false
+        } else {
+            val at = reticle ?: Offset(frameSize.width / 2f, frameSize.height / 2f)
+            lockFocusExposure(cam, previewView.meteringPointFactory.createPoint(at.x, at.y), cameraMode == ExtensionMode.NONE)
+            reticle = at
+            focusLocked = true
+        }
     }
     val onAspect: () -> Unit = {
         freeze()
@@ -540,6 +615,25 @@ private fun CameraContent(
             CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
     }
     val shutterEnabled = uiState is CaptureUiState.Idle && camera != null
+
+    // Volume keys take the shot while this screen is in front and ready.
+    val currentShutter by rememberUpdatedState(onShutter)
+    val canShootFromKey by rememberUpdatedState(shutterEnabled && !showContextSheet)
+    DisposableEffect(lifecycleOwner) {
+        val keyHandler = { if (canShootFromKey) { currentShutter(); true } else false }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> HardwareShutter.handler = keyHandler
+                Lifecycle.Event.ON_PAUSE -> if (HardwareShutter.handler === keyHandler) HardwareShutter.handler = null
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (HardwareShutter.handler === keyHandler) HardwareShutter.handler = null
+        }
+    }
 
     val viewfinder: @Composable (Modifier) -> Unit = { modifier ->
         Viewfinder(
@@ -558,9 +652,17 @@ private fun CameraContent(
             snackbarHostState = snackbarHostState,
             frozenFrame = frozenFrame,
             stampAngle = stampAngle,
+            showLevel = gridMode == GRID_LEVEL,
+            gravity = ::screenGravity,
+            countdown = countdown,
+            focusLocked = focusLocked,
             onTap = { offset ->
                 reticle = offset
                 exposureVisibleAt = System.currentTimeMillis()
+                if (focusLocked) {
+                    camera?.let { unlockFocusExposure(it, cameraMode == ExtensionMode.NONE) }
+                    focusLocked = false
+                }
                 camera?.let { cam ->
                     val point = previewView.meteringPointFactory.createPoint(offset.x, offset.y)
                     runCatching { cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build()) }
@@ -572,6 +674,8 @@ private fun CameraContent(
                     index = exposureIndex,
                     range = state.exposureCompensationRange.lower..state.exposureCompensationRange.upper,
                     visibleSince = exposureVisibleAt,
+                    locked = focusLocked,
+                    onLock = { toggleFocusLock(); exposureVisibleAt = System.currentTimeMillis() },
                     onChange = { i ->
                         exposureIndex = i
                         exposureVisibleAt = System.currentTimeMillis()
@@ -597,10 +701,11 @@ private fun CameraContent(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
                 ) {
                     ControlButtons(
-                        iconRotation, hasFlash, flashMode, aspect, gridOn,
+                        iconRotation, hasFlash, flashMode, aspect, gridMode, timerSeconds,
                         onFlash = { viewModel.setFlashMode(nextFlash(flashMode)) },
                         onAspect = onAspect,
-                        onGrid = { gridOn = !gridOn },
+                        onGrid = { gridMode = (gridMode + 1) % 3 },
+                        onTimer = { timerSeconds = nextTimer(timerSeconds) },
                         onSettings = onOpenSettings
                     )
                     GlassIconButton(Icons.Outlined.Folder, "Project and note: ${activeProject?.name ?: "none"}", { showContextSheet = true }, iconRotation)
@@ -637,10 +742,11 @@ private fun CameraContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     ControlButtons(
-                        iconRotation, hasFlash, flashMode, aspect, gridOn,
+                        iconRotation, hasFlash, flashMode, aspect, gridMode, timerSeconds,
                         onFlash = { viewModel.setFlashMode(nextFlash(flashMode)) },
                         onAspect = onAspect,
-                        onGrid = { gridOn = !gridOn },
+                        onGrid = { gridMode = (gridMode + 1) % 3 },
+                        onTimer = { timerSeconds = nextTimer(timerSeconds) },
                         onSettings = onOpenSettings,
                         beforeSettings = { Spacer(Modifier.weight(1f)) }
                     )
@@ -782,7 +888,11 @@ private fun Viewfinder(
     onStampDrop: () -> Unit,
     modifier: Modifier = Modifier,
     frozenFrame: ImageBitmap? = null,
-    stampAngle: Float = 0f
+    stampAngle: Float = 0f,
+    showLevel: Boolean = false,
+    gravity: () -> FloatArray? = { null },
+    countdown: Int? = null,
+    focusLocked: Boolean = false
 ) {
     val currentAngle by rememberUpdatedState(stampAngle)
     val currentOnPinch by rememberUpdatedState(onPinch)
@@ -829,9 +939,29 @@ private fun Viewfinder(
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         frozenFrame?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         if (gridOn || dragging) ThirdsGrid(strong = dragging)
+        if (showLevel) LevelIndicator(gravity)
         liveSpec?.let { spec -> RotatedFrame(stampAngle, Modifier.fillMaxSize()) { StampOverlay(spec, Modifier.fillMaxSize()) } }
         reticle?.let { FocusReticle(it) }
         exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)) }
+        if (focusLocked) {
+            Text(
+                "AE/AF LOCK",
+                color = AccentPending,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+                    .clip(CircleShape).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        countdown?.let {
+            Text(
+                it.toString(),
+                color = Color.White,
+                fontSize = 96.sp,
+                fontWeight = FontWeight.Light,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
 
         // The chip always sits where the stamp isn't.
         val chipAlignment = when {
@@ -863,7 +993,10 @@ private data class ExposureUi(
     val index: Int,
     val range: IntRange,
     val visibleSince: Long,
-    val onChange: (Int) -> Unit
+    val onChange: (Int) -> Unit,
+    /** Focus and exposure held (AE/AF lock), toggled by the lock button above the slider. */
+    val locked: Boolean = false,
+    val onLock: () -> Unit = {}
 )
 
 /**
@@ -883,6 +1016,18 @@ private fun ExposureSlider(ui: ExposureUi, modifier: Modifier = Modifier) {
     val range by rememberUpdatedState(ui.range)
     AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(Glass)
+                    .clickable(role = Role.Button, onClickLabel = if (ui.locked) "Unlock focus and exposure" else "Lock focus and exposure", onClick = ui.onLock),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (ui.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                    contentDescription = if (ui.locked) "Unlock focus and exposure" else "Lock focus and exposure",
+                    tint = if (ui.locked) AccentPending else Ink,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Icon(Icons.Outlined.WbSunny, contentDescription = "Exposure", tint = AccentPending, modifier = Modifier.size(18.dp))
             Box(
                 modifier = Modifier
@@ -944,16 +1089,27 @@ private fun ControlButtons(
     showFlash: Boolean,
     flashMode: Int,
     aspect: CaptureAspect,
-    gridOn: Boolean,
+    gridMode: Int,
+    timerSeconds: Int,
     onFlash: () -> Unit,
     onAspect: () -> Unit,
     onGrid: () -> Unit,
+    onTimer: () -> Unit,
     onSettings: () -> Unit,
     beforeSettings: @Composable () -> Unit = {}
 ) {
     if (showFlash) GlassIconButton(flashIcon(flashMode), flashLabel(flashMode), onFlash, iconModifier)
     GlassTextButton(aspectLabel(aspect), "Aspect ratio ${aspectLabel(aspect)}", onAspect, iconModifier)
-    GlassIconButton(if (gridOn) Icons.Filled.GridOn else Icons.Filled.GridOff, if (gridOn) "Grid on" else "Grid off", onGrid, iconModifier)
+    GlassIconButton(
+        when (gridMode) { GRID_OFF -> Icons.Filled.GridOff; GRID_LEVEL -> Icons.Filled.Straighten; else -> Icons.Filled.GridOn },
+        when (gridMode) { GRID_OFF -> "Grid off"; GRID_LEVEL -> "Grid and level on"; else -> "Grid on" },
+        onGrid, iconModifier
+    )
+    GlassIconButton(
+        when (timerSeconds) { 3 -> Icons.Filled.Timer3; 10 -> Icons.Filled.Timer10; else -> Icons.Filled.TimerOff },
+        if (timerSeconds == 0) "Timer off" else "Timer $timerSeconds seconds",
+        onTimer, iconModifier
+    )
     beforeSettings()
     GlassIconButton(Icons.Outlined.Settings, "Settings", onSettings, iconModifier)
 }
@@ -1308,20 +1464,86 @@ private fun viewfinderRatio(aspect: CaptureAspect, landscape: Boolean): Float? {
     return if (landscape) 1f / portrait else portrait
 }
 
+/** Not a CameraX flash mode: the app's own "torch" step (a constant light). */
+private const val FLASH_TORCH = 100
+private const val GRID_OFF = 0
+private const val GRID_ON = 1
+private const val GRID_LEVEL = 2
+
+private fun nextTimer(s: Int): Int = when (s) { 0 -> 3; 3 -> 10; else -> 0 }
+
+/** Device gravity [x, y, z] turned into screen axes for the display's rotation. */
+private fun toScreenAxes(g: FloatArray, displayRotation: Int): FloatArray = when (displayRotation) {
+    Surface.ROTATION_90 -> floatArrayOf(-g[1], g[0], g[2])
+    Surface.ROTATION_180 -> floatArrayOf(-g[0], -g[1], g[2])
+    Surface.ROTATION_270 -> floatArrayOf(g[1], -g[0], g[2])
+    else -> g
+}
+
+@androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
+private fun lockFocusExposure(cam: Camera, point: androidx.camera.core.MeteringPoint, interop: Boolean) {
+    val action = FocusMeteringAction.Builder(
+        point,
+        FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE or FocusMeteringAction.FLAG_AWB
+    ).disableAutoCancel().build()
+    runCatching { cam.cameraControl.startFocusAndMetering(action) }
+    // A true AE/AWB lock where the camera allows it; the phone maker's modes ignore these options.
+    if (interop) runCatching {
+        androidx.camera.camera2.interop.Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(
+            androidx.camera.camera2.interop.CaptureRequestOptions.Builder()
+                .setCaptureRequestOption(android.hardware.camera2.CaptureRequest.CONTROL_AE_LOCK, true)
+                .setCaptureRequestOption(android.hardware.camera2.CaptureRequest.CONTROL_AWB_LOCK, true)
+                .build()
+        )
+    }
+}
+
+@androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
+private fun unlockFocusExposure(cam: Camera, interop: Boolean) {
+    runCatching { cam.cameraControl.cancelFocusAndMetering() }
+    if (interop) runCatching { androidx.camera.camera2.interop.Camera2CameraControl.from(cam.cameraControl).clearCaptureRequestOptions() }
+}
+
+/**
+ * A horizon line that turns with the phone, green within 1 degree of level
+ * (upright or sideways). Reads the sensor in the draw phase only, so it
+ * never recomposes the camera screen.
+ */
+@Composable
+private fun LevelIndicator(gravity: () -> FloatArray?) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val g = gravity() ?: return@Canvas
+        val tilt = Tilt.fromGravity(g[0], g[1], g[2])
+        val angle = Tilt.horizonAngle(g[0], g[1])
+        val color = if (tilt.level) Color(0xFF4CD07D) else Color.White.copy(alpha = 0.85f)
+        val half = size.minDimension * 0.28f
+        val c = center
+        // Fixed reference ticks either side, then the moving horizon.
+        drawLine(Color.White.copy(alpha = 0.5f), c.copy(x = c.x - half - 28f), c.copy(x = c.x - half - 8f), strokeWidth = 3f)
+        drawLine(Color.White.copy(alpha = 0.5f), c.copy(x = c.x + half + 8f), c.copy(x = c.x + half + 28f), strokeWidth = 3f)
+        rotate(angle, c) {
+            drawLine(color, c.copy(x = c.x - half), c.copy(x = c.x + half), strokeWidth = 4f)
+        }
+    }
+}
+
 private fun nextFlash(mode: Int): Int = when (mode) {
     ImageCapture.FLASH_MODE_AUTO -> ImageCapture.FLASH_MODE_ON
-    ImageCapture.FLASH_MODE_ON -> ImageCapture.FLASH_MODE_OFF
+    ImageCapture.FLASH_MODE_ON -> FLASH_TORCH
+    FLASH_TORCH -> ImageCapture.FLASH_MODE_OFF
     else -> ImageCapture.FLASH_MODE_AUTO
 }
 
 private fun flashIcon(mode: Int): ImageVector = when (mode) {
     ImageCapture.FLASH_MODE_ON -> Icons.Filled.FlashOn
+    FLASH_TORCH -> Icons.Filled.FlashlightOn
     ImageCapture.FLASH_MODE_OFF -> Icons.Filled.FlashOff
     else -> Icons.Filled.FlashAuto
 }
 
 private fun flashLabel(mode: Int): String = when (mode) {
     ImageCapture.FLASH_MODE_ON -> "Flash on"
+    FLASH_TORCH -> "Torch on"
     ImageCapture.FLASH_MODE_OFF -> "Flash off"
     else -> "Flash auto"
 }

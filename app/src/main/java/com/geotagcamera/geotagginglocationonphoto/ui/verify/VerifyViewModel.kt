@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.geotagcamera.geotagginglocationonphoto.security.PhotoVerification
 import com.geotagcamera.geotagginglocationonphoto.security.VerificationOutcome
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,10 +31,14 @@ class VerifyViewModel(application: Application) : AndroidViewModel(application) 
     private val _state = MutableStateFlow<VerifyUiState>(VerifyUiState.Empty)
     val state: StateFlow<VerifyUiState> = _state.asStateFlow()
 
+    private var verifyJob: Job? = null
+
     fun verify(uri: Uri) {
+        // A slow first check must not land after, and overwrite, the one the user asked for next.
+        verifyJob?.cancel()
         _state.value = VerifyUiState.Verifying
         val context = getApplication<Application>()
-        viewModelScope.launchSafely(tag = "Verify") {
+        verifyJob = viewModelScope.launchSafely(tag = "Verify") {
             val outcome = withContext(Dispatchers.IO) {
                 val bytes = runCatching {
                     com.geotagcamera.geotagginglocationonphoto.security.OriginalBytes.read(context, uri)

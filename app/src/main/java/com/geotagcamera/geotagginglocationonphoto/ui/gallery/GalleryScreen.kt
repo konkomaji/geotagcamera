@@ -37,6 +37,14 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -101,10 +109,10 @@ fun GalleryScreen(
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val exportState by viewModel.export.collectAsStateWithLifecycle()
-    var menuOpen by remember { mutableStateOf(false) }
-    var pickFormat by remember { mutableStateOf(false) }
-    var moveDialog by remember { mutableStateOf(false) }
-    var manageProjects by remember { mutableStateOf(false) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var pickFormat by rememberSaveable { mutableStateOf(false) }
+    var moveDialog by rememberSaveable { mutableStateOf(false) }
+    var manageProjects by rememberSaveable { mutableStateOf(false) }
     val galleryMessage by viewModel.message.collectAsStateWithLifecycle()
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     LaunchedEffect(galleryMessage) { galleryMessage?.let { snackbar.showSnackbar(it); viewModel.messageShown() } }
@@ -116,7 +124,7 @@ fun GalleryScreen(
     val tileStatus by viewModel.tileStatus.collectAsStateWithLifecycle()
     val consent by viewModel.deleteConsent.collectAsStateWithLifecycle()
     var selected by rememberSaveable { mutableStateOf<Set<Long>>(emptySet()) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val selecting = selected.isNotEmpty()
     val photos = loaded
 
@@ -125,7 +133,11 @@ fun GalleryScreen(
         viewModel.onDeleteConsentResult(result.resultCode == Activity.RESULT_OK)
     }
     LaunchedEffect(consent) {
-        consent?.let { consentLauncher.launch(IntentSenderRequest.Builder(it).build()) }
+        // Cleared before launching, so a recreated screen doesn't show the prompt a second time.
+        consent?.let {
+            viewModel.onDeleteConsentLaunched()
+            consentLauncher.launch(IntentSenderRequest.Builder(it).build())
+        }
     }
     // Drop selections for photos that no longer exist.
     LaunchedEffect(photos) {
@@ -198,69 +210,33 @@ fun GalleryScreen(
             }
         }
     ) { scaffoldPadding ->
-        // With projects, a chip row sits under the top bar and the grid starts below it.
+        // With projects, a chip row sits under the top bar and the grid fills the space below it.
         val showFilters = projects.isNotEmpty() && !allPhotos.isNullOrEmpty()
-        if (showFilters) {
-            Box(Modifier.padding(top = scaffoldPadding.calculateTopPadding())) {
-                ProjectFilterRow(projects, filter, viewModel::setFilter)
-            }
-        }
-        val padding = if (!showFilters) scaffoldPadding else PaddingValues(
-            top = scaffoldPadding.calculateTopPadding() + FILTER_ROW_HEIGHT,
+        val layoutDirection = LocalLayoutDirection.current
+        val padding = PaddingValues(
+            start = scaffoldPadding.calculateStartPadding(layoutDirection),
+            end = scaffoldPadding.calculateEndPadding(layoutDirection),
             bottom = scaffoldPadding.calculateBottomPadding()
         )
-        when {
-            photos == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
-            photos.isEmpty() && filter != GalleryFilter.All -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), Alignment.Center) {
-                Text(
-                    "No photos here yet. Choose this project under the viewfinder before shooting, or select photos and move them here.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            photos.isEmpty() -> EmptyGallery(
-                modifier = Modifier.padding(padding),
-                onOpenCamera = onOpenCamera,
-                onVerify = pickToVerify
-            )
-            else -> {
-                val groups = remember(photos) { photos.groupBy { dayLabel(it.capturedAtEpochMs) } }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(112.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 12.dp, end = 12.dp,
-                        top = padding.calculateTopPadding(),
-                        bottom = padding.calculateBottomPadding() + 88.dp
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    groups.forEach { (day, dayPhotos) ->
-                        item(key = "header_$day", span = { GridItemSpan(maxLineSpan) }) {
-                            Text(
-                                day,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp)
-                            )
-                        }
-                        items(dayPhotos, key = { it.id }) { photo ->
-                            PhotoTile(
-                                photo = photo,
-                                status = tileStatus[photo.id] ?: TileStatus.UNKNOWN,
-                                selecting = selecting,
-                                isSelected = photo.id in selected,
-                                onClick = {
-                                    if (selecting) selected = selected.toggle(photo.id)
-                                    else onOpenPhoto(photo.id)
-                                },
-                                onLongClick = { selected = selected.toggle(photo.id) },
-                                modifier = Modifier.animateItem()
-                            )
-                        }
-                    }
+        Column(Modifier.fillMaxSize().padding(top = scaffoldPadding.calculateTopPadding())) {
+            if (showFilters) {
+                Box(Modifier.padding(start = padding.calculateStartPadding(layoutDirection), end = padding.calculateEndPadding(layoutDirection))) {
+                    ProjectFilterRow(projects, filter, viewModel::setFilter)
                 }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                GalleryContent(
+                    photos = photos,
+                    filter = filter,
+                    padding = padding,
+                    tileStatus = { tileStatus[it] ?: TileStatus.UNKNOWN },
+                    selected = selected,
+                    onTilesVisible = viewModel::onTilesVisible,
+                    onToggle = { selected = selected.toggle(it) },
+                    onOpenPhoto = onOpenPhoto,
+                    onOpenCamera = onOpenCamera,
+                    onVerify = pickToVerify
+                )
             }
         }
     }
@@ -319,6 +295,87 @@ fun GalleryScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GalleryContent(
+    photos: List<PhotoEntity>?,
+    filter: GalleryFilter,
+    padding: PaddingValues,
+    tileStatus: (Long) -> TileStatus,
+    selected: Set<Long>,
+    onTilesVisible: (List<Long>) -> Unit,
+    onToggle: (Long) -> Unit,
+    onOpenPhoto: (Long) -> Unit,
+    onOpenCamera: () -> Unit,
+    onVerify: () -> Unit
+) {
+    val selecting = selected.isNotEmpty()
+    when {
+        photos == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
+        photos.isEmpty() && filter != GalleryFilter.All -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), Alignment.Center) {
+            Text(
+                "No photos here yet. Choose this project under the viewfinder before shooting, or select photos and move them here.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        photos.isEmpty() -> EmptyGallery(
+            modifier = Modifier.padding(padding),
+            onOpenCamera = onOpenCamera,
+            onVerify = onVerify
+        )
+        else -> {
+            val groups = remember(photos) { photos.groupBy { dayLabel(it.capturedAtEpochMs) } }
+            val gridState = rememberLazyGridState()
+            // Only what's on screen gets verified; the view model adds the tiles a short scroll away.
+            LaunchedEffect(gridState) {
+                snapshotFlow { gridState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long } }
+                    .distinctUntilChanged()
+                    .collect { onTilesVisible(it) }
+            }
+            val layoutDirection = LocalLayoutDirection.current
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(112.dp),
+                state = gridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    // Landscape: keep tiles clear of the camera cutout and the side navigation bar.
+                    start = padding.calculateStartPadding(layoutDirection) + 12.dp,
+                    end = padding.calculateEndPadding(layoutDirection) + 12.dp,
+                    bottom = padding.calculateBottomPadding() + 88.dp
+                ),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                groups.forEach { (day, dayPhotos) ->
+                    item(key = "header_$day", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            day,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp)
+                        )
+                    }
+                    items(dayPhotos, key = { it.id }) { photo ->
+                        PhotoTile(
+                            photo = photo,
+                            status = tileStatus(photo.id),
+                            selecting = selecting,
+                            isSelected = photo.id in selected,
+                            onClick = {
+                                if (selecting) onToggle(photo.id)
+                                else onOpenPhoto(photo.id)
+                            },
+                            onLongClick = { onToggle(photo.id) },
+                            modifier = Modifier.animateItem()
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun EmptyGallery(modifier: Modifier, onOpenCamera: () -> Unit, onVerify: () -> Unit) {
     Box(modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -371,7 +428,14 @@ private fun PhotoTile(
             .aspectRatio(1f)
             .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Select")
+            .combinedClickable(
+                onClick = onClick,
+                onClickLabel = if (!selecting) "Open" else if (isSelected) "Deselect" else "Select",
+                onLongClick = onLongClick,
+                onLongClickLabel = "Select"
+            )
+            // TalkBack announces "selected" / "not selected" while choosing photos.
+            .then(if (selecting) Modifier.semantics { selected = isSelected } else Modifier)
     ) {
         AsyncImage(
             model = Uri.parse(photo.filePath),
@@ -426,8 +490,6 @@ private fun androidx.compose.foundation.layout.BoxScope.StatusBadge(
         Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(16.dp))
     }
 }
-
-private val FILTER_ROW_HEIGHT = 52.dp
 
 private fun Set<Long>.toggle(id: Long): Set<Long> = if (id in this) this - id else this + id
 

@@ -105,6 +105,12 @@ object ReportThreads {
         ReplyCheckWorker.sync(context)
     }
 
+    /** "Delete all app data": forgets every conversation (and its token) and stops checking for answers. */
+    fun clearAll(context: Context) {
+        update(context) { emptyList() }
+        ReplyCheckWorker.sync(context)
+    }
+
     sealed interface Outcome {
         /** Threads that got new developer messages in this check. */
         data class Checked(val newlyAnswered: List<Thread>) : Outcome

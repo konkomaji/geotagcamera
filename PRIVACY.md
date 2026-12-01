@@ -75,6 +75,8 @@ A report never includes your photos, your capture list or your locations.
 
 To limit abuse, the script also handles your IP address: it stores only a salted one-way hash of it (for IPv6, of its /64 network), used to limit how many reports can be sent per hour and per day, and deletes it within a day. Your IP address itself is not stored. Reports that look like spam are set aside and not emailed.
 
+**Answers to your report:** when a report is accepted, the server gives your phone a random secret for it. Your phone keeps that secret and the conversation in the app's private storage (Settings, My reports). While a conversation is open, the app checks the same website for an answer about every six hours, and only when you are online; each check sends only the report references and their secrets, nothing about you or your phone. If the developer answers, you get a notification (Android 13 and newer ask your permission first, only after you send a report). Your replies are sent and stored the same way as the report. A report the developer has answered is kept for 90 days after the last message, instead of 30. Removing a conversation in the app stops the checks for it. If you left an email address, the developer may also answer by email.
+
 To have a report deleted sooner, email hello@konkomaji.com with its reference (shown after sending).
 
 ## Website forms
@@ -116,14 +118,17 @@ The GitHub and F-Droid versions contain no analytics code at all.
 - **Advertising ID (Google Play version only):** used only if you turn on approximate demographics, so Google can estimate them. Never used for ads.
 - **Photo location (Android 10 and newer):** so Verify can read the GPS data inside a photo you pick and check it against the signature. Without it Android hides that data from the app.
 - **Storage (Android 9 and older only):** to save photos to the gallery.
+- **Notifications (Android 13 and newer):** only to tell you the developer answered a report you sent. Asked only after you send one.
+- **Run in the background and after a restart:** added by Android's WorkManager library, used only for the answer check described under Problem reports, and only while a conversation is open.
+- **Folder access (optional):** if you choose a folder in Settings to copy photos to, Android gives the app access to that one folder only.
 
 ## Deleting your data
 
-- The **Delete all data** option on the About & legal screen removes the app's capture list, address cache, map tile cache, settings and organization logo. Saved offline map areas are deleted from Settings, Offline maps.
+- The **Delete all data** option on the About & legal screen removes the app's capture list, projects, address cache, map tile cache, saved offline map areas, all settings (including the copy-to-folder choice and its folder access), the organization logo, your report conversations, any pending crash details and the app's own log. In the Google Play version it also resets your usage statistics choice, so the app asks again.
 - Uninstalling the app removes all of the above and the signing key.
 - Photos already saved to your gallery are yours. They stay until you delete them yourself.
 
-On our side: problem reports are deleted automatically after 30 days, or sooner if you ask. Usage statistics in the Google Play version can be stopped any time in Settings; to have data already collected deleted, email hello@konkomaji.com.
+On our side: problem reports are deleted automatically after 30 days (90 days after the last message once the developer has answered), or sooner if you ask. Usage statistics in the Google Play version can be stopped any time in Settings; to have data already collected deleted, email hello@konkomaji.com.
 
 ## Children
 
