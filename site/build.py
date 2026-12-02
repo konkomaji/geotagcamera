@@ -99,6 +99,12 @@ FAQ = [
      "Right now the signed APK on GitHub is the only official download. The builds are reproducible, so the F-Droid "
      "APK will have the same signature as the GitHub one and you can switch without reinstalling. The app won't be "
      "published anywhere else, so an APK from any other site is not from this project."),
+    ("Android says \"App not installed as package conflicts with an existing package\". What now?",
+     "The GeoTag Camera already on your phone was signed with a different key, so Android won't update it with this "
+     "APK. That happens when you switch between the Google Play version (signed by Google) and the GitHub or F-Droid "
+     "version, or over a test build. Uninstall the installed copy, then install the new one. Photos in your gallery "
+     "stay there and still verify, and Gallery, Import photos adds them back to the in-app list. Projects and settings "
+     "are not carried over."),
     ("Is the APK really built from the public source code?",
      "Yes, and you can check it. From 1.4.1 the build is reproducible: building a tagged version from the GitHub source "
      "gives a byte-identical APK. A CI job rebuilds every release on Debian with OpenJDK 17 and 21 and compares it with "

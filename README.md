@@ -147,6 +147,9 @@ GeoTag Camera is published only on GitHub, F-Droid and Google Play. An APK from 
 > [!IMPORTANT]
 > **Coming from 1.3.0 or older?** Those builds were signed with a development key. Uninstall the old version first, then install the latest. Photos already in your gallery stay there and still verify. From 1.4.0 on, every release uses the same permanent key and updates in place.
 
+> [!NOTE]
+> **"App not installed as package conflicts with an existing package"** means the GeoTag Camera already on your phone was signed with a different key, so Android won't update it with this one. This happens when you switch between the **Google Play** version (signed by Google) and the GitHub/F-Droid version, or over a test build. Uninstall the installed copy first, then install. Photos in your gallery stay there and still verify; **Gallery → Import photos** adds them back to the in-app list. Projects and settings are not carried over.
+
 Requires Android 8.0 or newer. The GitHub and F-Droid versions don't need Google Play services.
 
 ## Using the app
