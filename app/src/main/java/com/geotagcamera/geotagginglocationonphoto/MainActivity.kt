@@ -50,26 +50,30 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Volume and camera keys act as the shutter while the camera screen is in front (ui/capture/HardwareShutter.kt). */
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        val key = event.keyCode
-        if (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN ||
-            key == android.view.KeyEvent.KEYCODE_CAMERA
-        ) {
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (isShutterKey(keyCode)) {
             val handler = com.geotagcamera.geotagginglocationonphoto.ui.capture.HardwareShutter.handler
             if (handler != null) {
-                if (event.action == android.view.KeyEvent.ACTION_DOWN) {
-                    // Holding the key must not fire a burst; repeats are swallowed.
-                    if (event.repeatCount > 0) return true
-                    if (handler()) { shutterKeyDown = key; return true }
-                } else if (event.action == android.view.KeyEvent.ACTION_UP && shutterKeyDown == key) {
-                    shutterKeyDown = null
-                    return true
-                }
+                // Holding the key must not fire a burst; repeats of a key we used are swallowed.
+                if (event.repeatCount > 0 && shutterKeyDown == keyCode) return true
+                if (event.repeatCount == 0 && handler()) { shutterKeyDown = keyCode; return true }
             }
         }
-        return super.dispatchKeyEvent(event)
+        return super.onKeyDown(keyCode, event)
     }
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (shutterKeyDown == keyCode) {
+            shutterKeyDown = null
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
     private var shutterKeyDown: Int? = null
+
+    private fun isShutterKey(keyCode: Int) = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
+        keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == android.view.KeyEvent.KEYCODE_CAMERA
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
