@@ -1,8 +1,8 @@
+import javax.inject.Inject
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
@@ -29,7 +29,7 @@ fun firebaseValue(env: String, prop: String): String = (System.getenv(env) ?: fi
 
 android {
     namespace = "com.geotagcamera.geotagginglocationonphoto"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.geotagcamera.geotagginglocationonphoto"
@@ -83,6 +83,9 @@ android {
             // depends on the checkout (F-Droid's clone vs ours) and breaks
             // reproducible builds.
             vcsInfo { include = false }
+            // Symbol tables of the bundled native libraries (MapLibre) go into the
+            // Play bundle so ANRs and crashes in native code can be read.
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -97,12 +100,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Legal documents are read in-app from the same files the repository
-    // publishes, so the app and GitHub can never disagree (see copyLegalDocs).
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/legal"))
+    // Legal documents: see CopyLegalDocs below (added to assets via the variant API).
 
     // Exported Room schemas feed MigrationTestHelper in androidTest.
-    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    sourceSets.getByName("androidTest").assets.directories.add("$projectDir/schemas")
 
     buildFeatures {
         compose = true
@@ -136,12 +137,31 @@ android {
     }
 }
 
-val copyLegalDocs by tasks.registering(Copy::class) {
-    from(rootProject.files("LICENSE", "PRIVACY.md", "TERMS.md", "THIRD_PARTY_NOTICES.md"))
-    from(rootProject.file("LICENSES")) { into("licenses") }
-    into(layout.buildDirectory.dir("generated/legal/legal"))
+// Legal documents are read in-app (assets/legal/...) from the same files the
+// repository publishes, so the app and GitHub can never disagree.
+abstract class CopyLegalDocs : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val docs: ConfigurableFileCollection
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val licenses: DirectoryProperty
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun copy() {
+        fs.sync {
+            from(docs)
+            from(licenses) { into("licenses") }
+            into(outputDir.dir("legal"))
+        }
+    }
 }
-tasks.named("preBuild") { dependsOn(copyLegalDocs) }
+val copyLegalDocs = tasks.register<CopyLegalDocs>("copyLegalDocs") {
+    docs.from(rootProject.files("LICENSE", "PRIVACY.md", "TERMS.md", "THIRD_PARTY_NOTICES.md"))
+    licenses.set(rootProject.layout.projectDirectory.dir("LICENSES"))
+}
 
 // Each ABI APK needs its own versionCode so stores and in-place updates can
 // tell them apart: universal = base*10, then 1 = armeabi-v7a, 2 = arm64-v8a, 3 = x86_64,
@@ -149,6 +169,7 @@ tasks.named("preBuild") { dependsOn(copyLegalDocs) }
 val abiDigit = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyLegalDocs, CopyLegalDocs::outputDir)
         variant.outputs.forEach { output ->
             val abi = output.filters.find { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier
             val base = output.versionCode.orNull ?: 0

@@ -1,27 +1,25 @@
-# AGP 8.13 ceiling: AndroidX releases from late 2025 onward require AGP 9.1+,
-# so these stay on the last lines that support AGP 8.x + compileSdk 36.
-# Moving to AGP 9 is a separate migration (built-in Kotlin, new DSL).
+# AGP 9 (built-in Kotlin, new DSL) + Gradle 9.9 + compileSdk 37 since 1.4.5.
 [versions]
-agp = "8.13.2"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.13"
 
 coreKtx = "1.17.0"
 # Sea-level altitude from GPS (offline geoid map, AOSP, Apache-2.0).
 coreLocationAltitude = "1.0.1"
-annotation = "1.9.1"
+annotation = "1.11.0"
 lifecycle = "2.9.4"
 activityCompose = "1.11.0"
-composeBom = "2025.10.01"
-navigation = "2.9.5"
-work = "2.10.1"
+composeBom = "2026.09.00"
+navigation = "2.10.2"
+work = "2.12.0"
 material = "1.14.0"
-camerax = "1.5.1"
+camerax = "1.7.0"
 playServicesLocation = "21.4.0"
 # Google Play flavor only (analytics). Never in foss.
 firebaseBom = "35.2.0"
-room = "2.8.3"
-datastore = "1.1.7"
+room = "2.8.5"
+datastore = "1.3.0"
 exifinterface = "1.4.1"
 coroutines = "1.11.0"
 coil = "2.7.0"
@@ -82,6 +80,5 @@ androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core",
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
