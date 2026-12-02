@@ -286,6 +286,18 @@ Found a security problem, such as a way to make an edited photo verify or a loca
 
 Fonts, map data and libraries are credited in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Star history
+
+If GeoTag Camera is useful to you, a star on GitHub helps other people find it.
+
+<a href="https://www.star-history.com/#konkomaji/geotagcamera&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=konkomaji/geotagcamera&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=konkomaji/geotagcamera&type=Date" />
+    <img alt="Star history chart for konkomaji/geotagcamera" src="https://api.star-history.com/svg?repos=konkomaji/geotagcamera&type=Date" />
+  </picture>
+</a>
+
 ## License
 
 GeoTag Camera is licensed under the [GNU General Public License v3.0 or later](LICENSE). You are free to use, study, modify and share it under the same terms.
