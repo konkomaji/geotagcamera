@@ -7,6 +7,15 @@ package com.geotagcamera.geotagginglocationonphoto.stamp
  */
 enum class StampTemplate { BAR, MINIMAL }
 
+/**
+ * Day/month order of the stamp date. PHONE follows the phone's language
+ * (month first for English (US)); the fixed orders keep the phone's
+ * weekday language and 12/24-hour time.
+ */
+enum class StampDateFormat(val label: String) {
+    PHONE("Phone"), DMY("DD/MM"), MDY("MM/DD"), YMD("Y-M-D")
+}
+
 /** Where the stamp sits: Minimal uses all nine, Bar only the top or bottom row. Set by dragging on the viewfinder. */
 enum class StampAnchor {
     TOP_LEFT, TOP_CENTER, TOP_RIGHT, MID_LEFT, MID_CENTER, MID_RIGHT, BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT;
@@ -46,6 +55,7 @@ data class StampFields(
     val showCoordinates: Boolean = true,
     val showTimestamp: Boolean = true,
     val showGmtOffset: Boolean = true,
+    val dateFormat: StampDateFormat = StampDateFormat.PHONE,
     val showAltitude: Boolean = false,
     val showAccuracy: Boolean = true,
     val showBearing: Boolean = false,

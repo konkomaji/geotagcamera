@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Stamp date order.** Settings > Stamp date: Phone (follows the phone language), DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. A phone set to English (US) showed 5 December as 12/05/2026, which reads as 12 May in most countries (user reports 2026-12-05). Weekday language and 12/24-hour time still follow the phone.
+
 ## [1.4.4] - 2026-12-02
 
 Camera controls, a way to hear back from the developer, and fixes from user reports and an app-wide review. Installs over 1.4.x and keeps your photos, projects and settings.

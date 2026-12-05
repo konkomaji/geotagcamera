@@ -91,7 +91,7 @@ fun buildStampSpec(
     } else null
 
     val dateTimeText = if (fields.showTimestamp) {
-        SimpleDateFormat(stampDateTimePattern(Locale.getDefault()), Locale.getDefault()).format(Date(capturedAtEpochMs))
+        SimpleDateFormat(stampDateTimePattern(Locale.getDefault(), fields.dateFormat), Locale.getDefault()).format(Date(capturedAtEpochMs))
     } else null
 
     val gmtOffsetText = if (fields.showTimestamp && fields.showGmtOffset) formatGmtOffset(capturedAtEpochMs) else null
@@ -138,7 +138,22 @@ fun buildStampSpec(
  * dd/MM/yyyy hh:mm a pattern read wrong outside English locales (F-Droid
  * review of 1.4.1).
  */
-internal fun stampDateTimePattern(locale: Locale): String {
+internal fun stampDateTimePattern(locale: Locale, order: StampDateFormat = StampDateFormat.PHONE): String {
+    val fixedDate = when (order) {
+        StampDateFormat.PHONE -> null
+        StampDateFormat.DMY -> "dd/MM/yyyy"
+        StampDateFormat.MDY -> "MM/dd/yyyy"
+        StampDateFormat.YMD -> "yyyy-MM-dd"
+    }
+    if (fixedDate != null) {
+        // Fixed day/month order, but the time still follows the phone (12 or 24 hours).
+        val time = runCatching {
+            java.time.format.DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+                null, java.time.format.FormatStyle.SHORT, java.time.chrono.IsoChronology.INSTANCE, locale
+            )
+        }.getOrNull() ?: "HH:mm"
+        return "EEEE, $fixedDate, $time"
+    }
     val short = runCatching {
         java.time.format.DateTimeFormatterBuilder.getLocalizedDateTimePattern(
             java.time.format.FormatStyle.SHORT, java.time.format.FormatStyle.SHORT,

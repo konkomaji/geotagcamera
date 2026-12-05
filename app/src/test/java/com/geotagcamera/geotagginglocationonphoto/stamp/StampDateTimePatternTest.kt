@@ -39,4 +39,24 @@ class StampDateTimePatternTest {
     @Test fun weekdayComesFirst() {
         assertEquals("EEEE, ", stampDateTimePattern(Locale.US).take(6))
     }
+
+    private fun format(locale: Locale, order: StampDateFormat): String =
+        SimpleDateFormat(stampDateTimePattern(locale, order), locale)
+            .apply { timeZone = TimeZone.getTimeZone("Europe/Vienna") }
+            .format(t)
+
+    @Test fun dayFirstOverridesUsLocaleButKeeps12Hours() {
+        val s = format(Locale.US, StampDateFormat.DMY)
+        assertTrue(s, s.startsWith("Wednesday, 14/10/2026, "))
+        assertTrue(s, s.contains("11:36"))
+    }
+
+    @Test fun monthFirstAndIsoOrders() {
+        assertTrue(format(Locale.UK, StampDateFormat.MDY).startsWith("Wednesday, 10/14/2026, "))
+        assertTrue(format(Locale.GERMANY, StampDateFormat.YMD).startsWith("Mittwoch, 2026-10-14, 23:36"))
+    }
+
+    @Test fun phoneOrderIsTheDefault() {
+        assertEquals(stampDateTimePattern(Locale.US), stampDateTimePattern(Locale.US, StampDateFormat.PHONE))
+    }
 }

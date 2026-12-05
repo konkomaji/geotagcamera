@@ -40,6 +40,7 @@ class StampPreferences(private val context: Context) {
         val ADDRESS = booleanPreferencesKey("show_address")
         val TIMESTAMP = booleanPreferencesKey("show_timestamp")
         val GMT_OFFSET = booleanPreferencesKey("show_gmt_offset")
+        val DATE_FORMAT = stringPreferencesKey("date_format")
         val ALTITUDE = booleanPreferencesKey("show_altitude")
         val ACCURACY = booleanPreferencesKey("show_accuracy")
         val BEARING = booleanPreferencesKey("show_bearing")
@@ -71,6 +72,8 @@ class StampPreferences(private val context: Context) {
             showCoordinates = prefs[Keys.COORDINATES] ?: true,
             showTimestamp = prefs[Keys.TIMESTAMP] ?: true,
             showGmtOffset = prefs[Keys.GMT_OFFSET] ?: true,
+            dateFormat = prefs[Keys.DATE_FORMAT]?.let { runCatching { StampDateFormat.valueOf(it) }.getOrNull() }
+                ?: StampDateFormat.PHONE,
             showAltitude = prefs[Keys.ALTITUDE] ?: false,
             showAccuracy = prefs[Keys.ACCURACY] ?: true,
             showBearing = prefs[Keys.BEARING] ?: false,
@@ -129,6 +132,7 @@ class StampPreferences(private val context: Context) {
         prefs[Keys.ADDRESS] = fields.showAddress
         prefs[Keys.TIMESTAMP] = fields.showTimestamp
         prefs[Keys.GMT_OFFSET] = fields.showGmtOffset
+        prefs[Keys.DATE_FORMAT] = fields.dateFormat.name
         prefs[Keys.ALTITUDE] = fields.showAltitude
         prefs[Keys.ACCURACY] = fields.showAccuracy
         prefs[Keys.BEARING] = fields.showBearing

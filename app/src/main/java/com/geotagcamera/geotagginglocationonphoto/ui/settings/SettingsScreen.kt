@@ -75,10 +75,12 @@ import coil.compose.AsyncImage
 import com.geotagcamera.geotagginglocationonphoto.location.AddressParts
 import com.geotagcamera.geotagginglocationonphoto.location.LocationFix
 import com.geotagcamera.geotagginglocationonphoto.stamp.LogoDecoder
+import com.geotagcamera.geotagginglocationonphoto.stamp.StampDateFormat
 import com.geotagcamera.geotagginglocationonphoto.stamp.StampFields
 import com.geotagcamera.geotagginglocationonphoto.stamp.StampOverlay
 import com.geotagcamera.geotagginglocationonphoto.stamp.StampTemplate
 import com.geotagcamera.geotagginglocationonphoto.stamp.buildStampSpec
+import com.geotagcamera.geotagginglocationonphoto.stamp.stampDateTimePattern
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
 import com.geotagcamera.geotagginglocationonphoto.ui.common.rememberPhotoPicker
 import kotlinx.coroutines.Dispatchers
@@ -247,6 +249,30 @@ private fun SettingsContent(
                     StampTemplate.BAR -> "Every enabled field in a strip across the top or bottom of the photo."
                     StampTemplate.MINIMAL -> "A small label with coordinates and time only."
                 } + " To move it, hold the stamp on the camera screen and drag.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            )
+        }
+
+        SettingsCard("Stamp date") {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                StampDateFormat.entries.forEachIndexed { i, order ->
+                    SegmentedButton(
+                        selected = order == fields.dateFormat,
+                        onClick = { viewModel.update { it.copy(dateFormat = order) } },
+                        shape = SegmentedButtonDefaults.itemShape(i, StampDateFormat.entries.size),
+                        label = { Text(order.label, maxLines = 1) }
+                    )
+                }
+            }
+            val sample = remember(fields.dateFormat) {
+                val locale = java.util.Locale.getDefault()
+                java.text.SimpleDateFormat(stampDateTimePattern(locale, fields.dateFormat), locale)
+                    .format(java.util.Date())
+            }
+            Text(
+                "Today: $sample" + (if (fields.dateFormat == StampDateFormat.PHONE) "\nFollows the phone language. Pick DD/MM if the day should come first." else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
