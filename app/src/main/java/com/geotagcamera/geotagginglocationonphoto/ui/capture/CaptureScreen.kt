@@ -23,6 +23,7 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
+import androidx.compose.foundation.horizontalScroll
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.SessionConfig
 import androidx.camera.extensions.ExtensionSessionConfig
@@ -1298,6 +1299,8 @@ private fun ModePicker(modes: List<Int>, selected: Int, vertical: Boolean, onSel
                 color = if (isSel) AccentPending else InkMuted,
                 fontSize = 12.sp,
                 fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable(role = Role.Tab, onClickLabel = modeLabel(mode)) { onSelect(mode) }
@@ -1306,7 +1309,11 @@ private fun ModePicker(modes: List<Int>, selected: Int, vertical: Boolean, onSel
         }
     }
     if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
-    else Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+    // Five modes are wider than a 360dp screen: scroll instead of wrapping letters.
+    else Row(
+        modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) { content() }
 }
 
 /** The phone maker's own processing modes, in the order the stock camera usually lists them. */
