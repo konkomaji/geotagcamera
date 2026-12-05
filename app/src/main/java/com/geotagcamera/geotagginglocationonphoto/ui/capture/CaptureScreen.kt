@@ -213,7 +213,8 @@ private val MIN_CONTROLS_HEIGHT = 196.dp
 private val CONTROLS_BREATHING = 16.dp
 
 /** Portrait top bar (flash, ratio, grid, timer, settings) below the status bar. */
-private val TOP_BAR_HEIGHT = 64.dp
+// Same as the stock camera on the test phone: the 4:3 frame starts right under a 52 dp bar.
+private val TOP_BAR_HEIGHT = 52.dp
 
 @Composable
 fun CaptureScreen(
@@ -339,6 +340,9 @@ private fun CameraContent(
     var frameSize by remember { mutableStateOf(IntSize.Zero) }
     // Portrait Full: the screen's own width / height, set by the layout (0 = unknown).
     var fullFrameRatio by remember { mutableFloatStateOf(0f) }
+    // False while the portrait frame animates to a new ratio: binding waits for the end,
+    // or every animation step inside the ratio tolerance would rebind the camera.
+    var frameSettled by remember { mutableStateOf(true) }
     // Exposure compensation, shown for a few seconds after tap-to-focus.
     var exposureIndex by remember { mutableIntStateOf(0) }
     var exposureVisibleAt by remember { mutableLongStateOf(0L) }
@@ -440,10 +444,11 @@ private fun CameraContent(
     val bound = remember { BoundUseCases() }
     val latestFrame by rememberUpdatedState(frameSize)
     // Rebind on a meaningful frame-shape change only, not on every pixel of layout.
-    val frameShape = if (frameSize.height > 0) (frameSize.width * 100) / frameSize.height else 0
-    LaunchedEffect(lensFacing, imageCapture, cameraMode, frameShape, displayRotation) {
+    val frameShape = if (frameSize.height > 0) ((frameSize.width * 100f) / frameSize.height).roundToInt() else 0
+    LaunchedEffect(lensFacing, imageCapture, cameraMode, frameShape, displayRotation, frameSettled) {
         val frame = latestFrame
         if (frame.width <= 0 || frame.height <= 0) return@LaunchedEffect
+        if (!isLandscape && !frameSettled) return@LaunchedEffect
         // Right after an aspect change the frame is still the old shape for one
         // layout pass; wait for it instead of binding twice.
         (viewfinderRatio(aspect, isLandscape) ?: fullFrameRatio.takeIf { !isLandscape && it > 0f })?.let { expected ->
@@ -769,7 +774,7 @@ private fun CameraContent(
                 // The controls' real height depends on the phone (the mode row only
                 // shows when the camera has native modes) and on the font size, so
                 // it is measured, and the 4:3 area gives way rather than the shutter.
-                var controlsNeed by remember { mutableStateOf(MIN_CONTROLS_HEIGHT) }
+                var controlsNeed by remember { mutableStateOf(MIN_CONTROLS_HEIGHT - CONTROLS_BREATHING) }
                 val controlsRoom = maxOf(MIN_CONTROLS_HEIGHT, controlsNeed + CONTROLS_BREATHING)
                 val area43 = minOf(screenW * 4f / 3f, screenH - navInset - topY - controlsRoom).coerceAtLeast(0.dp)
                 val controlsTop = topY + area43
@@ -781,6 +786,8 @@ private fun CameraContent(
                 val frameY by animateDpAsState(frame.y, frameSpec, label = "frameY")
                 val frameW by animateDpAsState(frame.width, frameSpec, label = "frameW")
                 val frameH by animateDpAsState(frame.height, frameSpec, label = "frameH")
+                val settled = frameX == frame.x && frameY == frame.y && frameW == frame.width && frameH == frame.height
+                SideEffect { frameSettled = settled }
                 // Where the bars float over the picture, chips and messages inside
                 // the frame move in so they are not hidden.
                 val underTopBar = (topY - frame.y).coerceAtLeast(0.dp)
