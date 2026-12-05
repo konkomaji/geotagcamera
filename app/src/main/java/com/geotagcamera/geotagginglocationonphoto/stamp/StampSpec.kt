@@ -70,7 +70,7 @@ fun buildStampSpec(
 ): StampSpec {
     val countryCode = if (fields.showCountry) {
         addressParts?.countryCode?.let { code ->
-            runCatching { Locale("", code).isO3Country.uppercase(Locale.US) }.getOrNull()
+            runCatching { Locale.Builder().setRegion(code).build().isO3Country.uppercase(Locale.US) }.getOrNull()
                 ?: code.uppercase(Locale.US)
         }
     } else null

@@ -11,7 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -130,7 +130,7 @@ private fun describe(outcome: VerificationOutcome, deviceKey: String?): ProofCon
             null
         )
         is VerificationOutcome.Unreadable -> ProofContent(
-            Icons.Outlined.HelpOutline, muted, "Couldn't read this file",
+            Icons.AutoMirrored.Outlined.HelpOutline, muted, "Couldn't read this file",
             "The file couldn't be opened or isn't a JPEG.",
             null
         )

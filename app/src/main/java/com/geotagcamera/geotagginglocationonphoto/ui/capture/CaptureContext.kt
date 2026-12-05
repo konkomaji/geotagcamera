@@ -27,7 +27,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOff
-import androidx.compose.material.icons.outlined.StickyNote2
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -78,7 +78,7 @@ fun CaptureContextRow(project: ProjectEntity?, note: String, onClick: () -> Unit
     ) {
         Pill(if (project != null) Icons.Outlined.Folder else Icons.Outlined.FolderOff, project?.name ?: "No project", project != null, Modifier.weight(1f, fill = false))
         Spacer(Modifier.width(12.dp))
-        Pill(Icons.Outlined.StickyNote2, note.ifBlank { "Add note" }, note.isNotBlank(), Modifier.weight(1f, fill = false))
+        Pill(Icons.AutoMirrored.Outlined.StickyNote2, note.ifBlank { "Add note" }, note.isNotBlank(), Modifier.weight(1f, fill = false))
     }
 }
 

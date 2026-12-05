@@ -8,7 +8,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -157,7 +157,7 @@ fun GalleryScreen(
             val scope = photos.orEmpty().let { list -> if (selecting) list.filter { it.id in selected } else list }
             if (selecting) {
                 IconButton(onClick = { moveDialog = true }) {
-                    Icon(Icons.Outlined.DriveFileMove, contentDescription = "Move to project")
+                    Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = "Move to project")
                 }
                 IconButton(onClick = { selected = photos.orEmpty().map { it.id }.toSet() }) {
                     Icon(Icons.Outlined.SelectAll, contentDescription = "Select all")

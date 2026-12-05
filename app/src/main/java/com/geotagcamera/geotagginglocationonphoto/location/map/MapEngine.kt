@@ -14,6 +14,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.Style
 import org.maplibre.android.offline.OfflineManager
 import org.maplibre.android.snapshotter.MapSnapshotter
 import kotlin.coroutines.resume
@@ -58,7 +59,7 @@ class MapEngine(context: Context) {
         val sideDp = THUMB_SIDE_DP
         val ratio = (sizePx / sideDp.toFloat()).coerceAtLeast(1f)
         val options = MapSnapshotter.Options(sideDp, sideDp)
-            .withStyle(STYLE_URL)
+            .withStyleBuilder(Style.Builder().fromUri(STYLE_URL))
             .withPixelRatio(ratio)
             .withCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build())
             .withLogo(false)
@@ -88,7 +89,7 @@ class MapEngine(context: Context) {
                 val wDp = (widthPx / ratio).toInt().coerceAtLeast(64)
                 val hDp = (heightPx / ratio).toInt().coerceAtLeast(64)
                 val options = MapSnapshotter.Options(wDp, hDp)
-                    .withStyle(STYLE_URL)
+                    .withStyleBuilder(Style.Builder().fromUri(STYLE_URL))
                     .withPixelRatio(ratio)
                     .withLogo(false)
                     .withAttribution(false)

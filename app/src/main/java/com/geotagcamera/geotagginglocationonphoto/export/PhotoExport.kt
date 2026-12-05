@@ -92,7 +92,7 @@ object PhotoExport {
             extended(p, projectNames).forEach { (k, v) -> props.put(k, v) }
             props.put("id", p.id)
             p.accuracyMeters?.let { props.put("accuracy_m", Math.round(it * 10) / 10.0) }
-            p.bearingDegrees?.let { props.put("bearing_deg", Math.round(it).toInt()) }
+            p.bearingDegrees?.let { props.put("bearing_deg", Math.round(it)) }
             features.put(
                 JSONObject()
                     .put("type", "Feature")

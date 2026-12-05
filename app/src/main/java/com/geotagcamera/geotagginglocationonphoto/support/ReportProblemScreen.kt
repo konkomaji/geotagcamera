@@ -205,7 +205,7 @@ fun ReportProblemScreen(
                         modifier = Modifier.padding(vertical = Spacing.S)
                     )
                     if (sentHasThread) {
-                        androidx.compose.material3.TextButton(onClick = { sentId?.let(onOpenThread) }) { Text("Open conversation") }
+                        androidx.compose.material3.TextButton(onClick = { onOpenThread(sentId) }) { Text("Open conversation") }
                     }
                 }
                 Button(
