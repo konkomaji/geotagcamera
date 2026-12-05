@@ -78,27 +78,39 @@ object StampPainter {
         // passes; the tile cap keeps it from feeding on itself.
         val tileCap = outerWidth * MAX_TILE_SHARE
         var cardHeight = (barTextHeight(spec, tm, lineGap) + padV * 2).coerceAtLeast(px(28f))
-        var lines = BarLines(null, null, emptyList(), 0f, 0f)
+        var lines = BarLines(null, null, emptyList(), null, null, 0f, 0f)
         var textWidth = 1f
         var cardWidth = outerWidth
         var rightColWidth = 0f
         var tileSize = 0f
-        repeat(4) {
+        val orgLabelWidth = spec.orgLabel?.let { tm.measure(it, StampType.Caption, maxLines = 1).size.width.toFloat() } ?: 0f
+        // The right column takes only the width its images need at the card's height
+        // (and its label), up to a quarter of the card, so the text keeps the rest.
+        fun rightColumnWidth(): Float {
+            if (!hasRightColumn) return 0f
+            val labelH = if (spec.orgLabel != null) tm.measure("Ag", StampType.Caption, maxLines = 1).size.height + lineGap else 0f
+            val imagesH = (cardHeight - padV * 2 - (if (lines.metaHeight > 0f) lines.metaHeight + lineGap * 2 else 0f) - labelH).coerceAtLeast(0f)
+            val imagesW = rightImages.sumOf { img -> if (img.height > 0) (img.width.toDouble() / img.height * imagesH) else 0.0 }.toFloat() +
+                gap * (rightImages.size - 1).coerceAtLeast(0)
+            return minOf(cardWidth * MAX_RIGHT_SHARE, maxOf(imagesW, orgLabelWidth)).coerceAtLeast(px(24f))
+        }
+        fun pass() {
             tileSize = if (spec.mapTile != null) minOf(cardHeight, tileCap) else 0f
             cardWidth = outerWidth - (if (tileSize > 0f) tileSize + gap else 0f)
-            rightColWidth = if (hasRightColumn) cardWidth * 0.24f else 0f
+            rightColWidth = rightColumnWidth()
             textWidth = (cardWidth - padH * 2 - (if (hasRightColumn) rightColWidth + padH else 0f)).coerceAtLeast(1f)
-            lines = barLines(spec, tm, textWidth, lineGap)
-            val next = (lines.height + padV * 2).coerceAtLeast(px(28f))
-            if (kotlin.math.abs(next - cardHeight) < 0.5f) { cardHeight = next; return@repeat }
-            cardHeight = next
+            // The bottom row runs under the right column too: the column ends above it.
+            lines = barLines(spec, tm, textWidth, cardWidth - padH * 2, lineGap)
         }
-        // A last pass at the settled width, so what is drawn is what was measured.
-        tileSize = if (spec.mapTile != null) minOf(cardHeight, tileCap) else 0f
-        cardWidth = outerWidth - (if (tileSize > 0f) tileSize + gap else 0f)
-        rightColWidth = if (hasRightColumn) cardWidth * 0.24f else 0f
-        textWidth = (cardWidth - padH * 2 - (if (hasRightColumn) rightColWidth + padH else 0f)).coerceAtLeast(1f)
-        lines = barLines(spec, tm, textWidth, lineGap)
+        repeat(4) {
+            pass()
+            val next = (lines.height + padV * 2).coerceAtLeast(px(28f))
+            val settled = kotlin.math.abs(next - cardHeight) < 0.5f
+            cardHeight = next
+            if (settled) return@repeat
+        }
+        // A last pass at the settled height, so what is drawn is what was measured.
+        pass()
         cardHeight = (lines.height + padV * 2).coerceAtLeast(px(28f))
 
         val totalWidth = (if (tileSize > 0f) tileSize + gap else 0f) + cardWidth
@@ -110,11 +122,12 @@ object StampPainter {
         val y0 = if (spec.anchor.row == 0) margin else size.height - margin - cardHeight
         val corner = CornerRadius(px(8f))
 
-        // Map tile: its own rounded square, left of the card, on the same frame edge as the card.
-        val tileY = if (spec.anchor.row == 0) y0 else y0 + cardHeight - tileSize
+        // Map tile: its own rounded rect, left of the card.
+        // Always the card's full height, so tile and card are flush top and bottom; when
+        // the width is capped the map is centre-cropped to the taller shape.
         spec.mapTile?.let { tile ->
-            drawImageClipped(tile, Offset(x0, tileY), Size(tileSize, tileSize), corner, crop = true)
-            drawRoundRect(StampColors.Border, Offset(x0, tileY), Size(tileSize, tileSize), corner, style = Stroke(px(1f)))
+            drawImageClipped(tile, Offset(x0, y0), Size(tileSize, cardHeight), corner, crop = true)
+            drawRoundRect(StampColors.Border, Offset(x0, y0), Size(tileSize, cardHeight), corner, style = Stroke(px(1f)))
         }
 
         val cardX = x0 + (if (tileSize > 0f) tileSize + gap else 0f)
@@ -124,15 +137,16 @@ object StampPainter {
         val textX = cardX + padH
         var y = y0 + padV
 
-        // Line 1: place name + ISO-3 country chip after its first line.
+        // Line 1: place name + ISO-3 country chip after its last line.
         lines.title?.let { title ->
             drawText(title, topLeft = Offset(textX, y))
             lines.country?.let { c ->
                 val chipPadH = px(3f)
-                val chipX = textX + title.getLineRight(0) + px(5f)
+                val last = title.lineCount - 1
+                val chipX = textX + title.getLineRight(last) + px(5f)
                 val chipH = c.size.height.toFloat()
-                val firstLineH = title.getLineBottom(0) - title.getLineTop(0)
-                val chipY = y + (firstLineH - chipH) / 2f
+                val lineTop = title.getLineTop(last)
+                val chipY = y + lineTop + (title.getLineBottom(last) - lineTop - chipH) / 2f
                 drawRoundRect(StampColors.CountryChip, Offset(chipX, chipY), Size(c.size.width + chipPadH * 2, chipH), CornerRadius(px(2.5f)))
                 drawText(c, topLeft = Offset(chipX + chipPadH, chipY))
             }
@@ -140,29 +154,22 @@ object StampPainter {
         }
         lines.body.forEach { drawText(it, topLeft = Offset(textX, y)); y += it.size.height + lineGap }
 
-        // Last line: meta chips as one dotted run on the left, marks on the right.
-        val marks = marksText(spec)
-        val meta = spec.chips.joinToString("  ·  ") { it.text }.takeIf { it.isNotBlank() }
-        if (meta != null || marks != null) {
-            val fullTextWidth = cardWidth - padH * 2
-            val marksLayout = marks?.let { tm.measure(it, StampType.Mark, maxLines = 1) }
-            val markReserve = marksLayout?.let { it.size.width + px(8f) } ?: 0f
-            val metaWidth = (if (hasRightColumn) textWidth else fullTextWidth) - markReserve
-            val metaLayout = meta?.let { one(tm, it, StampType.Meta, metaWidth) }
-            metaLayout?.let { drawText(it, topLeft = Offset(textX, y)) }
-            marksLayout?.let {
-                val lineH = maxOf(metaLayout?.size?.height ?: 0, it.size.height)
-                drawText(it, topLeft = Offset(cardX + cardWidth - padH - it.size.width, y + (lineH - it.size.height) / 2f))
-            }
+        // Last row: meta chips as one dotted run on the left (wrapping between chips,
+        // never inside one), marks on the right of its first line.
+        lines.meta?.let { drawText(it, topLeft = Offset(textX, y)) }
+        lines.marks?.let {
+            val firstLineH = lines.meta?.let { m -> m.getLineBottom(0) - m.getLineTop(0) } ?: it.size.height.toFloat()
+            val lineH = maxOf(firstLineH, it.size.height.toFloat())
+            drawText(it, topLeft = Offset(cardX + cardWidth - padH - it.size.width, y + (lineH - it.size.height) / 2f))
         }
 
         if (hasRightColumn) {
             val colX = cardX + cardWidth - padH - rightColWidth
             val colTop = y0 + padV
             // Keep the bottom line free for the marks when there are any.
-            val reservedBottom = if (marks != null) tm.measure(marks, StampType.Mark, maxLines = 1).size.height + lineGap * 2 else 0f
+            val reservedBottom = if (lines.marks != null || lines.meta != null) lines.metaHeight + lineGap * 2 else 0f
             val colHeight = cardHeight - padV * 2 - reservedBottom
-            val label = spec.orgLabel?.let { one(tm, it, StampType.Caption, rightColWidth) }
+            val label = spec.orgLabel?.let { wrap(tm, it, StampType.Caption, rightColWidth) }
             val labelHeight = label?.let { it.size.height + lineGap } ?: 0f
             val imagesHeight = (colHeight - labelHeight).coerceAtLeast(0f)
             if (rightImages.isNotEmpty() && imagesHeight > 0f) {
@@ -200,17 +207,22 @@ object StampPainter {
         val title: TextLayoutResult?,
         val country: TextLayoutResult?,
         val body: List<TextLayoutResult>,
+        val meta: TextLayoutResult?,
+        val marks: TextLayoutResult?,
         val metaHeight: Float,
         val height: Float
     )
 
     /** Measures the Bar's text at [width]: every line wraps, nothing is cut. */
-    private fun DrawScope.barLines(spec: StampSpec, tm: TextMeasurer, width: Float, lineGap: Float): BarLines {
+    private fun DrawScope.barLines(spec: StampSpec, tm: TextMeasurer, width: Float, metaRowWidth: Float, lineGap: Float): BarLines {
         val country = spec.countryCode?.let { tm.measure(it, StampType.Country, maxLines = 1) }
         val chipReserve = country?.let { it.size.width + px(3f) * 2 + px(5f) } ?: 0f
         val title = spec.placeName?.let { place ->
-            // The chip sits after the first line, so only that line gives way to it.
-            wrap(tm, place, StampType.Title, width, firstLineReserve = chipReserve)
+            // The chip sits after the last line. Wrap at full width; only if the chip then
+            // does not fit after the last line is the title laid out narrower for it.
+            val full = wrap(tm, place, StampType.Title, width)
+            if (full.getLineRight(full.lineCount - 1) + chipReserve <= width) full
+            else wrap(tm, place, StampType.Title, (width - chipReserve).coerceAtLeast(1f))
         }
         val body = listOfNotNull(
             spec.addressLine?.let { wrap(tm, it, StampType.Body, width) },
@@ -218,17 +230,21 @@ object StampPainter {
             dateTimeLine(spec)?.let { wrap(tm, it, StampType.Body, width) },
             spec.noteLine?.let { wrap(tm, it, StampType.Note, width) }
         )
-        val metaHeight = if (spec.chips.isNotEmpty() || marksText(spec) != null) {
-            maxOf(tm.measure("Ag", StampType.Meta, maxLines = 1).size.height, tm.measure("AG", StampType.Mark, maxLines = 1).size.height).toFloat()
-        } else 0f
+        val marks = marksText(spec)?.let { tm.measure(it, StampType.Mark, maxLines = 1) }
+        val markReserve = marks?.let { it.size.width + px(8f) } ?: 0f
+        // No-break spaces inside a chip ("±3 m", "ALT 38 m") so lines only break between chips.
+        // The dot is glued to the chip before it, so a wrapped line never starts with "·".
+        val metaText = spec.chips.joinToString("$NBSP$NBSP·  ") { it.text.replace(' ', NBSP) }.takeIf { it.isNotBlank() }
+        val meta = metaText?.let { wrap(tm, it, StampType.Meta, metaRowWidth, firstLineReserve = markReserve) }
+        val metaHeight = maxOf(meta?.size?.height?.toFloat() ?: 0f, marks?.size?.height?.toFloat() ?: 0f)
         val heights = listOfNotNull(title?.size?.height?.toFloat()) + body.map { it.size.height.toFloat() } +
             listOfNotNull(metaHeight.takeIf { it > 0f })
         val height = if (heights.isEmpty()) 0f else heights.sum() + lineGap * (heights.size - 1)
-        return BarLines(title, country, body, metaHeight, height)
+        return BarLines(title, country, body, meta, marks, metaHeight, height)
     }
 
     private fun dateTimeLine(spec: StampSpec): String? =
-        listOfNotNull(spec.dateTimeText, spec.gmtOffsetText).joinToString(" ").takeIf { it.isNotBlank() }
+        listOfNotNull(spec.dateTimeText, spec.gmtOffsetText?.replace(' ', NBSP)).joinToString(" ").takeIf { it.isNotBlank() }
 
     private fun marksText(spec: StampSpec): String? =
         listOfNotNull(if (spec.showSignedMark) "SIGNED" else null, if (spec.showBrandMark) "GEOTAG" else null)
@@ -328,6 +344,11 @@ object StampPainter {
     /** Widest the Bar gets, in reference dp (the frame's short side is 360). */
     private const val MAX_BAR_WIDTH_DP = 560f
 
+    private const val NBSP = ' '
+
     /** Largest share of the Bar width the map tile may take when the card grows tall. */
     private const val MAX_TILE_SHARE = 0.28f
+
+    /** Largest share of the card the logo/signature column may take. */
+    private const val MAX_RIGHT_SHARE = 0.2f
 }
