@@ -776,7 +776,7 @@ private fun CameraContent(
                 // it is measured, and the 4:3 area gives way rather than the shutter.
                 var controlsNeed by remember { mutableStateOf(MIN_CONTROLS_HEIGHT - CONTROLS_BREATHING) }
                 val controlsRoom = maxOf(MIN_CONTROLS_HEIGHT, controlsNeed + CONTROLS_BREATHING)
-                val area43 = minOf(screenW * 4f / 3f, screenH - navInset - topY - controlsRoom).coerceAtLeast(0.dp)
+                val area43 = portraitArea43(screenW, screenH, topY, navInset, controlsRoom)
                 val controlsTop = topY + area43
                 val frame = portraitFrame(aspect, screenW, screenH, topY, area43)
                 SideEffect { fullFrameRatio = if (screenH > 0.dp) screenW / screenH else 0f }
@@ -1522,13 +1522,17 @@ private fun uprightAngle(deviceRotation: Int, displayRotation: Int): Float {
     return a.toFloat()
 }
 
-private data class FrameRect(val x: Dp, val y: Dp, val width: Dp, val height: Dp)
+internal data class FrameRect(val x: Dp, val y: Dp, val width: Dp, val height: Dp)
 
 /**
  * The portrait frame, stock-camera style. [area43] is the 4:3 area's height
  * under the top bar (it may be shorter than width * 4/3 on short screens).
  */
-private fun portraitFrame(aspect: CaptureAspect, screenW: Dp, screenH: Dp, topY: Dp, area43: Dp): FrameRect = when (aspect) {
+/** Height of the 4:3 area under the top bar: full width when it fits, else what the controls leave. */
+internal fun portraitArea43(screenW: Dp, screenH: Dp, topY: Dp, navInset: Dp, controlsRoom: Dp): Dp =
+    minOf(screenW * 4f / 3f, screenH - navInset - topY - controlsRoom).coerceAtLeast(0.dp)
+
+internal fun portraitFrame(aspect: CaptureAspect, screenW: Dp, screenH: Dp, topY: Dp, area43: Dp): FrameRect = when (aspect) {
     CaptureAspect.RATIO_4_3 -> {
         val w = minOf(screenW, area43 * 3f / 4f)
         FrameRect((screenW - w) / 2, topY, w, area43)
