@@ -115,6 +115,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -135,6 +136,10 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -196,6 +201,9 @@ private val MIN_CONTROLS_HEIGHT = 196.dp
 
 /** Space kept above and below the measured controls in portrait. */
 private val CONTROLS_BREATHING = 16.dp
+
+/** Portrait top bar (flash, ratio, grid, timer, settings) below the status bar. */
+private val TOP_BAR_HEIGHT = 64.dp
 
 @Composable
 fun CaptureScreen(
@@ -319,6 +327,8 @@ private fun CameraContent(
     var availableModes by remember { mutableStateOf(listOf(ExtensionMode.NONE)) }
     var cameraMode by remember { mutableIntStateOf(ExtensionMode.NONE) }
     var frameSize by remember { mutableStateOf(IntSize.Zero) }
+    // Portrait Full: the screen's own width / height, set by the layout (0 = unknown).
+    var fullFrameRatio by remember { mutableFloatStateOf(0f) }
     // Exposure compensation, shown for a few seconds after tap-to-focus.
     var exposureIndex by remember { mutableIntStateOf(0) }
     var exposureVisibleAt by remember { mutableLongStateOf(0L) }
@@ -426,7 +436,7 @@ private fun CameraContent(
         if (frame.width <= 0 || frame.height <= 0) return@LaunchedEffect
         // Right after an aspect change the frame is still the old shape for one
         // layout pass; wait for it instead of binding twice.
-        viewfinderRatio(aspect, isLandscape)?.let { expected ->
+        (viewfinderRatio(aspect, isLandscape) ?: fullFrameRatio.takeIf { !isLandscape && it > 0f })?.let { expected ->
             if (kotlin.math.abs(frame.width.toFloat() / frame.height - expected) > 0.03f) return@LaunchedEffect
         }
         val p = try {
@@ -635,9 +645,10 @@ private fun CameraContent(
         }
     }
 
-    val viewfinder: @Composable (Modifier) -> Unit = { modifier ->
+    val viewfinder: @Composable (Modifier, PaddingValues) -> Unit = { modifier, insetPadding ->
         Viewfinder(
             previewView = previewView,
+            contentPadding = insetPadding,
             // Portrait sizes the frame itself (animated); landscape keeps the ratio modifier.
             ratio = if (isLandscape) viewfinderRatio(aspect, true) else null,
             onFrameSize = { frameSize = it },
@@ -714,7 +725,7 @@ private fun CameraContent(
                     Modifier.weight(1f).fillMaxHeight()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
                     contentAlignment = Alignment.Center
-                ) { viewfinder(if (viewfinderRatio(aspect, true) == null) Modifier.fillMaxSize() else Modifier) }
+                ) { viewfinder(if (viewfinderRatio(aspect, true) == null) Modifier.fillMaxSize() else Modifier, PaddingValues(0.dp)) }
                 SideRail(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -728,15 +739,57 @@ private fun CameraContent(
                 }
             }
         } else {
-            // Portrait: the frame sits right under the top bar (like the stock
-            // camera), and the shutter cluster is centred in whatever height is
-            // left below it, never squeezed against the nav bar.
-            Column(Modifier.fillMaxSize()) {
+            // Portrait, laid out like the stock camera: the frame is always full
+            // width. 4:3 sits under the top bar; 1:1 is centred in that 4:3 area;
+            // 16:9 and Full reach behind the bars, which then float over the
+            // picture on a dark scrim. The controls stay centred in the space
+            // under the 4:3 area for every ratio, so they never jump.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val density = LocalDensity.current
+                val insets = WindowInsets.safeDrawing
+                val topInset = with(density) { insets.getTop(this).toDp() }
+                val navInset = with(density) { insets.getBottom(this).toDp() }
+                val screenW = maxWidth
+                val screenH = maxHeight
+                val topY = topInset + TOP_BAR_HEIGHT
+                // The controls' real height depends on the phone (the mode row only
+                // shows when the camera has native modes) and on the font size, so
+                // it is measured, and the 4:3 area gives way rather than the shutter.
+                var controlsNeed by remember { mutableStateOf(MIN_CONTROLS_HEIGHT) }
+                val controlsRoom = maxOf(MIN_CONTROLS_HEIGHT, controlsNeed + CONTROLS_BREATHING)
+                val area43 = minOf(screenW * 4f / 3f, screenH - navInset - topY - controlsRoom).coerceAtLeast(0.dp)
+                val controlsTop = topY + area43
+                val frame = portraitFrame(aspect, screenW, screenH, topY, area43)
+                SideEffect { fullFrameRatio = if (screenH > 0.dp) screenW / screenH else 0f }
+                // The frame grows or shrinks smoothly, the way the stock camera does it.
+                val frameSpec = tween<androidx.compose.ui.unit.Dp>(durationMillis = 280, easing = FastOutSlowInEasing)
+                val frameX by animateDpAsState(frame.x, frameSpec, label = "frameX")
+                val frameY by animateDpAsState(frame.y, frameSpec, label = "frameY")
+                val frameW by animateDpAsState(frame.width, frameSpec, label = "frameW")
+                val frameH by animateDpAsState(frame.height, frameSpec, label = "frameH")
+                // Where the bars float over the picture, chips and messages inside
+                // the frame move in so they are not hidden.
+                val underTopBar = (topY - frame.y).coerceAtLeast(0.dp)
+                val underControls = (frame.y + frame.height - controlsTop).coerceAtLeast(0.dp)
+
+                viewfinder(
+                    Modifier
+                        .offset(frameX, frameY)
+                        .size(frameW, frameH),
+                    PaddingValues(top = underTopBar, bottom = underControls)
+                )
+
+                if (underTopBar > 0.dp) {
+                    Box(
+                        Modifier.fillMaxWidth().height(topY)
+                            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                        .height(64.dp)
+                        .height(TOP_BAR_HEIGHT)
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -751,54 +804,38 @@ private fun CameraContent(
                         beforeSettings = { Spacer(Modifier.weight(1f)) }
                     )
                 }
-                BoxWithConstraints(
-                    Modifier
-                        .weight(1f)
+
+                if (underControls > 0.dp) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .offset(y = controlsTop)
+                            .height(screenH - controlsTop)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))))
+                    )
+                }
+                Column(
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .offset(y = controlsTop)
+                        .height((screenH - navInset - controlsTop).coerceAtLeast(0.dp))
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        // Measure at natural height (never squeezed), centred in the room left.
+                        .wrapContentHeight(unbounded = true)
+                        .onSizeChanged { controlsNeed = with(density) { it.height.toDp() } },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
                 ) {
-                    val ratio = viewfinderRatio(aspect, landscape = false)
-                    // The controls' real height depends on the phone (the mode row only
-                    // shows when the camera has native modes) and on the font size, so
-                    // it is measured, and the frame gives way rather than the shutter.
-                    val density = LocalDensity.current
-                    var controlsNeed by remember { mutableStateOf(MIN_CONTROLS_HEIGHT) }
-                    val controlsRoom = maxOf(MIN_CONTROLS_HEIGHT, controlsNeed + CONTROLS_BREATHING)
-                    val roomForFrame = (maxHeight - controlsRoom).coerceAtLeast(0.dp)
-                    val targetHeight = if (ratio == null) roomForFrame else minOf(maxWidth / ratio, roomForFrame)
-                    val targetWidth = if (ratio == null) maxWidth else minOf(maxWidth, targetHeight * ratio)
-                    // The frame grows or shrinks from the top edge, the way the stock camera does it.
-                    val frameSpec = tween<androidx.compose.ui.unit.Dp>(durationMillis = 280, easing = FastOutSlowInEasing)
-                    val frameHeight by animateDpAsState(targetHeight, frameSpec, label = "frameHeight")
-                    val frameWidth by animateDpAsState(targetWidth, frameSpec, label = "frameWidth")
-                    Column(Modifier.fillMaxSize()) {
-                        Box(
-                            Modifier.fillMaxWidth().height(frameHeight),
-                            contentAlignment = Alignment.TopCenter
-                        ) { viewfinder(Modifier.size(frameWidth, frameHeight)) }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                // Measure at natural height (never squeezed), centred in the room left.
-                                .wrapContentHeight(unbounded = true)
-                                .onSizeChanged { controlsNeed = with(density) { it.height.toDp() } },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
-                        ) {
-                            CaptureContextRow(activeProject, captureNote, onClick = { showContextSheet = true }, modifier = Modifier.padding(horizontal = 16.dp))
-                            ZoomPresets(zoomRatio, minZoom, maxZoom, vertical = false, onZoom = { applyZoom(it) })
-                            ModePicker(availableModes, cameraMode, vertical = false) { cameraMode = it }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                ThumbnailControl(lastCaptureUri, onOpenGallery, iconRotation)
-                                ShutterControl(shutterEnabled, { shutterScale.value }, onShutter)
-                                SwitchControl(visible = hasFrontCamera, onSwitch = onSwitch, contentModifier = iconRotation)
-                            }
-                        }
+                    CaptureContextRow(activeProject, captureNote, onClick = { showContextSheet = true }, modifier = Modifier.padding(horizontal = 16.dp))
+                    ZoomPresets(zoomRatio, minZoom, maxZoom, vertical = false, onZoom = { applyZoom(it) })
+                    ModePicker(availableModes, cameraMode, vertical = false) { cameraMode = it }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        ThumbnailControl(lastCaptureUri, onOpenGallery, iconRotation)
+                        ShutterControl(shutterEnabled, { shutterScale.value }, onShutter)
+                        SwitchControl(visible = hasFrontCamera, onSwitch = onSwitch, contentModifier = iconRotation)
                     }
                 }
             }
@@ -870,6 +907,8 @@ private fun CameraContent(
 @Composable
 private fun Viewfinder(
     previewView: PreviewView,
+    /** Part of the frame covered by floating bars (portrait 16:9 and Full). */
+    contentPadding: PaddingValues,
     ratio: Float?,
     onFrameSize: (IntSize) -> Unit,
     gridOn: Boolean,
@@ -942,14 +981,14 @@ private fun Viewfinder(
         if (showLevel) LevelIndicator(gravity)
         liveSpec?.let { spec -> RotatedFrame(stampAngle, Modifier.fillMaxSize()) { StampOverlay(spec, Modifier.fillMaxSize()) } }
         reticle?.let { FocusReticle(it) }
-        exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)) }
+        exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(contentPadding).padding(end = 10.dp)) }
         if (focusLocked) {
             Text(
                 "AE/AF LOCK",
                 color = AccentPending,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+                modifier = Modifier.align(Alignment.TopCenter).padding(contentPadding).padding(top = 12.dp)
                     .clip(CircleShape).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
@@ -972,7 +1011,7 @@ private fun Viewfinder(
         LocationChip(
             state = locationChip,
             onClick = onLocationChipClick,
-            modifier = Modifier.align(chipAlignment).padding(12.dp)
+            modifier = Modifier.align(chipAlignment).padding(contentPadding).padding(12.dp)
         )
 
         // Shutter feedback: read inside graphicsLayer, so the animation never recomposes the screen.
@@ -984,7 +1023,7 @@ private fun Viewfinder(
             modifier = Modifier.align(Alignment.Center)
         ) { SavingIndicator() }
 
-        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(12.dp))
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(contentPadding).padding(12.dp))
     }
 }
 
@@ -1451,6 +1490,30 @@ private fun uprightAngle(deviceRotation: Int, displayRotation: Int): Float {
     if (a > 180) a -= 360
     if (a <= -180) a += 360
     return a.toFloat()
+}
+
+private data class FrameRect(val x: Dp, val y: Dp, val width: Dp, val height: Dp)
+
+/**
+ * The portrait frame, stock-camera style. [area43] is the 4:3 area's height
+ * under the top bar (it may be shorter than width * 4/3 on short screens).
+ */
+private fun portraitFrame(aspect: CaptureAspect, screenW: Dp, screenH: Dp, topY: Dp, area43: Dp): FrameRect = when (aspect) {
+    CaptureAspect.RATIO_4_3 -> {
+        val w = minOf(screenW, area43 * 3f / 4f)
+        FrameRect((screenW - w) / 2, topY, w, area43)
+    }
+    CaptureAspect.RATIO_1_1 -> {
+        val side = minOf(screenW, area43)
+        FrameRect((screenW - side) / 2, topY + (area43 - side) / 2, side, side)
+    }
+    CaptureAspect.RATIO_16_9 -> {
+        var w = screenW
+        var h = screenW * 16f / 9f
+        if (h > screenH) { h = screenH; w = screenH * 9f / 16f }
+        FrameRect((screenW - w) / 2, minOf(topY, screenH - h).coerceAtLeast(0.dp), w, h)
+    }
+    CaptureAspect.FULL -> FrameRect(0.dp, 0.dp, screenW, screenH)
 }
 
 /** Width / height of the on-screen frame for this capture aspect and orientation; null = fill the space. */
