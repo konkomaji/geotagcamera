@@ -216,7 +216,11 @@ fun PhotoDetailScreen(
 @Composable
 private fun FileMissing(modifier: Modifier, onRemove: () -> Unit) {
     Box(modifier.padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Icon(
                 Icons.Outlined.BrokenImage, contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(56.dp)

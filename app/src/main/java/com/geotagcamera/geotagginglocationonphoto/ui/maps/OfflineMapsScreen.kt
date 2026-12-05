@@ -298,7 +298,8 @@ private fun SaveAreaCard(
                             selected = radius == km,
                             onClick = { radius = km },
                             shape = SegmentedButtonDefaults.itemShape(i, OfflineMaps.RADIUS_OPTIONS_KM.size),
-                            label = { Text("$km km") }
+                            icon = {},
+                            label = { Text("$km km", maxLines = 1) }
                         )
                     }
                 }

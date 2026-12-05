@@ -1,5 +1,8 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.gallery
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import kotlinx.coroutines.flow.first
 import androidx.compose.material3.DropdownMenuItem
@@ -381,7 +384,7 @@ private fun EmptyGallery(modifier: Modifier, onOpenCamera: () -> Unit, onVerify:
     Box(modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.widthIn(max = 360.dp)
+            modifier = Modifier.widthIn(max = 360.dp).verticalScroll(rememberScrollState())
         ) {
             Icon(
                 Icons.Outlined.PhotoLibrary,
@@ -401,12 +404,12 @@ private fun EmptyGallery(modifier: Modifier, onOpenCamera: () -> Unit, onVerify:
             Spacer(Modifier.height(24.dp))
             androidx.compose.material3.Button(
                 onClick = onOpenCamera,
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
             ) { Text("Take a photo") }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onVerify,
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
             ) { Text("Verify a photo someone sent you") }
         }
     }

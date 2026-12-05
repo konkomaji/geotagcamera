@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.settings
 
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.outlined.Insights
 import com.geotagcamera.geotagginglocationonphoto.BuildConfig
@@ -197,8 +198,8 @@ private fun SettingsContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(contentPadding)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
             .padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -262,6 +263,7 @@ private fun SettingsContent(
                         selected = order == fields.dateFormat,
                         onClick = { viewModel.update { it.copy(dateFormat = order) } },
                         shape = SegmentedButtonDefaults.itemShape(i, StampDateFormat.entries.size),
+                        icon = {},
                         label = { Text(order.label, maxLines = 1) }
                     )
                 }
@@ -345,10 +347,8 @@ private fun SettingsContent(
                     }
                     OutlinedButton(onClick = pickLogo) { Text(if (logoPath != null) "Replace logo" else "Choose logo") }
                     if (logoPath != null) {
-                        TextButton(onClick = { viewModel.clearOrgLogo() }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Remove")
+                        IconButton(onClick = { viewModel.clearOrgLogo() }) {
+                            Icon(Icons.Outlined.Delete, contentDescription = "Remove logo")
                         }
                     }
                 }

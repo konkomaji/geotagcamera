@@ -24,6 +24,8 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.SessionConfig
 import androidx.camera.extensions.ExtensionSessionConfig
@@ -70,6 +72,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -139,6 +142,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.Dp
@@ -987,7 +993,9 @@ private fun Viewfinder(
         frozenFrame?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         if (gridOn || dragging) ThirdsGrid(strong = dragging)
         if (showLevel) LevelIndicator(gravity)
-        liveSpec?.let { spec -> RotatedFrame(stampAngle, Modifier.fillMaxSize()) { StampOverlay(spec, Modifier.fillMaxSize()) } }
+        // In 16:9 and Full the bars float over the frame: the stamp preview stays in the part
+        // left clear, or it would sit under the shutter. The saved photo keeps it at the true edge.
+        liveSpec?.let { spec -> RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) { StampOverlay(spec, Modifier.fillMaxSize()) } }
         reticle?.let { FocusReticle(it) }
         exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(contentPadding).padding(end = 10.dp)) }
         if (focusLocked) {
@@ -996,7 +1004,7 @@ private fun Viewfinder(
                 color = AccentPending,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.TopCenter).padding(contentPadding).padding(top = 12.dp)
+                modifier = Modifier.align(Alignment.TopCenter).padding(contentPadding).padding(top = 52.dp)
                     .clip(CircleShape).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp)
             )
         }
@@ -1204,7 +1212,7 @@ private fun LocationChip(state: LocationChipState, onClick: () -> Unit, modifier
     val clickable = state is LocationChipState.PermissionDenied
     Row(
         modifier = modifier
-            .height(32.dp)
+            .heightIn(min = 32.dp)
             .clip(CircleShape)
             .background(Glass)
             .border(BorderStroke(1.dp, GlassBorder), CircleShape)
@@ -1219,7 +1227,7 @@ private fun LocationChip(state: LocationChipState, onClick: () -> Unit, modifier
             tint = dot,
             modifier = Modifier.size(14.dp)
         )
-        Text(label, color = Ink, fontSize = 12.sp)
+        Text(label, color = Ink, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1267,7 +1275,7 @@ private fun ZoomPresets(ratio: Float, min: Float, max: Float, vertical: Boolean,
             val label = if (selected) formatZoom(ratio) else formatZoom(preset)
             Box(
                 modifier = Modifier
-                    .height(32.dp)
+                    .heightIn(min = 32.dp)
                     .widthIn(min = 44.dp)
                     .clip(CircleShape)
                     .background(if (selected) Ink.copy(alpha = 0.92f) else Glass)
@@ -1276,7 +1284,7 @@ private fun ZoomPresets(ratio: Float, min: Float, max: Float, vertical: Boolean,
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, color = if (selected) ChromeBase else Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(label, color = if (selected) ChromeBase else Ink, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -1311,7 +1319,7 @@ private fun ModePicker(modes: List<Int>, selected: Int, vertical: Boolean, onSel
     if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
     // Five modes are wider than a 360dp screen: scroll instead of wrapping letters.
     else Row(
-        modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) { content() }
 }
@@ -1364,6 +1372,7 @@ private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -
         modifier = Modifier
             // Fixed touch target: a tight parent must never shrink the shutter.
             .requiredSize(76.dp)
+            .semantics { contentDescription = "Shutter" }
             .graphicsLayer {
                 val s = scale()
                 scaleX = s; scaleY = s
@@ -1419,7 +1428,7 @@ private fun CameraPermissionScreen(
             .padding(28.dp),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Outlined.NoPhotography, contentDescription = null, tint = InkMuted, modifier = Modifier.size(48.dp))
             Spacer(Modifier.height(20.dp))
             Text("Camera access needed", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)

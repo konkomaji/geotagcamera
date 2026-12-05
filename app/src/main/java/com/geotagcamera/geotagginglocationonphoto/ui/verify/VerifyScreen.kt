@@ -106,7 +106,7 @@ fun VerifyScreen(
 @Composable
 private fun EmptyPrompt() {
     Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
                 Icons.Outlined.VerifiedUser, contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(56.dp)

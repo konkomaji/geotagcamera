@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -177,7 +178,7 @@ private fun ColumnScope.Actions(
     ) {
         OutlinedButton(
             onClick = onRetake,
-            modifier = Modifier.weight(1f).height(52.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
             border = BorderStroke(1.5.dp, Outline)
         ) {
             Icon(Icons.Filled.Refresh, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
@@ -186,7 +187,7 @@ private fun ColumnScope.Actions(
         }
         OutlinedButton(
             onClick = onDone,
-            modifier = Modifier.weight(1f).height(52.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
             border = BorderStroke(1.5.dp, Outline)
         ) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))

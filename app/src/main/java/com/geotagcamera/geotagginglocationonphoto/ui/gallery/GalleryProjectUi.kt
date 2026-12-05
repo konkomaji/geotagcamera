@@ -1,5 +1,8 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.gallery
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +67,7 @@ fun ProjectFilterRow(projects: List<ProjectWithCount>, filter: GalleryFilter, on
             FilterChip(
                 selected = (filter as? GalleryFilter.Project)?.id == p.id,
                 onClick = { onFilter(GalleryFilter.Project(p.id)) },
-                label = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp)) },
                 leadingIcon = { Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(16.dp)) }
             )
         }
@@ -86,7 +89,7 @@ fun ExportFormatDialog(count: Int, onPick: (ExportFormat) -> Unit, onDismiss: ()
         onDismissRequest = onDismiss,
         title = { Text("Export $count location" + if (count == 1) "" else "s") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 ExportFormat.entries.forEach { f ->
                     ListItem(
                         headlineContent = { Text(f.label) },

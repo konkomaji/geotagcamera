@@ -136,7 +136,8 @@ fun ReportProblemScreen(
                             selected = kind == k,
                             onClick = { kind = k },
                             shape = SegmentedButtonDefaults.itemShape(i, ProblemReport.Kind.entries.size),
-                            label = { Text(k.label) }
+                            icon = {},
+                            label = { Text(k.label, maxLines = 1) }
                         )
                     }
                 }
