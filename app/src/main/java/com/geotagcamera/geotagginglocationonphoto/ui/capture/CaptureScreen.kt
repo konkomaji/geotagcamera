@@ -24,6 +24,9 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.SessionConfig
+import androidx.camera.extensions.ExtensionSessionConfig
+import androidx.camera.camera2.interop.applyCamera2InteropAsync
 import androidx.camera.core.ViewPort
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
@@ -466,10 +469,6 @@ private fun CameraContent(
             cameraMode = ExtensionMode.NONE
             return@LaunchedEffect
         }
-        val selector = if (cameraMode != ExtensionMode.NONE && ext != null) {
-            ext.getExtensionEnabledCameraSelector(lensFacing, cameraMode)
-        } else lensFacing
-
         val preview = Preview.Builder()
             .setResolutionSelector(previewResolution(aspect))
             .build()
@@ -479,18 +478,26 @@ private fun CameraContent(
         val viewPort = ViewPort.Builder(Rational(frame.width, frame.height), displayRotation)
             .setScaleType(ViewPort.FILL_CENTER)
             .build()
-        val group = UseCaseGroup.Builder()
-            .setViewPort(viewPort)
-            .addUseCase(preview)
-            .addUseCase(imageCapture)
-            .build()
+        // The phone maker's modes bind as an extension session; the plain camera as a use case group.
+        val extensionSession = if (cameraMode != ExtensionMode.NONE && ext != null) {
+            ExtensionSessionConfig(cameraMode, ext, listOf(preview, imageCapture), viewPort)
+        } else null
         // Drop the old camera first: while the session is closing (the phone
         // maker's Night/HDR extensions can take long to close), taps, pinch and
         // exposure must not call into it, or the UI thread waits on it (ANR).
         camera = null
         val result = runCatching {
             bound.unbindFrom(p)
-            p.bindToLifecycle(lifecycleOwner, selector, group).also { bound.set(preview, imageCapture) }
+            if (extensionSession != null) {
+                p.bindToLifecycle(lifecycleOwner, lensFacing, extensionSession).also { bound.set(extensionSession) }
+            } else {
+                val group = UseCaseGroup.Builder()
+                    .setViewPort(viewPort)
+                    .addUseCase(preview)
+                    .addUseCase(imageCapture)
+                    .build()
+                p.bindToLifecycle(lifecycleOwner, lensFacing, group).also { bound.set(preview, imageCapture) }
+            }
         }
         result.onSuccess { cam ->
             camera = cam
@@ -1552,19 +1559,23 @@ private fun lockFocusExposure(cam: Camera, point: androidx.camera.core.MeteringP
     runCatching { cam.cameraControl.startFocusAndMetering(action) }
     // A true AE/AWB lock where the camera allows it; the phone maker's modes ignore these options.
     if (interop) runCatching {
-        androidx.camera.camera2.interop.Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(
-            androidx.camera.camera2.interop.CaptureRequestOptions.Builder()
-                .setCaptureRequestOption(android.hardware.camera2.CaptureRequest.CONTROL_AE_LOCK, true)
-                .setCaptureRequestOption(android.hardware.camera2.CaptureRequest.CONTROL_AWB_LOCK, true)
-                .build()
-        )
+        cam.cameraControl.applyCamera2InteropAsync {
+            setCaptureRequestOption(android.hardware.camera2.CaptureRequest.CONTROL_AE_LOCK, true)
+            setCaptureRequestOption(android.hardware.camera2.CaptureRequest.CONTROL_AWB_LOCK, true)
+        }
     }
 }
 
 @androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
 private fun unlockFocusExposure(cam: Camera, interop: Boolean) {
     runCatching { cam.cameraControl.cancelFocusAndMetering() }
-    if (interop) runCatching { androidx.camera.camera2.interop.Camera2CameraControl.from(cam.cameraControl).clearCaptureRequestOptions() }
+    // Only our two keys: other Camera2 options set on this camera stay as they are.
+    if (interop) runCatching {
+        cam.cameraControl.applyCamera2InteropAsync {
+            clearCaptureRequestOption(android.hardware.camera2.CaptureRequest.CONTROL_AE_LOCK)
+            clearCaptureRequestOption(android.hardware.camera2.CaptureRequest.CONTROL_AWB_LOCK)
+        }
+    }
 }
 
 /**
@@ -1625,16 +1636,25 @@ private fun aspectLabel(a: CaptureAspect): String = when (a) {
     CaptureAspect.FULL -> "Full"
 }
 
-/** The use cases this screen currently has bound, so it can unbind exactly those. */
+/** What this screen currently has bound (use cases or an extension session), so it can unbind exactly that. */
 private class BoundUseCases {
     private var useCases: Array<UseCase> = emptyArray()
+    private var session: SessionConfig? = null
 
     fun set(vararg cases: UseCase) {
         useCases = arrayOf(*cases)
+        session = null
+    }
+
+    fun set(config: SessionConfig) {
+        session = config
+        useCases = emptyArray()
     }
 
     fun unbindFrom(provider: ProcessCameraProvider) {
+        session?.let { runCatching { provider.unbind(it) } }
         if (useCases.isNotEmpty()) runCatching { provider.unbind(*useCases) }
+        session = null
         useCases = emptyArray()
     }
 }
