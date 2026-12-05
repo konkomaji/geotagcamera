@@ -60,6 +60,19 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val copyFolder: StateFlow<String?> = capturePreferences.copyFolder
         .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val bestQuality: StateFlow<Boolean> = capturePreferences.bestQuality
+        .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val lowLightBoost: StateFlow<Boolean> = capturePreferences.lowLightBoost
+        .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setBestQuality(on: Boolean) {
+        viewModelScope.launchSafely(tag = "Settings") { capturePreferences.setBestQuality(on) }
+    }
+
+    fun setLowLightBoost(on: Boolean) {
+        viewModelScope.launchSafely(tag = "Settings") { capturePreferences.setLowLightBoost(on) }
+    }
+
     /** One-shot messages for the Settings snackbar (a failed folder grant, an unreadable logo). */
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()

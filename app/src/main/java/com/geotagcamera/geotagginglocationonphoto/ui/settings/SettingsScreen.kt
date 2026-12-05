@@ -371,6 +371,20 @@ private fun SettingsContent(
                 checked = autoDismiss,
                 onChange = { checked -> viewModel.setAutoDismissReview(checked) }
             )
+            val bestQuality by viewModel.bestQuality.collectAsStateWithLifecycle()
+            SwitchRow(
+                title = "Best photo quality",
+                subtitle = "More detail and less noise; the shutter takes a moment longer",
+                checked = bestQuality,
+                onChange = { viewModel.setBestQuality(it) }
+            )
+            val lowLightBoost by viewModel.lowLightBoost.collectAsStateWithLifecycle()
+            SwitchRow(
+                title = "Low-light boost",
+                subtitle = "Brighter view and photos in the dark, on phones that support it. Works with the flash set to off",
+                checked = lowLightBoost,
+                onChange = { viewModel.setLowLightBoost(it) }
+            )
             val copyFolder by viewModel.copyFolder.collectAsStateWithLifecycle()
             val pickFolder = androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()

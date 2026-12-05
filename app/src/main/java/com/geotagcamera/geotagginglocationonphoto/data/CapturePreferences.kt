@@ -28,6 +28,8 @@ class CapturePreferences(private val context: Context) {
         val NOTE = stringPreferencesKey("capture_note")
         val FLASH = intPreferencesKey("flash_mode")
         val COPY_FOLDER = stringPreferencesKey("copy_folder_uri")
+        val BEST_QUALITY = androidx.datastore.preferences.core.booleanPreferencesKey("capture_best_quality")
+        val LOW_LIGHT_BOOST = androidx.datastore.preferences.core.booleanPreferencesKey("low_light_boost")
     }
 
     /** Tree Uri of a folder (an SD card, say) that every saved photo is also copied to, or null. */
@@ -35,6 +37,20 @@ class CapturePreferences(private val context: Context) {
 
     suspend fun setCopyFolder(uri: String?) {
         context.captureDataStore.edit { if (uri == null) it.remove(Keys.COPY_FOLDER) else it[Keys.COPY_FOLDER] = uri }
+    }
+
+    /** Best quality (slower shutter, more processing) instead of the fastest shot. Off by default. */
+    val bestQuality: Flow<Boolean> = context.captureDataStore.data.map { it[Keys.BEST_QUALITY] ?: false }
+
+    suspend fun setBestQuality(on: Boolean) {
+        context.captureDataStore.edit { it[Keys.BEST_QUALITY] = on }
+    }
+
+    /** Brighter preview and photos in the dark, on phones that offer it (Android 15+). Off by default. */
+    val lowLightBoost: Flow<Boolean> = context.captureDataStore.data.map { it[Keys.LOW_LIGHT_BOOST] ?: false }
+
+    suspend fun setLowLightBoost(on: Boolean) {
+        context.captureDataStore.edit { it[Keys.LOW_LIGHT_BOOST] = on }
     }
 
     val activeProjectId: Flow<Long?> = context.captureDataStore.data.map { it[Keys.ACTIVE_PROJECT]?.takeIf { id -> id > 0 } }

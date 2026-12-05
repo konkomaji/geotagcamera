@@ -96,6 +96,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Timer10
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Timer3
 import androidx.compose.material.icons.filled.TimerOff
 import androidx.compose.material.icons.filled.LocationOff
@@ -130,6 +131,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -316,6 +318,9 @@ private fun CameraContent(
     var lensFacing by remember { mutableStateOf(CameraSelector.DEFAULT_BACK_CAMERA) }
     var hasFrontCamera by remember { mutableStateOf(false) }
     val flashMode by viewModel.flashMode.collectAsStateWithLifecycle()
+    val bestQuality by viewModel.bestQuality.collectAsStateWithLifecycle()
+    val lowLightBoost by viewModel.lowLightBoost.collectAsStateWithLifecycle()
+    val shotProgress by viewModel.shotProgress.collectAsStateWithLifecycle()
     var aspect by remember { mutableStateOf(CaptureAspect.RATIO_4_3) }
     // The grid button cycles off -> grid -> grid + level.
     var gridMode by rememberSaveable { mutableIntStateOf(GRID_ON) }
@@ -326,6 +331,10 @@ private fun CameraContent(
     var countdownJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // Focus and exposure held at the tapped point until the next tap.
     var focusLocked by remember { mutableStateOf(false) }
+    // Pro controls (white balance, manual exposure, manual focus): plain camera only,
+    // back to auto when the lens changes.
+    var proCaps by remember { mutableStateOf<ProCaps?>(null) }
+    var showPro by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var minZoom by remember { mutableFloatStateOf(1f) }
@@ -337,6 +346,7 @@ private fun CameraContent(
     var extensionsManager by remember { mutableStateOf<ExtensionsManager?>(null) }
     var availableModes by remember { mutableStateOf(listOf(ExtensionMode.NONE)) }
     var cameraMode by remember { mutableIntStateOf(ExtensionMode.NONE) }
+    var pro by remember(lensFacing, cameraMode) { mutableStateOf(ProState()) }
     var frameSize by remember { mutableStateOf(IntSize.Zero) }
     // Portrait Full: the screen's own width / height, set by the layout (0 = unknown).
     var fullFrameRatio by remember { mutableFloatStateOf(0f) }
@@ -359,10 +369,15 @@ private fun CameraContent(
         }
     }
 
-    val imageCapture = remember(aspect) {
+    val imageCapture = remember(aspect, bestQuality) {
         ImageCapture.Builder()
             .setResolutionSelector(captureResolution(aspect))
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            // Settings > Capture "Best photo quality": the camera's full processing
+            // instead of the fastest shot.
+            .setCaptureMode(
+                if (bestQuality == true) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+                else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+            )
             .build()
     }
 
@@ -448,6 +463,8 @@ private fun CameraContent(
     LaunchedEffect(lensFacing, imageCapture, cameraMode, frameShape, displayRotation, frameSettled) {
         val frame = latestFrame
         if (frame.width <= 0 || frame.height <= 0) return@LaunchedEffect
+        // Wait for the saved capture mode, or the camera would bind twice on start.
+        if (bestQuality == null) return@LaunchedEffect
         if (!isLandscape && !frameSettled) return@LaunchedEffect
         // Right after an aspect change the frame is still the old shape for one
         // layout pass; wait for it instead of binding twice.
@@ -519,7 +536,9 @@ private fun CameraContent(
             minZoom = zs?.minZoomRatio ?: 1f
             maxZoom = zs?.maxZoomRatio ?: 1f
             zoomRatio = zs?.zoomRatio ?: 1f
+            proCaps = if (extensionSession == null) readProCaps(cam.cameraInfo)?.takeIf { it.any } else null
         }.onFailure {
+            proCaps = null
             camera = null
             when {
                 cameraMode != ExtensionMode.NONE -> cameraMode = ExtensionMode.NONE
@@ -622,6 +641,29 @@ private fun CameraContent(
     }
     // A rebind starts with focus and exposure free again.
     LaunchedEffect(camera) { focusLocked = false }
+    // Re-sent after every bind: a new session starts from the camera's auto settings.
+    LaunchedEffect(camera, pro, proCaps) {
+        val cam = camera ?: return@LaunchedEffect
+        val caps = proCaps ?: return@LaunchedEffect
+        applyPro(cam, pro, caps)
+    }
+    val proActive = proCaps != null && !pro.isAuto
+
+    // Low-light boost (Android 15+ cameras that offer it): only with the plain camera
+    // and the flash off, since a flash or torch already lights the scene.
+    val lowLightWanted = lowLightBoost && cameraMode == ExtensionMode.NONE && (!hasFlash || flashMode == ImageCapture.FLASH_MODE_OFF)
+    var lowLightActive by remember { mutableStateOf(false) }
+    DisposableEffect(camera, lowLightWanted) {
+        val cam = camera
+        val supported = cam != null && runCatching { cam.cameraInfo.isLowLightBoostSupported }.getOrDefault(false)
+        // Async: the result is read from the state below, never waited for on this thread.
+        if (cam != null && supported) runCatching { cam.cameraControl.enableLowLightBoostAsync(lowLightWanted) }
+        val state = if (cam != null && supported) cam.cameraInfo.lowLightBoostState else null
+        val observer = androidx.lifecycle.Observer<Int> { lowLightActive = it == androidx.camera.core.LowLightBoostState.ACTIVE }
+        state?.observe(lifecycleOwner, observer)
+        if (state == null) lowLightActive = false
+        onDispose { state?.removeObserver(observer) }
+    }
     fun toggleFocusLock() {
         val cam = camera ?: return
         if (focusLocked) {
@@ -644,6 +686,9 @@ private fun CameraContent(
             CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
     }
     val shutterEnabled = uiState is CaptureUiState.Idle && camera != null
+    val proButton: (() -> Unit)? = if (proCaps != null && cameraMode == ExtensionMode.NONE) ({ showPro = true }) else null
+    // Night/HDR: the camera's own processing progress, drawn round the shutter.
+    val shutterRing = shotProgress?.takeIf { it >= 0 && cameraMode != ExtensionMode.NONE }?.let { it / 100f }
 
     // Volume keys take the shot while this screen is in front and ready.
     val currentShutter by rememberUpdatedState(onShutter)
@@ -686,6 +731,10 @@ private fun CameraContent(
             gravity = ::screenGravity,
             countdown = countdown,
             focusLocked = focusLocked,
+            lowLightActive = lowLightActive,
+            proActive = proActive,
+            shotProgress = shotProgress,
+            holdStill = cameraMode != ExtensionMode.NONE,
             onTap = { offset ->
                 reticle = offset
                 exposureVisibleAt = System.currentTimeMillis()
@@ -693,7 +742,7 @@ private fun CameraContent(
                     camera?.let { unlockFocusExposure(it, cameraMode == ExtensionMode.NONE) }
                     focusLocked = false
                 }
-                camera?.let { cam ->
+                camera?.takeIf { !(proActive && pro.manualFocus) }?.let { cam ->
                     val point = previewView.meteringPointFactory.createPoint(offset.x, offset.y)
                     runCatching { cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build()) }
                 }
@@ -736,7 +785,8 @@ private fun CameraContent(
                         onAspect = onAspect,
                         onGrid = { gridMode = (gridMode + 1) % 3 },
                         onTimer = { timerSeconds = nextTimer(timerSeconds) },
-                        onSettings = onOpenSettings
+                        onSettings = onOpenSettings,
+                        onPro = proButton
                     )
                     GlassIconButton(Icons.Outlined.Folder, "Project and note: ${activeProject?.name ?: "none"}", { showContextSheet = true }, iconRotation)
                 }
@@ -753,7 +803,7 @@ private fun CameraContent(
                     ThumbnailControl(lastCaptureUri, onOpenGallery, iconRotation)
                     ZoomPresets(zoomRatio, minZoom, maxZoom, vertical = true, onZoom = { applyZoom(it) })
                     ModePicker(availableModes, cameraMode, vertical = true) { cameraMode = it }
-                    ShutterControl(shutterEnabled, { shutterScale.value }, onShutter)
+                    ShutterControl(shutterEnabled, { shutterScale.value }, onShutter, shutterRing)
                     SwitchControl(visible = hasFrontCamera, onSwitch = onSwitch, contentModifier = iconRotation)
                 }
             }
@@ -822,7 +872,8 @@ private fun CameraContent(
                         onGrid = { gridMode = (gridMode + 1) % 3 },
                         onTimer = { timerSeconds = nextTimer(timerSeconds) },
                         onSettings = onOpenSettings,
-                        beforeSettings = { Spacer(Modifier.weight(1f)) }
+                        beforeSettings = { Spacer(Modifier.weight(1f)) },
+                        onPro = proButton
                     )
                 }
 
@@ -855,11 +906,16 @@ private fun CameraContent(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         ThumbnailControl(lastCaptureUri, onOpenGallery, iconRotation)
-                        ShutterControl(shutterEnabled, { shutterScale.value }, onShutter)
+                        ShutterControl(shutterEnabled, { shutterScale.value }, onShutter, shutterRing)
                         SwitchControl(visible = hasFrontCamera, onSwitch = onSwitch, contentModifier = iconRotation)
                     }
                 }
             }
+        }
+
+        val caps = proCaps
+        if (showPro && caps != null) {
+            ProControlsSheet(caps, pro, onChange = { pro = it }, onDismiss = { showPro = false })
         }
 
         if (showContextSheet) {
@@ -952,7 +1008,11 @@ private fun Viewfinder(
     showLevel: Boolean = false,
     gravity: () -> FloatArray? = { null },
     countdown: Int? = null,
-    focusLocked: Boolean = false
+    focusLocked: Boolean = false,
+    lowLightActive: Boolean = false,
+    proActive: Boolean = false,
+    shotProgress: Int? = null,
+    holdStill: Boolean = false
 ) {
     val currentAngle by rememberUpdatedState(stampAngle)
     val currentOnPinch by rememberUpdatedState(onPinch)
@@ -1005,15 +1065,17 @@ private fun Viewfinder(
         liveSpec?.let { spec -> RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) { StampOverlay(spec, Modifier.fillMaxSize()) } }
         reticle?.let { FocusReticle(it) }
         exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(contentPadding).padding(end = 10.dp)) }
-        if (focusLocked) {
-            Text(
-                "AE/AF LOCK",
-                color = AccentPending,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.TopCenter).padding(contentPadding).padding(top = 52.dp)
-                    .clip(CircleShape).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp)
-            )
+        // Status labels one row under the location chip (12 + 32 chip + 8), or the chip covers them.
+        if (focusLocked || lowLightActive || proActive) {
+            Column(
+                Modifier.align(Alignment.TopCenter).padding(contentPadding).padding(top = 52.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (focusLocked) StatusLabel("AE/AF LOCK", AccentPending)
+                if (lowLightActive) StatusLabel("LOW LIGHT", AccentVerified)
+                if (proActive) StatusLabel("PRO", Ink)
+            }
         }
         countdown?.let {
             Text(
@@ -1044,7 +1106,7 @@ private fun Viewfinder(
             visible = processing,
             enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.align(Alignment.Center)
-        ) { SavingIndicator() }
+        ) { SavingIndicator(if (holdStill) shotProgress else null) }
 
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(contentPadding).padding(12.dp))
     }
@@ -1121,7 +1183,22 @@ private fun ExposureSlider(ui: ExposureUi, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SavingIndicator() {
+private fun StatusLabel(text: String, color: Color) {
+    Text(
+        text,
+        color = color,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(CircleShape).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp)
+    )
+}
+
+/**
+ * [shotProgress] (Night/HDR only): null = stamping, [SHOT_EXPOSING] = the camera is still
+ * taking the shot, 0-100 = the phone maker's processing.
+ */
+@Composable
+private fun SavingIndicator(shotProgress: Int?) {
     Row(
         modifier = Modifier
             .clip(CircleShape)
@@ -1131,8 +1208,22 @@ private fun SavingIndicator() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AccentVerified, strokeWidth = 2.dp)
-        Text("Stamping and signing", color = Ink, fontSize = 13.sp)
+        if (shotProgress != null && shotProgress >= 0) {
+            CircularProgressIndicator(
+                progress = { shotProgress / 100f },
+                modifier = Modifier.size(18.dp), color = AccentVerified, strokeWidth = 2.dp
+            )
+        } else {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = AccentVerified, strokeWidth = 2.dp)
+        }
+        Text(
+            when {
+                shotProgress == null -> "Stamping and signing"
+                shotProgress >= 0 -> "Hold still · $shotProgress%"
+                else -> "Hold still"
+            },
+            color = Ink, fontSize = 13.sp
+        )
     }
 }
 
@@ -1158,7 +1249,8 @@ private fun ControlButtons(
     onGrid: () -> Unit,
     onTimer: () -> Unit,
     onSettings: () -> Unit,
-    beforeSettings: @Composable () -> Unit = {}
+    beforeSettings: @Composable () -> Unit = {},
+    onPro: (() -> Unit)? = null
 ) {
     if (showFlash) GlassIconButton(flashIcon(flashMode), flashLabel(flashMode), onFlash, iconModifier)
     GlassTextButton(aspectLabel(aspect), "Aspect ratio ${aspectLabel(aspect)}", onAspect, iconModifier)
@@ -1173,6 +1265,7 @@ private fun ControlButtons(
         onTimer, iconModifier
     )
     beforeSettings()
+    onPro?.let { GlassIconButton(Icons.Filled.Tune, "Pro controls", it, iconModifier) }
     GlassIconButton(Icons.Outlined.Settings, "Settings", onSettings, iconModifier)
 }
 
@@ -1374,7 +1467,7 @@ private fun ThumbnailControl(lastCaptureUri: String?, onClick: () -> Unit, rotat
 }
 
 @Composable
-private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -> Unit) {
+private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -> Unit, progress: Float? = null) {
     Box(
         modifier = Modifier
             // Fixed touch target: a tight parent must never shrink the shutter.
@@ -1386,6 +1479,17 @@ private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -
             }
             .clip(CircleShape)
             .border(BorderStroke(3.5.dp, Color.White), CircleShape)
+            .drawWithContent {
+                drawContent()
+                if (progress != null) {
+                    val w = 3.5.dp.toPx()
+                    drawArc(
+                        AccentVerified, startAngle = -90f, sweepAngle = 360f * progress.coerceIn(0f, 1f), useCenter = false,
+                        topLeft = Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    )
+                }
+            }
             .clickable(
                 enabled = enabled,
                 role = Role.Button,

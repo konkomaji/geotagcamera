@@ -152,6 +152,20 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     val flashMode: StateFlow<Int> = capturePreferences.flashMode
         .safeStateIn(viewModelScope, SharingStarted.Eagerly, androidx.camera.core.ImageCapture.FLASH_MODE_AUTO)
 
+    /** Null until read, so the camera binds once with the right capture mode. */
+    val bestQuality: StateFlow<Boolean?> = capturePreferences.bestQuality
+        .safeStateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val lowLightBoost: StateFlow<Boolean> = capturePreferences.lowLightBoost
+        .safeStateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /**
+     * Where the shot is inside the camera: null = not in the camera, [SHOT_EXPOSING] =
+     * the sensor is capturing, 0-100 = the phone maker's Night/HDR processing, when the
+     * camera reports it.
+     */
+    private val _shotProgress = MutableStateFlow<Int?>(null)
+    val shotProgress: StateFlow<Int?> = _shotProgress
+
     fun setFlashMode(mode: Int) {
         viewModelScope.launchSafely(tag = "Capture") { capturePreferences.setFlashMode(mode) }
     }
@@ -404,7 +418,16 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 outputOptions,
                 ContextCompat.getMainExecutor(context),
                 object : ImageCapture.OnImageSavedCallback {
+                    override fun onCaptureStarted() {
+                        _shotProgress.value = SHOT_EXPOSING
+                    }
+
+                    override fun onCaptureProcessProgressed(progress: Int) {
+                        _shotProgress.value = progress.coerceIn(0, 100)
+                    }
+
                     override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                        _shotProgress.value = null
                         val fields = stampFields.value
                         if (fields.requireSignature) {
                             pending = capture
@@ -415,6 +438,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     }
 
                     override fun onError(exception: ImageCaptureException) {
+                        _shotProgress.value = null
                         file.delete()
                         _uiState.value = CaptureUiState.Error(
                             when (exception.imageCaptureError) {
@@ -428,6 +452,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 }
             )
         } catch (e: IllegalStateException) {
+            _shotProgress.value = null
             // Camera not bound yet (e.g. a tap during a lens switch).
             _uiState.value = CaptureUiState.Error("Camera isn't ready yet.")
         }
@@ -782,3 +807,6 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 }
+
+/** [CaptureViewModel.shotProgress]: the sensor is capturing, no processing progress yet. */
+const val SHOT_EXPOSING = -1
