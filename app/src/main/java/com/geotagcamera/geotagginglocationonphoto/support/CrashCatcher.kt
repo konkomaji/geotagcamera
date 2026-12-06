@@ -67,7 +67,8 @@ object CrashCatcher {
             appendLine(header(context))
             exit.description?.let { appendLine("System: $it") }
             appendLine("Memory: ${exit.pss / 1024} MB PSS")
-            // ANR traces are plain-text thread dumps. Native tombstones are binary on Android 12+, so skipped.
+            // ANR traces are plain-text thread dumps. Native tombstones are protobuf on
+            // Android 12+: Tombstone turns them into signal + backtrace lines.
             if (anr) {
                 runCatching {
                     exit.traceInputStream?.bufferedReader()?.use { r ->
@@ -75,6 +76,11 @@ object CrashCatcher {
                         String(buf, 0, r.read(buf).coerceAtLeast(0))
                     }
                 }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine(); append(it) }
+            } else {
+                runCatching {
+                    // A tombstone also holds memory maps and logs; the first 2 MB always covers the backtrace.
+                    exit.traceInputStream?.use { Tombstone.readUpTo(it, 2_000_000) }?.let(Tombstone::describe)
+                }.getOrNull()?.takeIf { it.isNotBlank() }?.let { appendLine(); append(it.take(12_000)) }
             }
         }.take(MAX_CHARS)
         File(context.filesDir, FILE).apply { parentFile?.mkdirs() }.writeText(text)
