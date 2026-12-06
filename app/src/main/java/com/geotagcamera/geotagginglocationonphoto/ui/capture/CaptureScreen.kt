@@ -1065,18 +1065,6 @@ private fun Viewfinder(
         liveSpec?.let { spec -> RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) { StampOverlay(spec, Modifier.fillMaxSize()) } }
         reticle?.let { FocusReticle(it) }
         exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(contentPadding).padding(end = 10.dp)) }
-        // Status labels one row under the location chip (12 + 32 chip + 8), or the chip covers them.
-        if (focusLocked || lowLightActive || proActive) {
-            Column(
-                Modifier.align(Alignment.TopCenter).padding(contentPadding).padding(top = 52.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (focusLocked) StatusLabel("AE/AF LOCK", AccentPending)
-                if (lowLightActive) StatusLabel("LOW LIGHT", AccentVerified)
-                if (proActive) StatusLabel("PRO", Ink)
-            }
-        }
         countdown?.let {
             Text(
                 it.toString(),
@@ -1087,17 +1075,35 @@ private fun Viewfinder(
             )
         }
 
-        // The chip always sits where the stamp isn't.
+        // The chip always sits where the stamp isn't. Chip and status labels turn with the
+        // stamp: the stamp's anchor is in photo space, so in landscape the two would overlap
+        // (stamp along one long edge, chip still at the screen's top-left) if only the stamp turned.
         val chipAlignment = when {
             liveSpec?.template == StampTemplate.BAR && liveSpec.anchor.isTopRow() -> Alignment.BottomStart
             liveSpec?.anchor == StampAnchor.TOP_LEFT -> Alignment.TopEnd
             else -> Alignment.TopStart
         }
-        LocationChip(
-            state = locationChip,
-            onClick = onLocationChipClick,
-            modifier = Modifier.align(chipAlignment).padding(contentPadding).padding(12.dp)
-        )
+        RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) {
+            Box(Modifier.fillMaxSize()) {
+                LocationChip(
+                    state = locationChip,
+                    onClick = onLocationChipClick,
+                    modifier = Modifier.align(chipAlignment).padding(12.dp)
+                )
+                // Status labels one row under the location chip (12 + 32 chip + 8), or the chip covers them.
+                if (focusLocked || lowLightActive || proActive) {
+                    Column(
+                        Modifier.align(Alignment.TopCenter).padding(top = 52.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (focusLocked) StatusLabel("AE/AF LOCK", AccentPending)
+                        if (lowLightActive) StatusLabel("LOW LIGHT", AccentVerified)
+                        if (proActive) StatusLabel("PRO", Ink)
+                    }
+                }
+            }
+        }
 
         // Shutter feedback: read inside graphicsLayer, so the animation never recomposes the screen.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = flashAlpha() }.background(Color.White.copy(alpha = 0.6f)))
