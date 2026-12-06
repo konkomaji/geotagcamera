@@ -15,22 +15,12 @@ import java.io.File
  * device's real Photos/Gallery app under Pictures/GeoTagCamera, instead of
  * the app-private sandbox nobody but this app can see.
  *
- * Scoped storage (API 29+) needs no permission — insert + IS_PENDING write.
- * API 26-28 predates scoped storage and RELATIVE_PATH, so it writes the file
- * directly into the public Pictures dir (needs WRITE_EXTERNAL_STORAGE,
- * declared maxSdkVersion=28) and registers it via the legacy DATA column.
+ * Scoped storage (minSdk 29) needs no permission: insert + IS_PENDING write.
  */
 object MediaStoreImageSaver {
     private const val RELATIVE_DIR = "GeoTagCamera"
 
-    fun save(context: Context, sourceFile: File, displayName: String): Uri? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            saveScoped(context, sourceFile, displayName)
-        } else {
-            saveLegacy(context, sourceFile, displayName)
-        }
-
-    private fun saveScoped(context: Context, sourceFile: File, displayName: String): Uri? {
+    fun save(context: Context, sourceFile: File, displayName: String): Uri? {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
@@ -55,26 +45,6 @@ object MediaStoreImageSaver {
         values.put(MediaStore.Images.Media.IS_PENDING, 0)
         resolver.update(uri, values, null, null)
         return uri
-    }
-
-    @Suppress("DEPRECATION")
-    private fun saveLegacy(context: Context, sourceFile: File, displayName: String): Uri? {
-        val picturesDir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-            RELATIVE_DIR
-        )
-        if (!picturesDir.exists() && !picturesDir.mkdirs()) return null
-
-        val destFile = uniqueFile(picturesDir, displayName)
-        val copied = runCatching { sourceFile.copyTo(destFile, overwrite = false) }.isSuccess
-        if (!copied) return null
-
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, destFile.name)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.DATA, destFile.absolutePath)
-        }
-        return context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
     }
 
     /**
@@ -114,16 +84,6 @@ object MediaStoreImageSaver {
 
     /** Forget every recorded copy (the files stay): used when the user stops copying or wipes app data. */
     fun forgetCopies(context: Context) = copies(context).edit().clear().apply()
-
-    /** `name.jpg`, or `name_2.jpg`, `name_3.jpg`… — never an existing file. */
-    private fun uniqueFile(dir: File, displayName: String): File {
-        val base = displayName.substringBeforeLast('.')
-        val ext = displayName.substringAfterLast('.', "jpg")
-        var candidate = File(dir, displayName)
-        var i = 2
-        while (candidate.exists()) candidate = File(dir, "${base}_$i.$ext").also { i++ }
-        return candidate
-    }
 
     /**
      * What a delete actually did: [deleted] are gone now, [consent] (Android

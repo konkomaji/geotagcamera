@@ -16,7 +16,7 @@
   <a href="https://github.com/konkomaji/geotagcamera/releases/latest"><img src="https://img.shields.io/github/v/release/konkomaji/geotagcamera?label=release&color=2E7D32" alt="Latest release"></a>
   <a href="https://github.com/konkomaji/geotagcamera/releases"><img src="https://img.shields.io/github/downloads/konkomaji/geotagcamera/total?color=2E7D32" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0+">
+  <img src="https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white" alt="Android 10+">
   <img src="https://img.shields.io/badge/Google%20Play%20services-not%20needed-555" alt="No Google Play services needed">
   <br>
   <a href="https://github.com/konkomaji/geotagcamera/actions/workflows/android-ci.yml"><img src="https://github.com/konkomaji/geotagcamera/actions/workflows/android-ci.yml/badge.svg" alt="Build"></a>
@@ -150,7 +150,7 @@ GeoTag Camera is published only on GitHub, F-Droid and Google Play. An APK from 
 > [!NOTE]
 > **"App not installed as package conflicts with an existing package"** means the GeoTag Camera already on your phone was signed with a different key, so Android won't update it with this one. This happens when you switch between the **Google Play** version (signed by Google) and the GitHub/F-Droid version, or over a test build. Uninstall the installed copy first, then install. Photos in your gallery stay there and still verify; **Gallery → Import photos** adds them back to the in-app list. Projects and settings are not carried over.
 
-Requires Android 8.0 or newer. The GitHub and F-Droid versions don't need Google Play services.
+Requires Android 10 or newer. The GitHub and F-Droid versions don't need Google Play services.
 
 ## Using the app
 
@@ -222,7 +222,6 @@ The **Google Play version** (coming soon) adds one thing: anonymous usage statis
 | Camera | To take the photo |
 | Location (fine and coarse) | GPS for the stamp and EXIF, only while the camera screen is visible, never in the background. Approximate-only still works |
 | Internet, network state | Stamp map and offline downloads (OpenFreeMap), optional weather (Open-Meteo). Network state lets the app warn before a big download on mobile data |
-| Storage (Android 9 and older only) | To save photos to the gallery. Android 10+ needs no storage permission |
 | Notifications (Android 13+) | Only to tell you the developer answered a report you sent. Asked only after you send one |
 | Run in background, after restart | Added by Android's WorkManager, used only to check for answers while a report conversation is open |
 | Folder access (optional) | Only the one folder you pick to copy photos to |
@@ -262,7 +261,7 @@ cd geotagcamera
 ./gradlew lintDebug testDebugUnitTest assembleDebug
 ```
 
-The debug APKs are in `app/build/outputs/apk/debug/`. Minimum SDK 26 (Android 8.0), target SDK 36. Gradle 8.14 (wrapper), Android Gradle Plugin 8.13, Kotlin 2.3. No API keys are needed.
+The debug APKs are in `app/build/outputs/apk/debug/`. Minimum SDK 29 (Android 10), target SDK 36. Gradle 9.9.3 (wrapper), Android Gradle Plugin 9.5.3, Kotlin 2.4. No API keys are needed.
 
 Release builds are reproducible: building a tagged version from source gives a byte-identical APK. CI checks every release on Debian with OpenJDK 17 and 21 ([reproducible.yml](.github/workflows/reproducible.yml)).
 

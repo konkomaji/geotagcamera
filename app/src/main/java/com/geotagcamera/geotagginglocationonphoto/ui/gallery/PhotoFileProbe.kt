@@ -12,7 +12,7 @@ sealed interface FileProbe {
     data object Missing : FileProbe
     /** Present. [lastModified] is -1 when the provider doesn't report it. */
     data class Present(val size: Long, val lastModified: Long) : FileProbe
-    /** Couldn't tell (no storage permission on Android 8/9, a busy provider). Treat as present. */
+    /** Couldn't tell (a busy provider, a permission revoked). Treat as present. */
     data object Unknown : FileProbe
 }
 

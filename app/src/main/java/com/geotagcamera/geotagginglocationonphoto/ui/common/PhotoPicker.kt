@@ -23,8 +23,7 @@ fun rememberVerifyPicker(onPicked: (Uri) -> Unit): () -> Unit {
         docs.launch(arrayOf("image/*"))
     }
     return {
-        val needs = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
-            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_MEDIA_LOCATION) !=
+        val needs = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_MEDIA_LOCATION) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         if (needs) permission.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) else docs.launch(arrayOf("image/*"))
     }

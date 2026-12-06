@@ -75,7 +75,6 @@ class ReplyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
         }
 
         fun createChannel(context: Context) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val channel = NotificationChannel(CHANNEL, "Answers to your reports", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "When the developer answers a problem report or idea you sent"
             }

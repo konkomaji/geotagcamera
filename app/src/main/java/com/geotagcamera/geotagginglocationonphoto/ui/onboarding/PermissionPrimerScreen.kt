@@ -1,7 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.onboarding
 
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -182,9 +181,6 @@ private fun PermissionStep(onContinue: () -> Unit) {
         "Location",
         "To stamp where the photo was taken. Only while the camera is open, never in the background. Precise or approximate both work."
     )
-    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-        PermissionRow("Storage", "Only on older Android (9 and below), only to save the photo into your gallery.")
-    }
     PermissionRow(
         "Network",
         "For the small map on the stamp (OpenStreetMap, drawn on your phone and kept for offline use), the optional weather, and your phone's own address lookup. Taking, stamping and signing photos works offline."

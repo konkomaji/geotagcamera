@@ -33,7 +33,7 @@ android {
 
     defaultConfig {
         applicationId = "com.geotagcamera.geotagginglocationonphoto"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 36
         // Split APKs get versionCode * 10 + ABI digit (see androidComponents below).
         versionCode = 10
