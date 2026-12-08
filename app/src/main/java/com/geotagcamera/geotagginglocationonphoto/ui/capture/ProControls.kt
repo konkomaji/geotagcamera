@@ -8,7 +8,9 @@ import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.interop.applyCamera2InteropAsync
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -169,8 +172,13 @@ fun ProControlsSheet(caps: ProCaps, state: ProState, onChange: (ProState) -> Uni
 
             if (caps.whiteBalance.size > 1) {
                 Text("White balance", style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    caps.whiteBalance.forEach { mode ->
+                // Opens scrolled to the chosen mode, so a mode at the end of the row is never cut off.
+                val selectedIndex = caps.whiteBalance.indexOf(state.whiteBalance).coerceAtLeast(0)
+                LazyRow(
+                    state = rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex - 1).coerceAtLeast(0)),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(caps.whiteBalance) { mode ->
                         FilterChip(
                             selected = state.whiteBalance == mode,
                             onClick = { onChange(state.copy(whiteBalance = mode)) },
@@ -211,7 +219,15 @@ private fun SwitchLine(title: String, note: String, checked: Boolean, onChange: 
             Text(title, style = MaterialTheme.typography.labelLarge)
             Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        // The default off colors almost vanish on the dark sheet: give the off thumb and border real contrast.
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        )
     }
 }
 
