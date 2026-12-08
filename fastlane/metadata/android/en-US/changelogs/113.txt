@@ -1,0 +1,7 @@
+Now needs Android 10 or newer
+Pro controls: white balance, ISO, shutter speed, manual focus
+Best quality and low-light boost options; Night shows its progress
+Stamp date order: DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD
+Viewfinder like the stock camera; long addresses wrap instead of being cut
+Smoother, faster screens and buttons
+Crash reports now show where a crash happened

@@ -6,8 +6,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.5] - 2026-12-09
+
+**Needs Android 10 or newer** (was Android 8). Installs over 1.4.x and keeps your photos, projects and settings.
+
 ### Added
+- **Pro controls** (the sliders button on the camera, where the camera allows them): white balance presets, ISO, shutter speed and manual focus. A PRO label shows while any is on; Reset to auto puts everything back, and switching lens resets them.
+- **Best photo quality** (Settings, Capture): more detail and less noise; the shutter takes a moment longer.
+- **Low-light boost** (Settings, Capture): a brighter view and photos in the dark on phones that support it, with the flash off.
+- **Night progress**: on phones that report it, a ring round the shutter shows how far the Night shot is; otherwise "Hold still" with a spinner.
 - **Stamp date order.** Settings > Stamp date: Phone (follows the phone language), DD/MM/YYYY, MM/DD/YYYY or YYYY-MM-DD. A phone set to English (US) showed 5 December as 12/05/2026, which reads as 12 May in most countries (user reports 2026-12-05). Weekday language and 12/24-hour time still follow the phone.
+- **Clearer crash reports.** A crash in native code (Android 12 and newer) now includes the error signal and where it happened, so reports like the ones from a Samsung Galaxy A16 and an Infinix phone can be traced. Still sent only when you press Send.
+
+### Changed
+- **Viewfinder like the stock camera** in portrait: the picture is full width, 16:9 and Full sit behind floating bars, and the top bar is 52 dp. Changing ratio rebinds the camera once.
+- **Stamp**: a long place name, address or note wraps onto more lines instead of being cut; the Bar card is more compact and aligned.
+- **Smoother app**: switching to and from the camera is instant and shows the last camera frame until the live picture is back; Gallery and Settings cross-fade; opened pages slide in and out. Settings opens faster (only the visible part is built). Camera buttons and zoom chips respond to touch; the PHOTO/NIGHT switch keeps the picture on screen while the camera changes mode.
+- **Set up for Field / Professional** switches at once with an Undo, instead of asking first.
+- In landscape, the location chip and the lock, low-light and PRO labels turn with the stamp.
+
+### Fixed
+- Report screens: the keyboard no longer pushes the text field out of view; the camera mode row scrolls instead of wrapping on narrow phones.
+- The stamp preview in Settings is no longer covered by the bars; the AE/AF lock label is no longer hidden under the location chip.
+- In the Pro sheet, switches that are off are easy to see, and the white balance row opens at the chosen mode.
+
+### Removed
+- Support for Android 8 and 9, and the storage permission those versions needed.
 
 ## [1.4.4] - 2026-12-02
 

@@ -550,9 +550,9 @@ def structured_data(page, screens):
             "@context": "https://schema.org",
             "@type": "HowTo",
             "name": "How to install GeoTag Camera on Android",
-            "description": "Install the signed GeoTag Camera APK from GitHub on an Android 8.0 or newer phone.",
+            "description": "Install the signed GeoTag Camera APK from GitHub on an Android 10 or newer phone.",
             "totalTime": "PT3M",
-            "tool": [{"@type": "HowToTool", "name": "Android phone with Android 8.0 or newer"}],
+            "tool": [{"@type": "HowToTool", "name": "Android phone with Android 10 or newer"}],
             "step": [
                 {"@type": "HowToStep", "position": 1, "name": "Pick the APK",
                  "text": "Open the latest release on GitHub and download geotagcamera-v" + VERSION +
@@ -591,7 +591,7 @@ def structured_data(page, screens):
             "publisher": {"@id": PERSON["@id"]},
             "codeRepository": REPO_URL,
             "name": "GeoTag Camera",
-            "operatingSystem": "Android 8.0 or later",
+            "operatingSystem": "Android 10 or later",
             "applicationCategory": "MultimediaApplication",
             "applicationSubCategory": "Camera",
             "description": PAGES[0]["desc"],
