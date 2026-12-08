@@ -2,7 +2,7 @@
 
 **App:** GeoTag Camera (`com.geotagcamera.geotagginglocationonphoto`)
 **Developer:** Konko Maji, https://github.com/konkomaji
-**Last updated:** 9 November 2026
+**Last updated:** 9 December 2026
 
 GeoTag Camera is a camera app that puts the location and time on your photos. This policy explains, in plain terms, what the app does with your data.
 
@@ -65,7 +65,7 @@ Anyone who receives the file can read all of this. If you don't want to share yo
 Report a problem (Settings, or About & legal) shows you everything a report will contain before anything is sent. Nothing is sent until you press **Send report**. You can instead send it from your own email app, or post it on GitHub (GitHub issues are public).
 
 **What a report contains:** what you typed; if you leave the box ticked, basic device facts (app version and build, Android version, phone model, CPU type, screen size); if you add one, your email address for a reply; and only if you choose them:
-- **Crash details**, from the last time the app closed or froze unexpectedly. These are kept on the phone until you send or delete them; nothing is sent on its own.
+- **Crash details**, from the last time the app closed or froze unexpectedly: what went wrong and where in the app's code (for a crash in native code, the error signal and the list of code locations that led to it). These are kept on the phone until you send or delete them; nothing is sent on its own.
 - **App log**, the app's own recent messages. The app's log never records coordinates, addresses or what you type, and lines from map libraries that could name a map area are left out.
 - **Screenshots** (up to 3) and **one screen recording** (up to 20 MB) that you pick. Screenshots are resized and re-saved on your phone before sending, which removes their hidden metadata, including any GPS location. A video can't be cleaned that way: a screen recording has no location, but a video filmed with a camera may contain where it was filmed.
 
@@ -116,8 +116,7 @@ The GitHub and F-Droid versions contain no analytics code at all.
 - **Location:** to stamp and tag photos with where they were taken, only while the camera screen is visible.
 - **Internet and network state:** for the stamp map, offline map downloads, the optional weather feature and problem reports you send (and the Android geocoder, which may use it on its own). In the Google Play version also for usage statistics, if you agreed. Network state is used to warn you before a large download on mobile data.
 - **Advertising ID (Google Play version only):** used only if you turn on approximate demographics, so Google can estimate them. Never used for ads.
-- **Photo location (Android 10 and newer):** so Verify can read the GPS data inside a photo you pick and check it against the signature. Without it Android hides that data from the app.
-- **Storage (Android 9 and older only):** to save photos to the gallery.
+- **Photo location:** so Verify can read the GPS data inside a photo you pick and check it against the signature. Without it Android hides that data from the app.
 - **Notifications (Android 13 and newer):** only to tell you the developer answered a report you sent. Asked only after you send one.
 - **Run in the background and after a restart:** added by Android's WorkManager library, used only for the answer check described under Problem reports, and only while a conversation is open.
 - **Folder access (optional):** if you choose a folder in Settings to copy photos to, Android gives the app access to that one folder only.

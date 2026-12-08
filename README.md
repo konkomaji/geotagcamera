@@ -83,6 +83,7 @@ Most geotagging camera apps make you sit through ads before the camera opens, lo
 - Tap-to-focus with exposure compensation, pinch zoom, rule-of-thirds grid, front and back camera. Front-camera photos match the mirrored preview
 - Volume keys take the photo (handy with gloves or on a tripod), plus a 3 or 10 second self-timer
 - Focus and exposure lock, a level indicator that turns green when the horizon is straight (the tilt is saved in the photo's XMP), and a torch for dark spaces
+- Pro controls where the camera allows them: white balance presets, ISO, shutter speed and manual focus, with AE/AF lock; a Best photo quality option and low-light boost on phones that support it
 - Photos keep the camera's own EXIF details: lens, aperture, shutter speed, ISO, focal length
 - 4:3, 16:9, 1:1 and Full ratios with a smooth switch. The saved photo matches the on-screen frame exactly and stays upright however you hold the phone. Captures are capped at about 12 MP
 - Live stamp preview in the viewfinder, drawn by the same code that burns the stamp into the photo
