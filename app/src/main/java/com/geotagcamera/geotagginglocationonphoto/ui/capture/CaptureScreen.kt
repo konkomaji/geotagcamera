@@ -41,6 +41,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -50,6 +51,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.material3.ripple
+import com.geotagcamera.geotagginglocationonphoto.ui.theme.pressScale
+import com.geotagcamera.geotagginglocationonphoto.ui.theme.rememberPressScale
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -425,9 +432,13 @@ private fun CameraContent(
     // Freeze-frame: on a ratio or lens change, the last preview frame stays on
     // screen (centre-cropped into the animating frame) until the rebound camera
     // streams again, so there is never a black flash or a stretched frame.
-    var frozenFrame by remember { mutableStateOf<ImageBitmap?>(null) }
+    // Coming back from another tab starts on the frame the camera showed when it was left.
+    var frozenFrame by remember { mutableStateOf(viewModel.takeLastFrame()) }
+    DisposableEffect(previewView) {
+        onDispose { viewModel.keepLastFrame(previewView.halfSizeFrame()) }
+    }
     fun freeze() {
-        if (frozenFrame == null) frozenFrame = runCatching { previewView.bitmap?.asImageBitmap() }.getOrNull()
+        if (frozenFrame == null) frozenFrame = previewView.halfSizeFrame()
     }
     DisposableEffect(previewView, lifecycleOwner) {
         val observer = androidx.lifecycle.Observer<PreviewView.StreamState> { state ->
@@ -680,6 +691,14 @@ private fun CameraContent(
         freeze()
         aspect = nextAspect(aspect)
     }
+    // Changing mode rebinds the camera (the phone maker's Night/HDR can take a second or two):
+    // hold the last frame on screen meanwhile instead of a black gap.
+    val onMode: (Int) -> Unit = { mode ->
+        if (mode != cameraMode) {
+            freeze()
+            cameraMode = mode
+        }
+    }
     val onSwitch: () -> Unit = {
         freeze()
         lensFacing = if (lensFacing == CameraSelector.DEFAULT_BACK_CAMERA)
@@ -802,7 +821,7 @@ private fun CameraContent(
                 ) {
                     ThumbnailControl(lastCaptureUri, onOpenGallery, iconRotation)
                     ZoomPresets(zoomRatio, minZoom, maxZoom, vertical = true, onZoom = { applyZoom(it) })
-                    ModePicker(availableModes, cameraMode, vertical = true) { cameraMode = it }
+                    ModePicker(availableModes, cameraMode, vertical = true, onSelect = onMode)
                     ShutterControl(shutterEnabled, { shutterScale.value }, onShutter, shutterRing)
                     SwitchControl(visible = hasFrontCamera, onSwitch = onSwitch, contentModifier = iconRotation)
                 }
@@ -824,7 +843,10 @@ private fun CameraContent(
                 // The controls' real height depends on the phone (the mode row only
                 // shows when the camera has native modes) and on the font size, so
                 // it is measured, and the 4:3 area gives way rather than the shutter.
-                var controlsNeed by remember { mutableStateOf(MIN_CONTROLS_HEIGHT - CONTROLS_BREATHING) }
+                // Saveable: coming back from another tab starts at the measured height, so the
+                // frame does not shrink after the first frame and the camera binds only once.
+                var controlsNeedDp by rememberSaveable { mutableFloatStateOf((MIN_CONTROLS_HEIGHT - CONTROLS_BREATHING).value) }
+                val controlsNeed = controlsNeedDp.dp
                 val controlsRoom = maxOf(MIN_CONTROLS_HEIGHT, controlsNeed + CONTROLS_BREATHING)
                 val area43 = portraitArea43(screenW, screenH, topY, navInset, controlsRoom)
                 val controlsTop = topY + area43
@@ -893,13 +915,13 @@ private fun CameraContent(
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                         // Measure at natural height (never squeezed), centred in the room left.
                         .wrapContentHeight(unbounded = true)
-                        .onSizeChanged { controlsNeed = with(density) { it.height.toDp() } },
+                        .onSizeChanged { controlsNeedDp = with(density) { it.height.toDp() }.value },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
                 ) {
                     CaptureContextRow(activeProject, captureNote, onClick = { showContextSheet = true }, modifier = Modifier.padding(horizontal = 16.dp))
                     ZoomPresets(zoomRatio, minZoom, maxZoom, vertical = false, onZoom = { applyZoom(it) })
-                    ModePicker(availableModes, cameraMode, vertical = false) { cameraMode = it }
+                    ModePicker(availableModes, cameraMode, vertical = false, onSelect = onMode)
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1277,13 +1299,16 @@ private fun ControlButtons(
 
 @Composable
 private fun GlassIconButton(icon: ImageVector, description: String, onClick: () -> Unit, contentModifier: Modifier = Modifier) {
+    val press = remember { MutableInteractionSource() }
+    val pressScale = rememberPressScale(press)
     Box(
         modifier = Modifier
+            .pressScale(pressScale)
             .size(44.dp)
             .clip(CircleShape)
             .background(Glass)
             .border(BorderStroke(1.dp, GlassBorder), CircleShape)
-            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
+            .clickable(press, ripple(), role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = description, tint = Ink, modifier = contentModifier.size(22.dp))
@@ -1292,14 +1317,17 @@ private fun GlassIconButton(icon: ImageVector, description: String, onClick: () 
 
 @Composable
 private fun GlassTextButton(text: String, description: String, onClick: () -> Unit, contentModifier: Modifier = Modifier) {
+    val press = remember { MutableInteractionSource() }
+    val pressScale = rememberPressScale(press)
     Box(
         modifier = Modifier
+            .pressScale(pressScale)
             .height(44.dp)
             .width(64.dp)
             .clip(CircleShape)
             .background(Glass)
             .border(BorderStroke(1.dp, GlassBorder), CircleShape)
-            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick),
+            .clickable(press, ripple(), role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = contentModifier)
@@ -1379,18 +1407,24 @@ private fun ZoomPresets(ratio: Float, min: Float, max: Float, vertical: Boolean,
         presets.forEach { preset ->
             val selected = preset == active
             val label = if (selected) formatZoom(ratio) else formatZoom(preset)
+            val press = remember { MutableInteractionSource() }
+            val pressScale = rememberPressScale(press)
+            // The active preset fades between glass and solid instead of snapping.
+            val fill by animateColorAsState(if (selected) Ink.copy(alpha = 0.92f) else Glass, tween(180), label = "zoomFill")
+            val textColor by animateColorAsState(if (selected) ChromeBase else Ink, tween(180), label = "zoomText")
             Box(
                 modifier = Modifier
+                    .pressScale(pressScale)
                     .heightIn(min = 32.dp)
                     .widthIn(min = 44.dp)
                     .clip(CircleShape)
-                    .background(if (selected) Ink.copy(alpha = 0.92f) else Glass)
+                    .background(fill)
                     .border(BorderStroke(1.dp, GlassBorder), CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = "Zoom ${formatZoom(preset)}") { onZoom(preset) }
+                    .clickable(press, ripple(), role = Role.Button, onClickLabel = "Zoom ${formatZoom(preset)}") { onZoom(preset) }
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, color = if (selected) ChromeBase else Ink, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, fontWeight = FontWeight.Medium)
+                Text(label, color = textColor, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -1405,21 +1439,40 @@ private fun formatZoom(z: Float): String =
 @Composable
 private fun ModePicker(modes: List<Int>, selected: Int, vertical: Boolean, onSelect: (Int) -> Unit) {
     if (modes.size <= 1) return
+    val haptic = LocalHapticFeedback.current
     val content: @Composable () -> Unit = {
         modes.forEach { mode ->
             val isSel = mode == selected
-            Text(
-                modeLabel(mode),
-                color = if (isSel) AccentPending else InkMuted,
-                fontSize = 12.sp,
-                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(role = Role.Tab, onClickLabel = modeLabel(mode)) { onSelect(mode) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            // The chosen mode fades into a soft pill instead of snapping, like the stock camera.
+            val textColor by animateColorAsState(if (isSel) AccentPending else InkMuted, tween(180), label = "modeText")
+            val pillColor by animateColorAsState(
+                if (isSel) Color.White.copy(alpha = 0.12f) else Color.Transparent, tween(180), label = "modePill"
             )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    // 48 dp touch height: the label itself stays small.
+                    .heightIn(min = 48.dp)
+                    .clip(CircleShape)
+                    .selectable(selected = isSel, role = Role.Tab) {
+                        if (!isSel) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onSelect(mode)
+                    }
+                    .padding(horizontal = 4.dp)
+            ) {
+                Text(
+                    modeLabel(mode),
+                    color = textColor,
+                    fontSize = 12.sp,
+                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(pillColor)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
         }
     }
     if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
@@ -1450,13 +1503,16 @@ private fun modeLabel(mode: Int): String = when (mode) {
 
 @Composable
 private fun ThumbnailControl(lastCaptureUri: String?, onClick: () -> Unit, rotation: Modifier = Modifier) {
+    val press = remember { MutableInteractionSource() }
+    val pressScale = rememberPressScale(press)
     Box(
         modifier = rotation
+            .pressScale(pressScale)
             .size(52.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(ChromeTokens.Pill)
             .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.3f)), RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClickLabel = "Open gallery", onClick = onClick),
+            .clickable(press, ripple(), role = Role.Button, onClickLabel = "Open gallery", onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         if (lastCaptureUri != null) {
@@ -1517,13 +1573,16 @@ private fun SwitchControl(visible: Boolean, onSwitch: () -> Unit, contentModifie
         Spacer(Modifier.size(52.dp))
         return
     }
+    val press = remember { MutableInteractionSource() }
+    val pressScale = rememberPressScale(press)
     Box(
         modifier = Modifier
+            .pressScale(pressScale)
             .size(52.dp)
             .clip(CircleShape)
             .background(Glass)
             .border(BorderStroke(1.dp, GlassBorder), CircleShape)
-            .clickable(role = Role.Button, onClickLabel = "Switch camera", onClick = onSwitch),
+            .clickable(press, ripple(), role = Role.Button, onClickLabel = "Switch camera", onClick = onSwitch),
         contentAlignment = Alignment.Center
     ) {
         Icon(Icons.Filled.Cameraswitch, contentDescription = "Switch camera", tint = Ink, modifier = contentModifier.size(24.dp))
@@ -1899,3 +1958,14 @@ private fun shareImage(context: Context, uriString: String) {
     }
     context.startActivity(Intent.createChooser(intent, "Share photo"))
 }
+
+/**
+ * The current preview frame at half size, for the freeze-frame. The GPU scales it while
+ * reading it back, so it costs a quarter of a full copy to read and to draw; behind the
+ * moving controls nobody sees the difference.
+ */
+private fun PreviewView.halfSizeFrame(): ImageBitmap? = runCatching {
+    val texture = (0 until childCount).map { getChildAt(it) }.filterIsInstance<android.view.TextureView>().firstOrNull()
+    val bitmap = if (texture != null && texture.width > 1 && texture.height > 1) texture.getBitmap(texture.width / 2, texture.height / 2) else bitmap
+    bitmap?.asImageBitmap()
+}.getOrNull()

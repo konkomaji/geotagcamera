@@ -36,10 +36,39 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserProfile.FIELD)
 
     /** Switching profile also applies its recommended stamp defaults (the screen confirms first). */
+    /** What a profile switch replaced, so Undo can put it back. */
+    private var beforeSwitch: Pair<UserProfile, StampFields>? = null
+
     fun setProfile(profile: UserProfile) {
+        val previous = this.profile.value
         viewModelScope.launchSafely(tag = "Settings") {
+            stampPreferences.edit { current ->
+                beforeSwitch = previous to current
+                profile.applyDefaults(current)
+            }
             onboardingPreferences.setProfile(profile)
-            stampPreferences.edit { profile.applyDefaults(it) }
+        }
+    }
+
+    /**
+     * Undoes the last profile switch: the profile and only the fields a profile sets.
+     * Anything else changed since (organisation name, logo, text) stays.
+     */
+    fun undoProfileSwitch() {
+        val (previous, old) = beforeSwitch ?: return
+        beforeSwitch = null
+        viewModelScope.launchSafely(tag = "Settings") {
+            onboardingPreferences.setProfile(previous)
+            stampPreferences.edit {
+                it.copy(
+                    showAltitude = old.showAltitude,
+                    showAccuracy = old.showAccuracy,
+                    showBearing = old.showBearing,
+                    showWeather = old.showWeather,
+                    requireSignature = old.requireSignature,
+                    showSignatureField = old.showSignatureField
+                )
+            }
         }
     }
 

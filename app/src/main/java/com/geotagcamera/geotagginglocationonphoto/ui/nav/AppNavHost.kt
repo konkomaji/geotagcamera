@@ -1,6 +1,12 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.nav
 
 import androidx.compose.runtime.collectAsState
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -28,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -183,6 +190,8 @@ fun GeoTagCameraApp(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
+            // Shown or hidden at once: animating its height would re-lay out the page on
+            // every frame of the page transition (visible as a jump on Settings).
             if (showBottomBar) {
                 NavigationBar {
                     tabs.forEach { tab ->
@@ -210,7 +219,26 @@ fun GeoTagCameraApp(
         NavHost(
             navController = navController,
             startDestination = Routes.LAUNCH,
-            modifier = contentModifier
+            modifier = contentModifier,
+            // Tabs cross-fade quickly with no gap (a gap shows the window colour as a flash
+            // between the dark camera and the light pages); a page opened on top slides in
+            // from the end and slides back out on Back.
+            enterTransition = {
+                if (isCameraSwitch()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
+                else slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(MOTION_MS)) { it / 5 } + fadeIn(tween(MOTION_MS))
+            },
+            exitTransition = {
+                if (isCameraSwitch()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
+                else slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(MOTION_MS)) { it / 10 } + fadeOut(tween(MOTION_SHORT_MS))
+            },
+            popEnterTransition = {
+                if (isCameraSwitch()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
+                else slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(MOTION_MS)) { it / 10 } + fadeIn(tween(MOTION_MS))
+            },
+            popExitTransition = {
+                if (isCameraSwitch()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
+                else slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(MOTION_MS)) { it / 5 } + fadeOut(tween(MOTION_SHORT_MS))
+            }
         ) {
             composable(Routes.LAUNCH) {
                 LaunchScreen(
@@ -335,3 +363,21 @@ fun GeoTagCameraApp(
         }
     }
 }
+
+/** Page motion, in ms: long enough to read as movement, short enough never to wait on. */
+private const val MOTION_MS = 260
+private const val MOTION_SHORT_MS = 160
+
+private const val TAB_FADE_MS = 150
+
+/** Both ends are tabs (Capture, Gallery, Settings), including Back from a tab to Capture. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
+
+/**
+ * To or from the camera tab: instant, like the stock camera opening its gallery. Blending the
+ * live viewfinder with another page cost 28-37 ms frames (measured); the camera's saved last
+ * frame already covers the moment the camera needs to start.
+ */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isCameraSwitch(): Boolean =
+    isTabSwitch() && (initialState.destination.route == Tab.Capture.route || targetState.destination.route == Tab.Capture.route)

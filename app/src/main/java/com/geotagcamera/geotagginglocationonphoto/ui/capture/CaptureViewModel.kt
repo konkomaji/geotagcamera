@@ -124,6 +124,15 @@ data class LiveStampData(
  * is taken at the shutter press, not after the signature sheet closes.
  */
 class CaptureViewModel(application: Application) : AndroidViewModel(application) {
+    /**
+     * The last viewfinder frame when the camera screen was left (for Gallery or Settings).
+     * Shown at once on return while the camera binds again, instead of a black frame.
+     * Taken once, then cleared, so an old frame never comes back a second time.
+     */
+    private var lastFrame: androidx.compose.ui.graphics.ImageBitmap? = null
+    fun keepLastFrame(frame: androidx.compose.ui.graphics.ImageBitmap?) { lastFrame = frame }
+    fun takeLastFrame(): androidx.compose.ui.graphics.ImageBitmap? = lastFrame.also { lastFrame = null }
+
     private val locationProvider = LocationProvider(application)
     private val compass = CompassHeading(application)
     private val geocoderRepository = GeocoderRepository(application, AppDatabase.get(application).geoCacheDao())
