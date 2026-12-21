@@ -4,7 +4,7 @@ agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.13"
 
-coreKtx = "1.17.0"
+coreKtx = "1.20.0"
 # Sea-level altitude from GPS (offline geoid map, AOSP, Apache-2.0).
 coreLocationAltitude = "1.0.1"
 annotation = "1.11.0"
