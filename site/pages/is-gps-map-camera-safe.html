@@ -1,0 +1,28 @@
+<section class="head"><div class="wrap grid">
+  <div class="a7 mid"><h1>Is a GPS map camera app safe?</h1>
+    <p class="lead">It can be. Every GPS camera needs your camera and your location. The risk is in what else it does with them, and you can check that in five minutes before you install.</p>
+    <div class="seg btns js-only" role="group" aria-label="Show what a stamped photo gives away" data-steps-for="gives-photo"><button type="button" data-set="0" aria-pressed="true">The photo</button><button type="button" data-set="1" aria-pressed="false">What it gives away</button></div>
+    <p class="mt"><a href="#checks">Go to the five checks</a></p></div>
+  {{s_gives}}
+</div></section>
+<div class="wrap"><div class="sheet">
+  <section class="row" id="checks"><h2>Five checks before you install</h2><div><ol class="steps">
+    <li><strong>Ads.</strong> "Contains ads" on Google Play means that ad companies' code runs inside an app that knows where you are.</li>
+    <li><strong>Data safety.</strong> Open that section on the Play page. See whether location is collected, whether it is shared, and why.</li>
+    <li><strong>Permissions.</strong> A camera needs camera and location. Contacts, call logs or microphone need a good reason. Choose "While using the app" for location.</li>
+    <li><strong>An account.</strong> A stamp needs no phone number and no email address. If the app asks for one, find out what it is for.</li>
+    <li><strong>The code.</strong> If the source is public, others can check the claims. If it is not, you rely on the developer's word.</li></ol></div></section>
+  <section class="row" id="ours"><h2>The same five, for GeoTag Camera</h2><div><dl class="defs">
+    <div><dt>Ads</dt><dd>None. There is no ad code in the app.</dd></div>
+    <div><dt>Data</dt><dd>Photos and locations stay on your phone unless you share them. The stamp map asks OpenFreeMap for the map of your area. The address comes from your phone's own service, which is usually Google's. Weather is off until you turn it on.</dd></div>
+    <div><dt>Permissions</dt><dd>Camera, location while the camera is open, the location inside photos you check, and internet for maps. Notifications only after you send a report.</dd></div>
+    <div><dt>Account</dt><dd>None.</dd></div>
+    <div><dt>Code</dt><dd><a href="https://github.com/konkomaji/geotagcamera">Public</a>, under the GPL. F-Droid rebuilt the current version from it and got a matching file.</dd></div></dl>
+    <p class="soft">The GitHub and F-Droid versions contain no analytics. The Google Play version can send usage statistics, only if you agree. The <a href="{{root}}privacy/">privacy policy</a> has the full list. See also <a href="{{root}}free-gps-map-camera/">what is free in GeoTag Camera</a>.</p></div></section>
+  <section class="row" id="photo"><h2>The photo can tell too much</h2><div>
+    <p>A stamped photo shows its place to everyone who sees it. The file can also carry the exact coordinates, even when you crop the stamp away.</p>
+    <p>Before you post a photo in public, ask whether you would print that address under it. Send the original only to the person who needs it.</p></div></section>
+  <section class="row" id="questions"><h2>Questions</h2><div>
+{{faq_safe}}
+    <p class="small soft">Written by Konko Maji, who makes GeoTag Camera. I have not tested other developers' apps for this page.</p></div></section>
+</div></div>

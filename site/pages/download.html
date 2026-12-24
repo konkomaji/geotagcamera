@@ -1,83 +1,45 @@
-<div class="wrap page-head">
-  <p class="eyebrow">Download &middot; Version {{version}}</p>
-  <h1>Get GeoTag Camera</h1>
-  <p>Free, about 15 MB, for Android 10 or newer. Right now it installs from a signed APK on GitHub; F-Droid and Google Play are coming soon.</p>
-</div>
-
-<div class="wrap pb8">
-  <div class="notice" id="upgrade" role="note">
-    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.2"/></svg>
-    <p><strong>Coming from 1.3.0 or older? Uninstall it first.</strong> Those builds used a development key, so Android can't update them in place. Your photos stay in the gallery and still verify; after installing, Gallery, Import photos adds them back to the list. From 1.4.0 on, updates install over the top.</p>
-  </div>
-
-  <h2 id="get-it">Where to get it</h2>
-  <p class="muted">GeoTag Camera is published only on GitHub, F-Droid and Google Play. An APK from anywhere else is not from this project. The F-Droid build will carry the same signature as GitHub's (the builds are reproducible), so you can switch between them without reinstalling.</p>
-{{stores}}
-  <p class="small muted mt3">Want the Google Play version early? <a href="{{root}}support/#beta">Join the tester list</a>.</p>
-
-  <h2 class="mt7" id="which-apk">Which APK do I need?</h2>
-  <p class="muted">Pick your phone. Not sure? Most phones from the last several years are the first one.</p>
-  <div class="picker" id="apkPicker" data-dl="{{dl}}" data-version="{{version}}">
-    <button type="button" class="pick" data-abi="arm64-v8a" aria-pressed="true" data-why="64-bit ARM: nearly every phone and tablet sold in recent years. About 15 MB."><strong>Most phones</strong><span>Recommended</span></button>
-    <button type="button" class="pick" data-abi="armeabi-v7a" aria-pressed="false" data-why="32-bit ARM: older or low-cost phones. If the first one says it isn't compatible, use this."><strong>Older or budget phone</strong><span>32-bit</span></button>
-    <button type="button" class="pick" data-abi="x86_64" aria-pressed="false" data-why="For Chromebooks, Intel-based tablets and the Android emulator."><strong>Chromebook or emulator</strong><span>x86_64</span></button>
-    <button type="button" class="pick" data-abi="universal" aria-pressed="false" data-why="Works on every device, but it's about three times bigger."><strong>Not sure</strong><span>Universal, bigger</span></button>
-  </div>
-  <div class="pick-result" id="apkResult">
-    <div class="grow"><code data-apk="name">geotagcamera-v{{version}}-arm64-v8a.apk</code><p class="small muted mt1-0" data-apk="why">64-bit ARM: nearly every phone and tablet sold in recent years. About 15 MB.</p></div>
-    <a class="btn btn-primary" data-apk="link" href="{{dl}}geotagcamera-v{{version}}-arm64-v8a.apk"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download APK</a>
-    <a class="btn btn-ghost btn-sm" data-apk="sum" href="{{dl}}geotagcamera-v{{version}}-arm64-v8a.apk.sha256">SHA-256</a>
-  </div>
-  <p class="small muted mt3">Want to be sure? With USB debugging on, <code>adb shell getprop ro.product.cpu.abi</code> prints your phone's type. All files are on the <a href="https://github.com/konkomaji/geotagcamera/releases/latest">latest release page</a>.</p>
-
-  <h2 class="mt7" id="install">Install</h2>
-  <ol class="steps-list">
-    <li><div>Download the APK on your phone, or copy it over from your computer.</div></li>
-    <li><div>Open it from your browser's downloads or a file manager.</div></li>
-    <li><div>The first time, Android asks to allow installs from that app. Allow it for that app only, go back, and tap Install.</div></li>
-    <li><div>Open GeoTag Camera, choose Field or Professional, and allow camera and location.</div></li>
-    <li><div>Wait for "Location locked" in the corner of the viewfinder, then take your first photo.</div></li>
-  </ol>
-  <p class="small muted mt3">Play Protect may warn about an app it hasn't seen before. That's normal for apps installed outside the Play Store; you can check the file with its SHA-256 below.</p>
-
-  <h2 class="mt7" id="verify-download">Check the download (optional)</h2>
-  <p class="muted">Each APK has a matching <code>.sha256</code> file. Put both in the same folder and run:</p>
-  <div class="tabs">
-    <div role="tablist" aria-label="Your computer">
-      <button role="tab" id="t-win" aria-controls="p-win" aria-selected="true" data-os="win">Windows</button>
-      <button role="tab" id="t-mac" aria-controls="p-mac" aria-selected="false" data-os="mac">macOS</button>
-      <button role="tab" id="t-linux" aria-controls="p-linux" aria-selected="false" data-os="linux">Linux</button>
-    </div>
-    <div role="tabpanel" id="p-win" aria-labelledby="t-win">
-<pre><code>Get-FileHash .\<span data-apk-file>geotagcamera-v{{version}}-arm64-v8a.apk</span> -Algorithm SHA256
-Get-Content .\<span data-apk-file>geotagcamera-v{{version}}-arm64-v8a.apk</span>.sha256</code></pre>
-      <p class="small muted">In PowerShell. The two values must match (case doesn't matter).</p>
-    </div>
-    <div role="tabpanel" id="p-mac" aria-labelledby="t-mac" hidden>
-<pre><code>shasum -a 256 -c <span data-apk-file>geotagcamera-v{{version}}-arm64-v8a.apk</span>.sha256</code></pre>
-      <p class="small muted">Prints OK when the file is intact.</p>
-    </div>
-    <div role="tabpanel" id="p-linux" aria-labelledby="t-linux" hidden>
-<pre><code>sha256sum -c <span data-apk-file>geotagcamera-v{{version}}-arm64-v8a.apk</span>.sha256</code></pre>
-      <p class="small muted">Prints OK when the file is intact.</p>
-    </div>
-  </div>
-
-  <h2 class="mt7" id="updating">Updating</h2>
-  <p class="muted">Every release from 1.4.0 on is signed with the same key, so a newer APK installs over the old one and keeps your photos, projects and settings. To hear about new versions, choose Watch, Custom, Releases on the <a href="https://github.com/konkomaji/geotagcamera">GitHub repository</a>. Once F-Droid is live, its app will update GeoTag Camera for you, and it installs over a GitHub APK. Google Play will be a separate listing with its own updates.</p>
-
-  <h2 class="mt7" id="requirements">System requirements</h2>
-  <ul class="req">
-    <li><strong>Android 10 or newer</strong>API 29 and up, phones and tablets.</li>
-    <li><strong>Camera and GPS</strong>Approximate-only location works, with less precise stamps.</li>
-    <li><strong>No Google Play services</strong>The GitHub and F-Droid versions run on de-Googled phones.</li>
-    <li><strong>Internet optional</strong>For the stamp map, offline map downloads, weather and sending reports.</li>
-    <li><strong>Storage</strong>About 15 MB, plus up to about 150 MB of map cache and saved areas.</li>
-    <li><strong>Permissions</strong>Camera, location while the camera is open, photo location (for Verify).</li>
-  </ul>
-
-  <div class="card mt7 split" id="support-project">
-    <div class="mw56"><h3>Like it? Buy me a coffee</h3><p>GeoTag Camera is free with no ads. A coffee helps keep it maintained. Optional, and it doesn't unlock anything.</p></div>
-    <a class="bmc-btn" href="https://www.buymeacoffee.com/konko" rel="noopener"><img src="{{root}}assets/bmc/bmc-button.svg" alt="Buy Me a Coffee" width="217" height="61"></a>
-  </div>
-</div>
+<section class="head"><div class="wrap grid">
+  <div class="a7 mid"><h1>Download GeoTag Camera {{version}}</h1>
+    <p class="lead">Free, for phones and tablets with Android 10 or newer. There is no iPhone version.</p>
+    <div class="pick" id="apkPicker" data-dl="{{dl}}" data-version="{{version}}" role="group" aria-label="Your phone">
+      <button type="button" data-abi="arm64-v8a" data-size="17.6 MB" aria-pressed="true" data-why="For nearly every phone sold in recent years (64-bit ARM)."><b>Most phones</b>17.6 MB</button>
+      <button type="button" data-abi="armeabi-v7a" data-size="14.6 MB" aria-pressed="false" data-why="For older and low-cost phones (32-bit). Use it if the first file says it isn't compatible."><b>Older phone</b>14.6 MB</button>
+      <button type="button" data-abi="x86_64" data-size="18.1 MB" aria-pressed="false" data-why="For Chromebooks, Intel tablets and the Android emulator."><b>Chromebook</b>18.1 MB</button>
+      <button type="button" data-abi="universal" data-size="48.7 MB" aria-pressed="false" data-why="Works on all of them, but it is almost three times as large."><b>Not sure</b>48.7 MB</button></div>
+    <div id="apkResult"><p class="mt" data-apk="why" role="status">For nearly every phone sold in recent years (64-bit ARM).</p>
+      <div class="btns"><a class="btn" data-apk="link" href="{{dl}}geotagcamera-v{{version}}-arm64-v8a.apk">Download APK, <span data-apk="size">17.6 MB</span></a><a class="btn alt" href="{{fdroid}}">Get it on F-Droid</a></div>
+      <p class="small soft mt"><span class="mono" data-apk="name">geotagcamera-v{{version}}-arm64-v8a.apk</span>, <a data-apk="sum" href="{{dl}}geotagcamera-v{{version}}-arm64-v8a.apk.sha256">SHA-256</a>, <a href="{{root}}changelog/">what changed</a></p></div></div>
+  {{s_blocks}}
+</div></section>
+<div class="wrap"><div class="sheet">
+  <section class="row" id="get-it"><h2>Which one is for you?</h2><div>
+    <dl class="defs"><div><dt>The APK from GitHub is quickest</dt><dd>Download the file and open it. You update it yourself. To hear about new versions, choose Watch, Custom, Releases on <a href="https://github.com/konkomaji/geotagcamera">GitHub</a>.</dd></div>
+      <div><dt>F-Droid is best if you want updates</dt><dd>F-Droid is a separate, free store for open-source apps. You install it first, and then it updates GeoTag Camera for you.</dd></div>
+      <div><dt>Google Play is not public yet</dt><dd><a href="{{root}}support/#beta">Leave your email address</a> and I'll invite you to the test.</dd></div></dl>
+    {{stores}}
+    <p class="soft">The GitHub and F-Droid files carry the same signature, so you can switch between them without reinstalling. An APK from any other site is not from this project.</p>
+    <p class="soft">F-Droid shows a note called "Tethered Network Services" on the listing. It means that the map, the weather and problem reports each use one fixed service. Taking, stamping and checking photos do not need them.</p></div></section>
+  <section class="row" id="install"><h2>Install the APK</h2><div><ol class="steps">
+    <li>Download the file on your phone and open it.</li>
+    <li>Android asks to allow installs from your browser or file manager. Allow it for that app only, go back, and tap Install.</li>
+    <li>Open GeoTag Camera, choose Field or Professional, and allow the camera and location.</li>
+    <li>Wait for "Location locked" on the viewfinder, then take your first photo.</li></ol>
+    <p class="soft">Google Play Protect may ask to scan an app it has not seen before. You can check the file yourself with the steps below.</p></div></section>
+  <section class="row" id="upgrade"><h2>It would not install</h2><div>
+    <details><summary>"App isn't compatible with your phone"</summary><p>Choose "Older phone" above and download that file. If your phone has Android 9 or older, the app can't run on it.</p></details>
+    <details><summary>"Package conflicts with an existing package"</summary><p>The copy on your phone was signed with a different key. Uninstall it, then install this one. Your photos stay in the gallery. In the app, Gallery, Import photos adds them back to the list. Projects and settings are not carried over.</p></details>
+    <details><summary>You are coming from version 1.3.0 or older</summary><p>Those versions used a development key, so Android can't update them. Uninstall the old version first. Your photos stay in the gallery and still pass the check. Versions from 1.4.0 update in place.</p></details></div></section>
+  <section class="row" id="verify-download"><h2>Check the file</h2><div>
+    <p>This step is optional. Each APK has a matching <code>.sha256</code> file. Put both in the same folder and run:</p>
+    <div class="tabs"><div role="tablist" aria-label="Your computer"><button role="tab" type="button" id="t-win" aria-controls="p-win" aria-selected="true" data-os="win">Windows</button><button role="tab" type="button" id="t-mac" aria-controls="p-mac" aria-selected="false" data-os="mac">macOS</button><button role="tab" type="button" id="t-linux" aria-controls="p-linux" aria-selected="false" data-os="linux">Linux</button></div>
+      <div role="tabpanel" id="p-win" aria-labelledby="t-win"><pre><code>Get-FileHash .\<span data-apk-file>geotagcamera-v{{version}}-arm64-v8a.apk</span> -Algorithm SHA256
+Get-Content .\<span data-apk-file>geotagcamera-v{{version}}-arm64-v8a.apk</span>.sha256</code></pre><p class="small soft">In PowerShell. The two values must match. Capital letters make no difference.</p></div>
+      <div role="tabpanel" id="p-mac" aria-labelledby="t-mac" hidden><pre><code>shasum -a 256 -c <span data-apk-file>geotagcamera-v{{version}}-arm64-v8a.apk</span>.sha256</code></pre><p class="small soft">It prints OK when the file is intact.</p></div>
+      <div role="tabpanel" id="p-linux" aria-labelledby="t-linux" hidden><pre><code>sha256sum -c <span data-apk-file>geotagcamera-v{{version}}-arm64-v8a.apk</span>.sha256</code></pre><p class="small soft">It prints OK when the file is intact.</p></div></div>
+    <details><summary>Signing certificate</summary><p>The GitHub and F-Droid files are signed with the certificate that has this SHA-256 fingerprint. <code>apksigner verify --print-certs</code> shows it.</p><pre><code>eae984802fad821182bc3147c0f5067564f402833f56491146f25b600026f797</code></pre></details></div></section>
+  <section class="row" id="requirements"><h2>What it needs</h2><div><dl class="defs">
+    <div><dt>Camera</dt><dd>To take the photo.</dd></div><div><dt>Location, while the camera is open</dt><dd>To stamp and tag the photo. Approximate location works too, with a less exact stamp.</dd></div>
+    <div><dt>Location inside your photos</dt><dd>So the check can read the GPS data in a photo you pick.</dd></div>
+    <div><dt>Internet, optional</dt><dd>For new maps and addresses, the weather and problem reports. The app needs no Google Play services.</dd></div>
+    <div><dt>Storage</dt><dd>About 15 to 50 MB to download, up to about 150 MB for maps it keeps by itself, and more for map areas you save.</dd></div></dl></div></section>
+</div></div>

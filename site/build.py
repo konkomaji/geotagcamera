@@ -36,19 +36,11 @@ BASE_URL = "https://konkomaji.com/geotagcamera/"
 BASE_PATH = "/geotagcamera/"
 REPO_URL = "https://github.com/konkomaji/geotagcamera"
 EMAIL = "hello@konkomaji.com"
+FDROID_URL = "https://f-droid.org/packages/com.geotagcamera.geotagginglocationonphoto/"
 YEAR = "2026"
 
 
-def app_version():
-    """versionName from the app's Gradle file, so the site always shows the shipped version."""
-    gradle = REPO_ROOT / "app" / "build.gradle.kts"
-    m = re.search(r'versionName\s*=\s*"([^"]+)"', gradle.read_text(encoding="utf-8"))
-    if not m:
-        sys.exit("build.py: could not read versionName from app/build.gradle.kts")
-    return m.group(1)
-
-
-VERSION = app_version()
+VERSION = "1.4.5"  # the published release; change it together with the APK sizes (README, Update)
 BUILD_DATE = datetime.date.today().isoformat()
 TODAY = datetime.date.today().isoformat()
 
@@ -61,11 +53,11 @@ FAQ = [
     ("Is GeoTag Camera really free, with no ads or subscriptions?",
      "Yes. It's open source under the GPL, version 3 or later, and every feature works without paying. There are no ads "
      "and nothing is locked. The GitHub and F-Droid versions contain no analytics or trackers at all; the Google Play "
-     "version can send anonymous usage statistics only if you agree. If you'd like to support it, you can buy me a coffee."),
+     "version can send anonymous usage statistics only if you agree. Buying me a coffee is optional and unlocks nothing."),
     ("Does it work without an internet connection?",
      "Yes. Taking, stamping, signing and verifying photos need no connection. Addresses come from your phone's "
      "built-in geocoder, which usually needs the network, so I cache them on the phone: out of signal, the stamp uses "
-     "the nearest address already looked up, and the Plus Code is always worked out on the device. The map works "
+     "an address already looked up close by, if there is one, and the Plus Code is always worked out on the device. The map works "
      "offline for places you've already shot in, and you can save a whole area before a trip."),
     ("What data does it collect?",
      "Nothing is sent to me unless you send a problem report yourself. Location is only used while the camera screen is "
@@ -82,23 +74,23 @@ FAQ = [
      "using a private key created on your phone in the Android Keystore. The hash, signature and public key are embedded "
      "in the photo, so the app can later check that the pixels, including the burned-in stamp, and the signed location and "
      "time haven't changed. It doesn't prove who took the photo or that the GPS was right, and re-compressing the photo "
-     "breaks the check."),
+     "breaks the check. If the location comes from a mock-location app, or the phone's key store does not work, the photo is saved without a signature "
+     "and the app tells you."),
     ("Can I verify a photo that someone else sent me?",
      "Yes. The proof travels inside the photo, so anyone with the app can verify it on any phone, offline. The result shows "
      "a short fingerprint of the signing key and whether it is your own phone's key, so you can compare it with the "
      "fingerprint the sender gives you. Ask for the original file: messaging apps often recompress photos."),
     ("Which APK should I download?",
-     "Most phones want the arm64-v8a APK. Older 32-bit phones need armeabi-v7a, Chromebooks and emulators x86_64. "
-     "If you're not sure, the universal APK works everywhere but is bigger. The download page has a table and the SHA-256 checks."),
-    ("Why won't 1.4.0 install over my older version?",
+     "Most phones need the arm64-v8a file (17.6 MB). Older 32-bit phones need armeabi-v7a (14.6 MB). Chromebooks and emulators need x86_64 (18.1 MB). "
+     "If you're not sure, the universal file (48.7 MB) works on all of them. On F-Droid you don't choose: it picks the right one."),
+    ("Why won't it install over my old version 1.3.0?",
      "Versions up to 1.3.0 were signed with a development key and 1.4.0 uses the project's permanent key, so Android "
-     "treats them as different apps. Uninstall the old version first, then install 1.4.0. Your photos stay in the gallery "
+     "treats them as different apps. Uninstall the old version first, then install the current one. Your photos stay in the gallery "
      "and still verify, and Gallery, Import photos re-adds them to the in-app list. Later updates install in place."),
     ("Is it on F-Droid or Google Play?",
-     "Both are coming soon. The F-Droid submission is in review, and the Google Play release is being prepared. "
-     "Right now the signed APK on GitHub is the only official download. The builds are reproducible, so the F-Droid "
-     "APK will have the same signature as the GitHub one and you can switch without reinstalling. The app won't be "
-     "published anywhere else, so an APK from any other site is not from this project."),
+     "It is on F-Droid now. F-Droid builds the app from the public source, and the APK carries the same signature as the one on GitHub, so you can switch "
+     "between the two without reinstalling. The Google Play version is not public yet. The app is not published anywhere else, so an APK from any other "
+     "site is not from this project."),
     ("Android says \"App not installed as package conflicts with an existing package\". What now?",
      "The GeoTag Camera already on your phone was signed with a different key, so Android won't update it with this "
      "APK. That happens when you switch between the Google Play version (signed by Google) and the GitHub or F-Droid "
@@ -108,7 +100,7 @@ FAQ = [
     ("Is the APK really built from the public source code?",
      "Yes, and you can check it. From 1.4.1 the build is reproducible: building a tagged version from the GitHub source "
      "gives a byte-identical APK. A CI job rebuilds every release on Debian with OpenJDK 17 and 21 and compares it with "
-     "the published APK, and F-Droid does the same check before it publishes."),
+     "the published APK, and F-Droid rebuilt the current version itself and got a matching file."),
     ("How do I add GPS location and time to photos on Android?",
      "Install GeoTag Camera, allow camera and location, wait for Location locked, and take the photo. The place, address, "
      "coordinates, date and time (and a small map) are burned into the image, and the same location and time are written "
@@ -127,77 +119,125 @@ FAQ = [
     ("Why does my GPS camera app show the wrong address?",
      "Many apps reuse the address from wherever you last were, so the map pin is right but the text is stale. GeoTag Camera "
      "looks the address up again as soon as you move about 30 metres, and it never stamps a GPS fix older than 30 seconds. "
-     "With no signal it uses the nearest address it already looked up, and the Plus Code is always worked out on the phone."),
-    ("Is there a GPS map camera app without ads or a subscription?",
-     "Yes. GeoTag Camera has no ads, no subscription and no locked fields: every stamp field, the map, the logo and custom text, "
-     "exports and PDF reports are free. It's open source, so you can check that yourself."),
+     "With no signal it uses an address already looked up close by, if there is one, and the Plus Code is always worked out on the phone."),
     ("Can a GPS stamp on a photo be faked?",
      "A stamp alone can be: anyone can type text onto an image or use a fake-GPS app. GeoTag Camera signs every photo on the "
      "phone, so any later edit to the image, location or time shows up when it's verified, and it never signs a location that "
      "comes from a mock-location app. It still can't prove who held the phone."),
     ("Does the app take a photo by itself, stop my music or run in the background?",
-     "No. It only takes a photo when you press the shutter, it doesn't take over your phone's audio so music and podcasts keep "
-     "playing, and it uses location only while the camera screen is open, never in the background."),
+     "It only takes a photo when you press the shutter, it doesn't stop your music, and it uses location only while the camera screen is open. "
+     "One thing can run in the background: after you send a problem report, the app checks for an answer about every six hours."),
     ("How can I test the Google Play version early?",
-     "Sign up on the support page with your email address. When the Google Play closed test opens you'll get an invitation "
-     "by email. Your address is used only for that and deleted on request."),
+     "Leave your Google account email on the support page and I'll send you an invitation. The address is used only for that and deleted on request."),
     ("Who is it built for?",
      "College students documenting fieldwork, land and infrastructure surveyors, inspectors, NGO and government field "
      "staff, and anyone who needs to show exactly where and when a photo was taken. The Field and Professional setups "
      "cover the two ends of that range."),
     ("Can I put my college or organisation's name on the stamp?",
      "Yes, with a logo, a fixed custom line such as a contract number, and a hand-drawn signature. None of it is behind a paywall."),
+    ("Do I need to sign up or make an account?",
+     "No. There is no account, no login and no email address to give. Install the app, allow the camera and location, and take a photo. "
+     "Your photos stay on your phone unless you share them."),
 ]
 
-# Screenshots: another process supplies site/assets/screens/N.png. Sizes are read from the
-# files when present; captions describe what each one should show.
-SCREENS = [
-    ("1.png", "Camera", "The camera with the live stamp previewed on the viewfinder",
-     "Frame the shot with the stamp already on screen, drawn by the same code that burns it in. Pinch or tap the zoom chips, tap to focus, and the location chip says when the GPS fix is locked."),
-    ("2.png", "Stamp", "A just-taken photo with the compact stamp, map thumbnail and Signed badge",
-     "Place, address, Plus Code, coordinates, time and a small map go onto the photo and into its EXIF. It's signed on the phone and saved with a name like IMG_20261109_104200_Kalna.jpg."),
-    ("3.png", "Gallery", "The gallery with a verified badge on each signed photo",
-     "Photos grouped by day and project, each with a badge that says whether it still verifies. Export the locations to CSV, KML or GeoJSON, or build a PDF site report."),
-    ("4.png", "Verify", "Photo details: unaltered since signing, with the signing key fingerprint",
-     "Open any photo, even one someone sent you, and see whether its pixels, location and time still match the signature, and which key signed it."),
-    ("5.png", "Settings", "Settings with Field or Professional setup and a live stamp preview",
-     "Switch every stamp field on or off and watch the preview change. Add your organisation's name and logo, a fixed line of text, or a hand-drawn signature."),
-    ("6.png", "Setup", "First launch: choose Field for quick capture or Professional for every detail",
-     "Pick Field for quick capture with the essentials, or Professional for projects, exports and every stamp detail. You can change it later."),
+# The questions on the "free GPS map camera" page. Not repeated elsewhere, so search engines see one source.
+GUIDE_FAQ = [
+    ("What is the best free GPS map camera without ads?",
+     "It depends on what you need. If you want the map, address and time printed on the photo with no ads, no account and no paid version, "
+     "GeoTag Camera does that on Android 10 and newer. If you only need the location hidden inside the file, the free and open-source Open Camera is also ad-free."),
+    ("Is there a GPS camera app that works without login?",
+     "Yes. GeoTag Camera has no login. It opens on the camera after you allow the camera and location."),
+    ("Can I remove the app name from the stamp for free?",
+     "Yes. Turn off App mark in the stamp settings. No other part of the app is locked either."),
+    ("Is GeoTag Camera on iPhone?",
+     "No. It is an Android app only. Apps with a similar name on the App Store are made by other developers."),
+    ("Is GeoTag Camera open source?",
+     "Yes. The code is on GitHub under the GNU GPL, version 3 or later. Anyone can read it, or build the same APK from it."),
 ]
-SCREEN_DEFAULT_SIZE = (1080, 2340)
+
+# The questions shown on the home page; the support page has all of them.
+def pick(*starts):
+    return [next(f for f in FAQ if f[0].startswith(s)) for s in starts]
+
+
+HOME_FAQ = pick("Is GeoTag Camera really free", "Do I need to sign up", "Does it work without", "What data does", "Is it on F-Droid", "Is GeoTag Camera an alternative")
+
+SAFE_FAQ = [
+    ("Is a GPS map camera app safe to use?",
+     "It can be. The app needs your camera and your location to do its job, so what matters is what else it does with them. Check whether it shows ads, whether it shares "
+     "location with other companies, whether it needs an account, and whether you can read its code."),
+    ("Does a GPS camera app share my location?",
+     "Many need the internet for the map and the address, and those requests show roughly where you are. An app with ads may also share data with ad companies. The Data safety section on "
+     "Google Play says what the developer declares."),
+    ("Is it safe to post a geotagged photo?",
+     "Not if it shows where you live or where a child goes to school. The stamp prints the place on the picture, and the file can also carry the exact coordinates in its EXIF data. "
+     "Crop the stamp and remove the EXIF location before you post."),
+    ("Does GeoTag Camera run in the background?",
+     "It uses your location only while the camera screen is open, never in the background. The one background task is a check for an answer after you send a problem report."),
+]
+ADD_FAQ = [
+    ("Can I add a location stamp to an old photo?",
+     "Not with GeoTag Camera. It stamps and signs a photo at the moment you take it, because a stamp added later says nothing about where the phone was. To store a location in an old file, "
+     "edit its EXIF data on a computer, for example with ExifTool."),
+    ("Why does my photo have no location?",
+     "Usually the camera app had no location permission, the phone's location was off, or the app you received it through removed the EXIF data."),
+    ("What is the difference between a geotag and a stamp?",
+     "A geotag is hidden in the file and needs an app to read it. A stamp is printed on the picture, so everyone sees it, but it covers part of the image. GeoTag Camera writes both."),
+    ("Does it work without a signal?",
+     "Yes. GPS needs no mobile data. Without a connection you get coordinates, the Plus Code, the time and a signed photo. The address appears only near places already looked up, and the map from areas you saved."),
+]
+CHECK_FAQ = [
+    ("Can I check a photo that was not taken with GeoTag Camera?",
+     "You can read its location if the file still has EXIF data, but EXIF can be edited by anyone. The signature check works only for photos that carry a GeoTag Camera proof."),
+    ("Why does the check fail on a photo nobody edited?",
+     "A chat app probably compressed it. Compression changes the pixels, so the signature no longer matches. Ask the sender for the original file, sent as a document or by email."),
+    ("Is a passed check legal proof?",
+     "It is a technical fact, not a legal decision. It shows that the picture, location and time have not changed since a phone signed them. Whether that is accepted as evidence depends on the court, office or company."),
+    ("Can someone fake the GPS and then sign the photo?",
+     "GeoTag Camera does not sign a location that Android marks as mock. A phone that has been modified could still hide a fake location, so treat a pass as strong support, not as certainty."),
+]
+FAQS = {"": HOME_FAQ, "support/": FAQ, "free-gps-map-camera/": GUIDE_FAQ, "is-gps-map-camera-safe/": SAFE_FAQ,
+        "add-location-to-photo/": ADD_FAQ, "check-geotagged-photo/": CHECK_FAQ}
 
 NAV = [
-    ("Try it", "{{home}}#try", None),
-    ("How proof works", "{{home}}#verify", None),
-    ("Download", "{{root}}download/", "download/"),
+    ("What is free", "{{root}}free-gps-map-camera/", "free-gps-map-camera/"),
+    ("Check a photo", "{{root}}check-geotagged-photo/", "check-geotagged-photo/"),
     ("Changelog", "{{root}}changelog/", "changelog/"),
     ("Support", "{{root}}support/", "support/"),
-    ("GitHub", REPO_URL, None),
+    ("Source code", REPO_URL, None),
 ]
 
 PAGES = [
     dict(slug="", src="home.html", name="Home",
-         title="GeoTag Camera: free GPS map stamp camera for Android",
-         desc="Free, open-source Android camera that stamps GPS location, address, map and time on photos and signs them. "
-              "Works offline. No ads or tracking."),
+         title="GeoTag Camera: free GPS map camera for Android, no ads",
+         desc="Put the address, map, coordinates and time on every photo. Your phone signs it, so later edits show. Free, no ads, no sign-up, works without a signal."),
+    dict(slug="free-gps-map-camera/", src="free-gps-map-camera.html", name="Free GPS map camera",
+         title="Free GPS map camera without ads or sign-up (Android)",
+         desc="A free GPS map camera with no ads, no login and no paid version. What is free, how it compares with GPS Map Camera, and how to put the location on a photo."),
+    dict(slug="is-gps-map-camera-safe/", src="is-gps-map-camera-safe.html", name="Is a GPS camera safe?",
+         title="Is a GPS map camera app safe? Five checks before you install",
+         desc="A GPS camera app sees your camera and your location. Five checks for any of them: ads, data safety, permissions, sign-up and source code."),
+    dict(slug="add-location-to-photo/", src="add-location-to-photo.html", name="Add location to a photo",
+         title="How to add GPS location to a photo on Android",
+         desc="Put the GPS location, address, map, date and time on a photo on Android, with or without internet. Also: what to do with old photos."),
+    dict(slug="check-geotagged-photo/", src="check-geotagged-photo.html", name="Check a geotagged photo",
+         title="How to check a geotagged photo for edits",
+         desc="Find the location inside a photo, and check whether a GeoTag Camera photo was edited after it was taken. Try the check on this page."),
     dict(slug="download/", src="download.html", name="Download",
-         title=f"Download GeoTag Camera {VERSION} for Android",
-         desc=f"Download the signed GeoTag Camera {VERSION} APK: which file fits your phone, how to check its SHA-256, "
-              "install and update steps, and system requirements."),
+         title=f"Download GeoTag Camera {VERSION} for Android (APK, F-Droid)",
+         desc=f"Get GeoTag Camera {VERSION} from GitHub or F-Droid. Free, for Android 10 or newer. Which file fits your phone, how to install it and how to check it."),
     dict(slug="changelog/", md="CHANGELOG.md", name="Changelog",
          title="GeoTag Camera changelog: release notes by version",
          desc="Every release of GeoTag Camera and what changed in it, from 1.0.0 to the current version.",
          lead=f"What changed in each release. The current version is {VERSION}. Generated from "
               f"<a href=\"{REPO_URL}/blob/main/CHANGELOG.md\">CHANGELOG.md</a>."),
     dict(slug="support/", src="support.html", name="Support",
-         title="GeoTag Camera support: report a problem",
-         desc="Report a problem with GeoTag Camera from the app, by email or on GitHub, report a security issue "
-              "privately, or help with testing, translations and code."),
+         title="GeoTag Camera support: fix a problem or get in touch",
+         desc="Answers on installing, wrong addresses and photos that do not verify. Report a problem with GeoTag Camera from the app, by email or on GitHub."),
     dict(slug="privacy/", md="PRIVACY.md", name="Privacy",
          title="Privacy policy | GeoTag Camera",
-         desc="What GeoTag Camera keeps on your phone, what leaves it and when: no account and no ads; no analytics in the "
-              "GitHub and F-Droid versions, opt-in usage statistics in the Google Play version.",
+         desc="What GeoTag Camera keeps on your phone, and what leaves it. No account, no ads. No analytics from GitHub or "
+              "F-Droid; optional on Google Play.",
          lead="The same policy that ships inside the app, under About &amp; legal."),
     dict(slug="terms/", md="TERMS.md", name="Terms",
          title="Terms of use | GeoTag Camera for Android",
@@ -423,9 +463,9 @@ MARK_SVG = ('<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">'
             'A36,36 0 0 1 125,161 L75,161 A36,36 0 0 1 39,125 L39,75 A36,36 0 0 1 75,39 Z"/>'
             '<circle class="mark-dot" cx="100" cy="100" r="18.75"/></svg>')
 
-SUN = ('<svg class="icon theme-light-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/>'
+SUN = ('<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/>'
        '<path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8l1.8-1.8M18 6l1.8-1.8"/></svg>')
-MOON = ('<svg class="icon theme-dark-icon" viewBox="0 0 24 24" aria-hidden="true">'
+MOON = ('<svg class="moon" viewBox="0 0 24 24" aria-hidden="true">'
         '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>')
 
 
@@ -446,73 +486,77 @@ def page_url(slug):
 
 
 def header_html(page):
-    links = []
-    for label, href, slug in NAV:
-        cur = ' aria-current="page"' if slug is not None and slug == page["slug"] else ""
-        links.append(f'<a href="{href}"{cur}>{label}</a>')
-    nav = "\n      ".join(links)
+    nav = "\n      ".join(
+        f'<a href="{href}"{" aria-current=page" if slug is not None and slug == page["slug"] else ""}>{label}</a>' for label, href, slug in NAV)
     return f"""<a class="skip-link" href="#main">Skip to content</a>
-<header class="site">
-  <div class="navbar">
+<header class="top">
+  <div class="wrap">
     <a class="brand" href="{{{{home}}}}">{MARK_SVG}<span>GeoTag Camera</span></a>
-    <nav class="navlinks" aria-label="Main">
+    <nav id="nav" aria-label="Main">
       {nav}
     </nav>
-    <div class="navbar-actions">
-      <a class="coffee-pill" href="{{{{home}}}}#coffee"><img src="{{{{root}}}}assets/bmc/bmc-logo.svg" alt="" width="18" height="18"><span>Buy me a coffee</span></a>
-      <button class="icon-btn js-only" id="themeToggle" type="button" aria-label="Switch theme">{SUN}{MOON}</button>
-      <button class="icon-btn menu-btn js-only" id="menuToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobilePanel"><span></span></button>
-    </div>
+    <button class="ico tone js-only" type="button" aria-label="Switch to night">{SUN}{MOON}</button>
+    <a class="btn" href="{{{{root}}}}download/">Download</a>
+    <button class="ico" id="menu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h18M3 16.5h18"/></svg></button>
   </div>
-  <nav class="mobile-panel" id="mobilePanel" data-open="false" aria-label="Main, mobile">
-    {nav}
-  </nav>
 </header>"""
 
 
-def footer_html():
-    return f"""<footer class="site">
+FOOT = [
+    ("App", [("Download", "{{root}}download/"), ("What is free", "{{root}}free-gps-map-camera/"), ("Changelog", "{{root}}changelog/"), ("Get it on F-Droid", FDROID_URL)]),
+    ("Guides", [("Add location to a photo", "{{root}}add-location-to-photo/"), ("Check a geotagged photo", "{{root}}check-geotagged-photo/"), ("Is a GPS camera safe?", "{{root}}is-gps-map-camera-safe/")]),
+    ("Help", [("Answers", "{{root}}support/#answers"), ("Report a problem", "{{root}}support/#report"), ("Send a message", "{{root}}support/#contact"), ("Report a security issue", "{{root}}support/#security"), (EMAIL, "mailto:" + EMAIL)]),
+    ("Project", [("Source code on GitHub", REPO_URL), ("Privacy policy", "{{root}}privacy/"), ("Terms of use", "{{root}}terms/"), ("Licences and photo credits", "{{root}}licenses/"), ("Buy me a coffee", "https://www.buymeacoffee.com/konko")]),
+]
+
+
+def footer_html(ring=True):
+    cols = "\n".join(
+        f'<nav aria-labelledby="foot-{i}"><h2 id="foot-{i}">{head}</h2><ul>' + "".join(f'<li><a href="{u}">{t}</a></li>' for t, u in items) + "</ul></nav>"
+        for i, (head, items) in enumerate(FOOT))
+    return f"""<footer class="foot" data-night>
   <div class="wrap">
-    <div class="foot-grid">
-      <div class="foot-brand">
-        <a class="brand" href="{{{{home}}}}">{MARK_SVG}<span>GeoTag Camera</span></a>
-        <p>A free, open-source Android camera for photos that need to show where and when they were taken. Built in India.</p>
-        <a class="bmc-btn mt3" href="https://www.buymeacoffee.com/konko" rel="noopener"><img class="w160" src="{{{{root}}}}assets/bmc/bmc-button.svg" alt="Buy Me a Coffee" width="217" height="61" loading="lazy"></a>
-      </div>
-      <nav aria-labelledby="foot-app">
-        <h2 id="foot-app">App</h2>
-        <ul>
-          <li><a href="{{{{root}}}}download/">Download</a></li>
-          <li><a href="{{{{home}}}}#try">Try the stamp</a></li>
-          <li><a href="{{{{root}}}}changelog/">Changelog</a></li>
-          <li><a href="{{{{root}}}}support/">Support</a></li>
-        </ul>
-      </nav>
-      <nav aria-labelledby="foot-project">
-        <h2 id="foot-project">Project</h2>
-        <ul>
-          <li><a href="{REPO_URL}">Source on GitHub</a></li>
-          <li><a href="{REPO_URL}/issues">Issues</a></li>
-          <li><a href="{{{{root}}}}support/#security">Report a security issue</a></li>
-          <li><a href="mailto:{EMAIL}">{EMAIL}</a></li>
-        </ul>
-      </nav>
-      <nav aria-labelledby="foot-legal">
-        <h2 id="foot-legal">Legal</h2>
-        <ul>
-          <li><a href="{{{{root}}}}privacy/">Privacy policy</a></li>
-          <li><a href="{{{{root}}}}terms/">Terms of use</a></li>
-          <li><a href="{{{{root}}}}licenses/">Licences</a></li>
-        </ul>
-      </nav>
+    <div class="grid">
+      <div class="say"><h2>Take one photo. See what it tells you.</h2>
+        <div class="btns"><a class="btn" href="{{{{root}}}}download/">Download for Android</a><a class="btn alt" href="{{{{root}}}}support/">Get help</a></div></div>
+      {stage("zero", "The GeoTag Camera logo as a solid ring with a green ball inside", "", "mark") if ring else ""}
     </div>
-    <div class="foot-bottom">
-      <p>This website sets no cookies and loads nothing from other servers.</p>
-      <p class="mono">Version {VERSION}</p>
-      <p>&copy; {YEAR} <a href="https://konkomaji.com/">Konko Maji</a> &middot; GPL-3.0-or-later</p>
+    <div class="links">
+{cols}
+    </div>
+    <div class="base">
+      <a class="brand" href="{{{{home}}}}">{MARK_SVG}<span>GeoTag Camera</span></a>
+      <p>Version {VERSION}, for Android 10 or newer. Free software under the GPL, version 3 or later. &copy; {YEAR} <a href="https://konkomaji.com/">Konko Maji</a>.</p>
+      <p>This website sets no cookies and loads nothing from other servers. Photos are in the public domain. Maps &copy; OpenStreetMap contributors.</p>
+      <button class="ico tone" type="button" aria-label="Switch to night">{SUN}{MOON}</button>
     </div>
   </div>
 </footer>"""
+
+
+def stage(kind, label, cls="", still=None, ident="", hint=False, **data):
+    """A box over which assets/scene.js draws a 3D object. The picture shows when the scene can't run."""
+    w, h = png_or_webp_size(SITE / "assets" / "scene" / f"{still or kind}.webp")
+    extra = "".join(f' data-{k}="{v}"' for k, v in data.items())
+    ident = f' id="{ident}"' if ident else ""
+    lazy = "" if hint else ' loading="lazy"'
+    turn = '<span class="turn" aria-hidden="true">Drag to turn</span>' if hint else ""
+    return (f'<div class="stage {cls}"{ident} data-stage="{kind}"{extra} role="img" aria-label="{html.escape(label)}">'
+            f'<img src="{{{{root}}}}assets/scene/{still or kind}.webp" width="{w}" height="{h}" alt=""{lazy}>'
+            f'{turn}</div>')
+
+
+def png_or_webp_size(path):
+    """(width, height) of a WebP written by tools/shots.py; a stand-in size before the first run."""
+    if not path.exists():
+        return 400, 500
+    b = path.read_bytes()[:30]
+    if b[12:16] == b"VP8X":
+        return int.from_bytes(b[24:27], "little") + 1, int.from_bytes(b[27:30], "little") + 1
+    if b[12:16] == b"VP8 ":
+        return int.from_bytes(b[26:28], "little") & 0x3FFF, int.from_bytes(b[28:30], "little") & 0x3FFF
+    v = int.from_bytes(b[21:25], "little")
+    return (v & 0x3FFF) + 1, (v >> 14 & 0x3FFF) + 1
 
 
 def json_ld(obj):
@@ -544,13 +588,18 @@ FEATURES = [
 ]
 
 
-def structured_data(page, screens):
+def faq_ld(slug):
+    return {"@context": "https://schema.org", "@type": "FAQPage", "about": {"@id": APP_ID},
+            "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQS[slug]]}
+
+
+def structured_data(page):
     if page["slug"] == "download/":
         howto = {
             "@context": "https://schema.org",
             "@type": "HowTo",
             "name": "How to install GeoTag Camera on Android",
-            "description": "Install the signed GeoTag Camera APK from GitHub on an Android 10 or newer phone.",
+            "description": "Install the signed GeoTag Camera APK from GitHub on an Android 10 or newer phone, or get it from F-Droid.",
             "totalTime": "PT3M",
             "tool": [{"@type": "HowToTool", "name": "Android phone with Android 10 or newer"}],
             "step": [
@@ -574,17 +623,17 @@ def structured_data(page, screens):
                 {"@type": "ListItem", "position": 2, "name": page["name"], "item": page_url(page["slug"])},
             ],
         }
-        return "\n".join(json_ld(x) for x in (howto, crumbs))
+        return "\n".join(json_ld(x) for x in (howto, crumbs, web_page(page)))
     if page["slug"] == "":
         app = {
             "@context": "https://schema.org",
             "@type": ["SoftwareApplication", "MobileApplication"],
             "@id": APP_ID,
             "alternateName": ["GeoTag Camera for Android", "GPS map stamp camera"],
-            "keywords": "GPS camera, geotag photos, GPS map camera, timestamp camera, location stamp, field survey photos, "
-                        "tamper-evident photos, open source, Android",
+            "keywords": "free GPS map camera, GPS camera without ads, GPS camera no sign-up, geotag camera, geotag photos, timestamp camera, "
+                        "location stamp on photo, offline GPS camera, field survey photos, tamper-evident photos, open source, Android",
             "featureList": FEATURES,
-            "fileSize": "15MB",
+            "fileSize": "17.6MB",
             "inLanguage": "en",
             "datePublished": "2026-07-30",
             "dateModified": BUILD_DATE,
@@ -600,28 +649,31 @@ def structured_data(page, screens):
             "downloadUrl": f"{REPO_URL}/releases/latest",
             "installUrl": BASE_URL + "download/",
             "releaseNotes": BASE_URL + "changelog/",
-            "image": BASE_URL + "assets/og-image.png",
+            "image": og("")[0],
             "license": "https://spdx.org/licenses/GPL-3.0-or-later.html",
             "isAccessibleForFree": True,
             "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
             "author": PERSON,
-            "sameAs": [REPO_URL],
-        }
-        if screens:
-            app["screenshot"] = [BASE_URL + "assets/screens/" + s for s in screens]
-        faq = {
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            "mainEntity": [{"@type": "Question", "name": q,
-                            "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ],
+            "sameAs": [REPO_URL, FDROID_URL],
         }
         site = {"@context": "https://schema.org", "@type": "WebSite", "@id": BASE_URL + "#website",
                 "name": "GeoTag Camera", "url": BASE_URL, "inLanguage": "en",
                 "description": PAGES[0]["desc"], "publisher": {"@id": PERSON["@id"]},
                 "about": {"@id": APP_ID}}
-        return "\n".join(json_ld(x) for x in (app, faq, site))
+        return "\n".join(json_ld(x) for x in (app, faq_ld(page["slug"]), site, web_page(page)))
     if page["slug"] == "404.html":
         return ""
+    guide = ""
+    if page["slug"] in FAQS:
+        guide = json_ld(faq_ld(page["slug"])) + "\n"
+    if page["slug"] == "add-location-to-photo/":
+        guide += json_ld({"@context": "https://schema.org", "@type": "HowTo", "name": "How to put the GPS location on a photo",
+                          "tool": [{"@type": "HowToTool", "name": "GeoTag Camera on Android 10 or newer"}],
+                          "step": [{"@type": "HowToStep", "position": i, "text": s} for i, s in enumerate((
+                              "Install GeoTag Camera from the download page.",
+                              "Allow the camera and location, then choose Field or Professional.",
+                              "Wait for \"Location locked\" on the viewfinder.",
+                              "Take the photo. The stamp is printed on it, and the location is also saved in the file's EXIF data."), 1)]}) + "\n"
     crumbs = {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
@@ -630,16 +682,39 @@ def structured_data(page, screens):
             {"@type": "ListItem", "position": 2, "name": page["name"], "item": page_url(page["slug"])},
         ],
     }
-    return json_ld(crumbs)
+    return guide + json_ld(crumbs) + "\n" + json_ld(web_page(page))
 
 
-def shell(page, body, screens, asset_v):
+# Share image per page: (file in assets/og, alt text). Taken from the pages by tools/shots.py.
+_OG = "A photo with a printed map, address, coordinates and time, in a landscape of contour lines. "
+OG = {p["slug"]: (p["slug"].strip("/") or "home", _OG) for p in PAGES if "src" in p}
+
+
+def og(slug):
+    name, alt = OG.get(slug, OG[""])
+    alt += next((p["title"] for p in PAGES if p["slug"] == slug), "")
+    return f"{BASE_URL}assets/og/{name}.jpg", alt
+
+
+def web_page(page):
+    url, alt = og(page["slug"])
+    return {"@context": "https://schema.org", "@type": "WebPage", "@id": page_url(page["slug"]) + "#page",
+            "url": page_url(page["slug"]), "name": page["title"], "description": page["desc"], "inLanguage": "en",
+            "dateModified": TODAY, "isPartOf": {"@id": BASE_URL + "#website"}, "about": {"@id": APP_ID},
+            "author": {"@id": PERSON["@id"]},
+            "primaryImageOfPage": {"@type": "ImageObject", "url": url, "width": 1200, "height": 630, "caption": alt}}
+
+
+def shell(page, body, asset_v):
     is404 = page["slug"] == "404.html"
     canonical = page_url(page["slug"])
     base = f'<base href="{BASE_PATH}">\n' if is404 else ""
-    robots = "noindex, follow" if is404 else "index, follow"
+    robots = "noindex, follow" if is404 else "index, follow, max-image-preview:large, max-snippet:-1"
+    share, share_alt = og(page["slug"])
+    share_alt = html.escape(share_alt)
     t = html.escape(page["title"])
     d = html.escape(page["desc"])
+    home = page["slug"] == ""
     return f"""<!doctype html>
 <html lang="en" class="no-js">
 <head>
@@ -655,29 +730,37 @@ def shell(page, body, screens, asset_v):
 <meta property="og:url" content="{canonical}">
 <meta property="og:title" content="{t}">
 <meta property="og:description" content="{d}">
-<meta property="og:image" content="{BASE_URL}assets/og-image.png">
+<meta property="og:image" content="{share}">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="GeoTag Camera: every photo, exactly where and when it happened.">
+<meta property="og:image:alt" content="{share_alt}">
 <meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#F5F7F8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<meta name="twitter:title" content="{t}">
+<meta name="twitter:description" content="{d}">
+<meta name="twitter:image" content="{share}">
+<meta name="twitter:image:alt" content="{share_alt}">
+<meta name="theme-color" content="#F7F6F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090A" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" type="image/png" sizes="32x32" href="{{{{root}}}}assets/icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="{{{{root}}}}assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="{{{{root}}}}assets/icons/apple-touch-icon.png">
 <link rel="manifest" href="{{{{root}}}}site.webmanifest">
+<link rel="preload" href="{{{{root}}}}assets/fonts/google_sans_code.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{{{root}}}}assets/fonts/poppins_regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{{{root}}}}assets/site.css?v={asset_v['css']}">
 <script src="{{{{root}}}}assets/site.js?v={asset_v['js']}"></script>
-{structured_data(page, screens)}
+{structured_data(page)}
 </head>
-<body data-root="{{{{root}}}}">
+<body data-root="{{{{root}}}}" data-scene="{{{{root}}}}assets/scene.js?v={asset_v['scene']}">
+<div class="land" aria-hidden="true"></div>
 {header_html(page)}
 <main id="main" tabindex="-1">
 {body}
 </main>
-{footer_html()}
+{footer_html(not is404)}
 </body>
 </html>
 """
@@ -715,34 +798,28 @@ def stores_html(stores):
     return '<div class="stores">\n  ' + "\n  ".join(parts) + "\n</div>"
 
 
-def screens_html():
-    present, tabs, panels = [], [], []
-    for i, (fname, label, alt, desc) in enumerate(SCREENS):
-        path = SITE / "assets" / "screens" / fname
-        size = png_size(path) if path.exists() else None
-        if size:
-            present.append(fname)
-        w, h = size or SCREEN_DEFAULT_SIZE
-        sel = "true" if i == 0 else "false"
-        tabs.append(
-            f'<button role="tab" id="st-{i}" aria-controls="sp-{i}" aria-selected="{sel}" tabindex="{0 if i == 0 else -1}">'
-            f'<span class="st-num">{i + 1:02d}</span><span class="st-text"><strong>{html.escape(label)}</strong>'
-            f'<span>{html.escape(desc)}</span></span></button>')
-        panels.append(
-            f'<figure role="tabpanel" id="sp-{i}" aria-labelledby="st-{i}" class="sv-panel"{"" if i == 0 else " data-later"}>'
-            f'<img src="{{{{root}}}}assets/screens/{fname}" alt="{html.escape(alt)}" width="{w}" height="{h}" '
-            f'loading="{"eager" if i == 0 else "lazy"}" decoding="async"><figcaption class="visually-hidden">{html.escape(label)}</figcaption></figure>')
-    block = ('<div class="sv" id="screenViewer">\n  <div class="sv-tabs" role="tablist" aria-label="App screens">\n    '
-             + "\n    ".join(tabs) + '\n  </div>\n  <div class="sv-stage"><div class="phone sv-phone"><div class="phone-screen">\n    '
-             + "\n    ".join(panels) + '\n  </div></div>\n  <div class="sv-progress js-only" aria-hidden="true"><span></span></div></div>\n</div>')
-    return block, present
+def partials():
+    """Pieces that pages place with {{name}}."""
+    photo = "The potholed road photo inside the logo ring, with its printed map, address, coordinates and time"
+    out = {p.stem[1:]: p.read_text(encoding="utf-8").strip() for p in (SITE / "pages").glob("_*.html")}
+    out.update(
+        s_hero=stage("photo", photo, hint=True, open="0"), s_bill=stage("zero", "The logo ring stretched into a large zero with a green ball inside", "tallstage", "zero", tall="1"),
+        s_proof=stage("photo", photo, "tallstage", ident="proof-photo", edit=""), s_check=stage("photo", photo, "s8", hint=True, ident="check-photo", edit=""),
+        s_steps=stage("photo", photo, "s8", "open", hint=True, ident="steps-photo", open="1"),
+        s_files=stage("files", "The four example photos arranged as rows, as pins on a map, as a joined shape or as report pages", "tallstage", ident="files-stage", format="kml"),
+        s_blocks=stage("blocks", "Four blocks as tall as the four download files are large: 17.6, 14.6, 18.1 and 48.7 megabytes", "s8", hint=True, sizes="17.6,14.6,18.1,48.7",
+                       abi="arm64-v8a,armeabi-v7a,x86_64,universal", pick="arm64-v8a"),
+        s_zero=stage("zero", "The logo ring stretched into a large zero with a green ball inside", "s8", "zero", hint=True, tall="1"),
+        s_mark=stage("zero", "The logo ring with its green ball fallen out. Pressing a button puts it back", "s8", "lost", ident="fix", hint=True, lost="1"),
+        s_gives=stage("photo", photo, "s8", "photo", ident="gives-photo", hint=True, open="0"),
+        s_lost=stage("zero", "The logo ring, with its green ball fallen out", "s8", "lost", hint=True, lost="1"))
+    return out
 
 
-def faq_html():
+def faq_html(items):
     out = []
-    for idx, (q, a) in enumerate(FAQ):
-        opened = " open" if idx == 0 else ""
-        out.append(f"      <details{opened}>\n        <summary>{html.escape(q)}</summary>\n"
+    for q, a in items:
+        out.append(f"      <details>\n        <summary>{html.escape(q)}</summary>\n"
                    f"        <p>{html.escape(a)}</p>\n      </details>")
     return "\n".join(out)
 
@@ -759,7 +836,7 @@ def toc_html(heads):
     if len(h2) < 4:
         return ""
     items = "".join(f'<li><a href="#{hid}">{html.escape(text)}</a></li>' for hid, text in h2)
-    return f'<nav class="toc" aria-labelledby="toc-title"><p class="eyebrow" id="toc-title">On this page</p><ol>{items}</ol></nav>'
+    return f'<nav class="toc" aria-labelledby="toc-title"><p id="toc-title">On this page</p><ol>{items}</ol></nav>'
 
 
 def license_texts_html():
@@ -779,45 +856,55 @@ def license_texts_html():
 
 
 WEBSITE_NOTICES = """<h2 id="this-website">This website<a class="anchor" href="#this-website" aria-label="Link to this section">#</a></h2>
-<p>The website uses the same Poppins and Roboto Mono font files as the app, served from this site under the
-<a href="#license-ofl-1-1">SIL Open Font License 1.1</a>. It loads nothing from other servers.</p>
+<p>The website uses Poppins and Roboto Mono, the same faces as the app, and Google Sans Code
+(<a href="https://github.com/googlefonts/googlesans-code">github.com/googlefonts/googlesans-code</a>) for headings. All three are served from this site under the
+<a href="#license-ofl-1-1">SIL Open Font License 1.1</a>.</p>
+<p>The 3D scene is drawn with three.js (<a href="https://threejs.org/">threejs.org</a>), copyright 2010-2026 three.js authors, MIT licence.</p>
+<h3 id="photo-credits">Photo credits</h3>
+<p>The example photos come from Wikimedia Commons, and their authors gave them to the public domain (CC0). The stamps were added for this website: the place, coordinates and
+time are the ones in each photo's public record, and the notes are examples. These photos were not taken with GeoTag Camera.</p>
+<ul><li><a href="https://commons.wikimedia.org/wiki/File:Dhakheerath_School_Road_Thalangara_(4).jpg">Road in Thayalangadi, Kasaragod</a>, by Prof tpms</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Housing_unit_construction.jpg">Housing blocks in Vallam, Thanjavur</a>, by Sindugab</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Tobacco_field_in_Azampur_Mirpur_Upazila.jpg">Field in Mirpur, Kushtia</a>, by Emon</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:A_power_line_pole_in_Ishilmari_village,_Mirpur_upazila.jpg">Pole in Ishilmari, Mirpur, Kushtia</a>, by Md. Sakibul Hasan</li></ul>
+<p>The small maps on the stamps are made from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> data, copyright OpenStreetMap contributors, under the ODbL.</p>
 <p>The store badges belong to their owners and are used only to link to those listings: the F-Droid badge is
 F-Droid artwork, the "Get it on GitHub" badge comes from Kunzisoft's Github-badge project, and the Google Play badge is
 Google's. GitHub is a trademark of GitHub, Inc. Google Play and the Google Play logo are trademarks of Google LLC.</p>
-<p>The Buy Me a Coffee logo and button come from the Buy Me a Coffee brand kit, and the animated cup and sticker are
-Buy Me a Coffee's own GIFs from their GIPHY channel; all are served from this site and belong to Buy Me a Coffee.</p>
-<p>The download count is fetched by this site's server from GitHub and cached there, so your browser never
-contacts GitHub.</p>"""
+"""
 
 
 def generated_body(page):
     src = REPO_ROOT / page["md"]
-    title, body, heads = md_to_html(src.read_text(encoding="utf-8"), page["slug"],
+    # The site describes the published version only.
+    text = re.sub(r"(?ms)^## \[Unreleased\].*?(?=^## \[)", "", src.read_text(encoding="utf-8"))
+    if "[Unreleased]" in text:
+        sys.exit(f"build.py: {page['md']} still has an Unreleased section")
+    title, body, heads = md_to_html(text, page["slug"],
                                     changelog=page["md"] == "CHANGELOG.md")
     if page["slug"] == "licenses/":
         body += "\n" + WEBSITE_NOTICES + "\n" + license_texts_html()
         heads += [(2, "this-website", "This website"), (2, "full-texts", "Full licence texts")]
     heading = page.get("heading") or title or page["name"]
     lead = page.get("lead", "")
-    lead_html = f"<p>{lead}</p>" if lead else ""
-    return f"""<div class="wrap page-head">
-  <p class="eyebrow">{html.escape(page['name'])}</p>
+    lead_html = f'<p class="lead">{lead}</p>' if lead else ""
+    return f"""<section class="head nostage"><div class="wrap grid"><div class="a8">
   <h1>{html.escape(heading)}</h1>
   {lead_html}
-</div>
-<div class="wrap page-body">
+</div></div></section>
+<div class="wrap"><div class="sheet"><div class="doc">
   {toc_html(heads)}
   <div class="prose">
 {body}
   </div>
-  <p class="source-note">Generated from <a href="{REPO_URL}/blob/main/{page['md']}">{page['md']}</a> in the source repository. Built {TODAY}.</p>
-</div>"""
+  <p class="source-note">Made from <a href="{REPO_URL}/blob/main/{page['md']}">{page['md']}</a> in the source code. Built {TODAY}.</p>
+</div></div></div>"""
 
 
 def render(template, root, extra):
     values = {"root": root, "home": root or "./", "version": VERSION,
               "dl": f"{REPO_URL}/releases/download/v{VERSION}/", **extra}
-    for _ in range(2):  # values may themselves contain {{root}}
+    for _ in range(3):  # values may themselves contain {{root}}
         for k, v in values.items():
             template = template.replace("{{" + k + "}}", v)
     left = re.findall(r"\{\{\w+\}\}", template)
@@ -981,10 +1068,7 @@ def check_site():
                 continue
             tf = target_file(parts.path)
             if not tf.exists():
-                if "/assets/screens/" in parts.path:
-                    warnings.append(f"{rel}: screenshot not there yet: {val}")
-                else:
-                    errors.append(f"{rel}: broken link {val} -> {tf.relative_to(OUT) if tf.is_relative_to(OUT) else tf}")
+                errors.append(f"{rel}: broken link {val} -> {tf.relative_to(OUT) if tf.is_relative_to(OUT) else tf}")
                 continue
             if parts.fragment and tf.suffix == ".html":
                 trel = tf.relative_to(OUT).as_posix()
@@ -1019,10 +1103,12 @@ def copy_assets():
     for f in (SITE / "static").iterdir():
         if f.suffix == ".txt":
             (OUT / f.name).write_text(render(f.read_text(encoding="utf-8"), "", {}), encoding="utf-8")
+        elif f.is_dir():
+            shutil.copytree(f, OUT / f.name)  # lang/: language files for the app, see tools/lang.py
         else:
             shutil.copy2(f, OUT / f.name)
     # In-app report endpoint (PHP on the Hostinger site, see site/api/report.php).
-    shutil.copytree(SITE / "api", OUT / "api")
+    shutil.copytree(SITE / "api", OUT / "api", ignore=shutil.ignore_patterns("README.md"))
 
 
 def write(rel, text):
@@ -1031,13 +1117,23 @@ def write(rel, text):
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
+def images(slug):
+    """Photos of a page for image search; the share image stands in for pages without their own."""
+    urls = [og(slug)[0]] if slug in OG else []
+    if slug == "":
+        urls += [BASE_URL + "assets/photos/" + n for n in ("road.webp", "site.webp", "field.webp", "camera.webp")]
+    return "".join(f"    <image:image><image:loc>{u}</image:loc></image:image>\n" for u in urls)
+
+
 def sitemap():
     urls = []
     for p in PAGES:
-        prio = "1.0" if p["slug"] == "" else ("0.8" if p["slug"] in ("download/",) else "0.5")
-        urls.append(f"  <url>\n    <loc>{page_url(p['slug'])}</loc>\n    <lastmod>{TODAY}</lastmod>\n"
+        prio = "1.0" if p["slug"] == "" else ("0.8" if p["slug"] in ("download/", "free-gps-map-camera/", "is-gps-map-camera-safe/", "add-location-to-photo/", "check-geotagged-photo/") else "0.5")
+        urls.append(f"  <url>\n    <loc>{page_url(p['slug'])}</loc>\n"
+                    f"{images(p['slug'])}"
                     f"    <priority>{prio}</priority>\n  </url>")
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+            'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
             + "\n".join(urls) + "\n</urlset>\n")
 
 
@@ -1055,10 +1151,11 @@ def build(do_zip=True):
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
     copy_assets()
-    asset_v = {"css": file_hash(OUT / "assets/site.css"), "js": file_hash(OUT / "assets/site.js")}
+    asset_v = {"css": file_hash(OUT / "assets/site.css"), "js": file_hash(OUT / "assets/site.js"),
+               "scene": file_hash(OUT / "assets/scene.js")}
     stores = stores_html(read_stores())
-    screens_block, screens_present = screens_html()
-    extra = {"stores": stores, "screens": screens_block, "faq": faq_html(), "mailto": html.escape(mailto())}
+    extra = {"stores": stores, "faq": faq_html(HOME_FAQ), "faq_all": faq_html(FAQ), "faq_guide": faq_html(GUIDE_FAQ),
+             "faq_safe": faq_html(SAFE_FAQ), "faq_add": faq_html(ADD_FAQ), "faq_check": faq_html(CHECK_FAQ), "fdroid": FDROID_URL, "mailto": html.escape(mailto()), **partials()}
 
     for page in PAGES + [PAGE_404]:
         if "md" in page:
@@ -1067,7 +1164,7 @@ def build(do_zip=True):
             body = (SITE / "pages" / page["src"]).read_text(encoding="utf-8")
         depth = page["slug"].count("/")
         root = "../" * depth
-        full = render(shell(page, body, screens_present, asset_v), root, extra)
+        full = render(shell(page, body, asset_v), root, extra)
         out_rel = page["slug"] + "index.html" if page["slug"].endswith("/") or page["slug"] == "" else page["slug"]
         write(out_rel, full)
 
@@ -1085,7 +1182,6 @@ def build(do_zip=True):
         make_zip()
     files = sum(1 for f in OUT.rglob("*") if f.is_file())
     print(f"Built GeoTag Camera site {VERSION}: {files} files in {OUT.relative_to(REPO_ROOT)}")
-    print(f"Screenshots present: {len(screens_present)}/{len(SCREENS)}")
     if do_zip:
         print(f"Zip: {ZIP_PATH.relative_to(REPO_ROOT)} ({ZIP_PATH.stat().st_size // 1024} KB)")
     print(f"GitHub Pages redirect: {PAGES_OUT.relative_to(REPO_ROOT)}")

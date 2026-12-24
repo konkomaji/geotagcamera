@@ -1,357 +1,85 @@
-<section class="hero" aria-labelledby="hero-title">
-  <div class="wrap hero-grid">
-    <div>
-      <p class="eyebrow">Free and open-source Android camera</p>
-      <h1 id="hero-title">Photos that prove <span class="hl">where and when</span> they were taken.</h1>
-      <p class="lede">GeoTag Camera stamps the GPS location, address, map and time onto every photo, then signs it on your phone so anyone can check later that it hasn't been edited. Made for surveyors, inspectors, NGO teams and students. No ads, no paywall, works offline.</p>
-      <div class="btn-row">
-        <a class="btn btn-primary" href="{{root}}download/">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-          Download for Android
-        </a>
-        <a class="btn btn-tonal" href="#try">Try the stamp</a>
-      </div>
-      <div class="hero-meta">
-        <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Version {{version}}</span>
-        <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Android 10+</span>
-        <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>GPL-3.0</span>
-        <span data-live hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="dl-count" data-stat="downloads">0</span>&nbsp;downloads</span>
-      </div>
-    </div>
-    <div class="reveal rel">
-      <div class="phone">
-        <div class="phone-screen">
-          <img src="{{root}}assets/screens/2.png" alt="GeoTag Camera showing a just-taken photo with the compact stamp, a map thumbnail and the Signed badge" width="1080" height="2340">
-          <span class="phone-chip"><i aria-hidden="true"></i>Location locked &middot; &plusmn;4 m</span>
-        </div>
-      </div>
-      <div class="float-card fc-1" aria-hidden="true"><span class="dot"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span><strong>Signed on this phone</strong>SHA-256 &middot; ECDSA</span></div>
-      <div class="float-card fc-2" aria-hidden="true"><span class="dot"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></span><span><strong>Works offline</strong>No signal needed</span></div>
-    </div>
-  </div>
-  <div class="wrap mt6">
-{{stores}}
-  </div>
-</section>
+<section class="hero"><div class="pin"><div class="wrap">
+  {{s_hero}}
+  <div class="copy"><h1>A GPS map camera with no ads, no account and no paid version.</h1>
+    <p class="lead">GeoTag Camera prints the address, map, coordinates and time on every photo. Your phone then signs the photo, so later edits show. It works without a signal.</p>
+    <div class="btns"><a class="btn" href="{{root}}download/">Download for Android</a><button class="btn alt js-only" id="apart" type="button">Take the photo apart</button></div></div>
+  <ol class="parts">
+    <li><h2>Where</h2><p class="mono">Thayalangadi, Kasaragod, Kerala</p><p>A map, the address and the coordinates from your phone's GPS.</p></li>
+    <li><h2>When</h2><p class="mono">08/08/2026 07:18 AM GMT +05:30</p><p>Date, time and time zone, printed at the moment you press the shutter.</p></li>
+    <li><h2>Proof</h2><p class="mono">Picture, location and time, signed</p><p>Change one of them later and the check fails.</p></li>
+  </ol>
+</div></div></section>
 
-<section id="try" class="alt" aria-labelledby="try-title">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Your stamp, your fields</p>
-      <h2 id="try-title">Show exactly what the report needs, nothing else</h2>
-      <p class="lede">Other apps lock stamp fields behind a subscription. Here every field is free to switch on or off. Try it: this is the same layout the app draws on the viewfinder and burns into the photo.</p>
-    </div>
-    <div class="builder" id="builder">
-      <div class="shot">
-        <img class="scene" src="{{root}}assets/photos/field.webp" width="1600" height="1200" alt="Paddy field at dusk with a water tower and village houses on the horizon">
-        <div class="compass" data-field="bearing" aria-hidden="true">
-          <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.35)"/><path d="M20 6 L24 20 L20 18 L16 20Z" fill="oklch(0.76 0.13 162)"/><path d="M20 34 L16 20 L20 22 L24 20Z" fill="rgba(255,255,255,.7)"/><text x="20" y="5.5" font-size="5" fill="#fff" text-anchor="middle" font-family="Poppins">N</text></svg>
-        </div>
-        <div class="stamp">
-          <div class="st-map" data-field="map" aria-hidden="true">
-            <svg viewBox="0 0 60 60"><rect width="60" height="60" fill="#dfe8e1"/><path d="M0 22 L60 30" stroke="#fff" stroke-width="5"/><path d="M24 0 L30 60" stroke="#fff" stroke-width="4"/><path d="M0 46 Q30 40 60 50" stroke="#a9c6d8" stroke-width="5" fill="none"/><rect x="36" y="6" width="16" height="14" fill="#c9d6cc"/><circle cx="28" cy="28" r="4" fill="#e04a3a" stroke="#fff" stroke-width="1.5"/></svg>
-          </div>
-          <div class="st-main">
-            <div class="st-place" data-field="place">Kalna, West Bengal<b>IND</b></div>
-            <div data-field="address">69C8+G9 Kalna, Purba Bardhaman 713409</div>
-            <div class="st-mono" data-field="coords">Lat 23.221300&deg;  Long 88.366000&deg;</div>
-            <div data-field="time">Monday, 09/11/2026, 10:42 am <span data-field="gmt">GMT +05:30</span></div>
-            <div class="st-meta">
-              <span class="st-chip" data-field="alt">ALT 14 m</span>
-              <span class="st-chip" data-field="acc">&plusmn;4 m</span>
-              <span class="st-chip" data-field="bearing" data-out="bearing">135&deg; SE</span>
-            </div>
-            <div class="st-note" data-field="note">Plot 7, kharif crop survey &middot; Block 3</div>
-          </div>
-          <div class="st-side">
-            <span class="st-signed" data-field="signed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>SIGNED</span>
-            <span class="st-brand" data-field="brand"><svg viewBox="0 0 200 200" aria-hidden="true"><rect x="25" y="25" width="150" height="150" rx="50" fill="none" stroke="#fff" stroke-width="16"/><circle cx="108" cy="110" r="19" fill="oklch(0.76 0.13 162)"/></svg>GEOTAG</span>
-          </div>
-        </div>
-      </div>
+<section class="bill" id="free" data-night><div class="wrap grid">
+  <div class="a7"><h2>Here is the bill for the whole app.</h2>
+    <p class="lead">Some GPS camera apps charge you to remove their ads, take their mark off your photo or sort photos into projects. Here nothing is locked.</p>
+    <table><thead class="vh"><tr><th scope="col">What you get</th><th scope="col">Price</th></tr></thead><tbody>
+      <tr><th scope="row">Take our name off your photos<span>One switch in Settings, called App mark</span></th><td>0</td></tr>
+      <tr><th scope="row">Put your own logo and organisation on the stamp<span>College, company, NGO or department</span></th><td>0</td></tr>
+      <tr><th scope="row">Keep each site in its own project<span>As many projects as you need</span></th><td>0</td></tr>
+      <tr><th scope="row">Build a PDF site report<span>Overview map, numbered pins, two photos a page</span></th><td>0</td></tr>
+      <tr><th scope="row">Export to Excel, Google Earth and QGIS<span>CSV, KML and GeoJSON</span></th><td>0</td></tr>
+      <tr><th scope="row">Use it without seeing an ad<span>There is no ad code in the app</span></th><td>0</td></tr>
+    </tbody><tfoot><tr><th scope="row">Total<span>There is no paid version to upgrade to</span></th><td>0</td></tr></tfoot></table></div>
+  <div class="s9">{{s_bill}}</div>
+</div></section>
 
-      <div class="controls">
-        <div class="ctrl-group">
-          <h3>Start from a setup</h3>
-          <div class="segmented" role="group" aria-label="Setup">
-            <button type="button" data-preset="field" aria-pressed="false">Field</button>
-            <button type="button" data-preset="pro" aria-pressed="true">Professional</button>
-          </div>
-        </div>
-        <div class="ctrl-group">
-          <h3>Fields on the stamp</h3>
-          <div class="chips">
-            <button type="button" class="chip" data-toggle="place" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Place</button>
-            <button type="button" class="chip" data-toggle="address" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Address &amp; Plus Code</button>
-            <button type="button" class="chip" data-toggle="coords" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Coordinates</button>
-            <button type="button" class="chip" data-toggle="time" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Date &amp; time</button>
-            <button type="button" class="chip" data-toggle="gmt" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>GMT offset</button>
-            <button type="button" class="chip" data-toggle="alt" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Altitude</button>
-            <button type="button" class="chip" data-toggle="acc" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Accuracy</button>
-            <button type="button" class="chip" data-toggle="bearing" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Compass bearing</button>
-            <button type="button" class="chip" data-toggle="note" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Note</button>
-            <button type="button" class="chip" data-toggle="map" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Map</button>
-            <button type="button" class="chip" data-toggle="signed" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Signed mark</button>
-            <button type="button" class="chip" data-toggle="brand" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>App mark</button>
-          </div>
-        </div>
-        <div class="ctrl-group">
-          <h3>Layout</h3>
-          <div class="btn-row">
-            <div class="segmented" role="group" aria-label="Stamp template">
-              <button type="button" data-template="bar" aria-pressed="true">Bar</button>
-              <button type="button" data-template="minimal" aria-pressed="false">Minimal</button>
-            </div>
-            <div class="segmented" role="group" aria-label="Stamp position">
-              <button type="button" data-pos="bottom" aria-pressed="true">Bottom</button>
-              <button type="button" data-pos="top" aria-pressed="false">Top</button>
-            </div>
-          </div>
-        </div>
-        <div class="ctrl-group range">
-          <div class="range-top"><label for="bearing">Turn the camera</label><output for="bearing" data-out="bearing">135&deg; SE</output></div>
-          <input type="range" id="bearing" min="0" max="359" value="135">
-          <p class="hint">The bearing is the direction the camera faces, read from the phone's compass and corrected to true north, the moment you press the shutter.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
+<section class="build" id="try"><div class="wrap grid">
+  <div class="a5"><h2>Print only what your office asks for.</h2>
+    <p class="lead">Switch a line off and it leaves the photo. The names here are the ones in the app's settings.</p>
+    <form class="panel" aria-label="Set the example stamp">
+      <label class="sw"><span>Address<small>Street address and Plus Code</small></span><input type="checkbox" name="address" role="switch" checked></label>
+      <label class="sw"><span>Coordinates<small>Latitude and longitude</small></span><input type="checkbox" name="coordinates" role="switch" checked></label>
+      <label class="sw"><span>Date &amp; time<small>With the time zone</small></span><input type="checkbox" name="date" role="switch" checked></label>
+      <label class="sw"><span>Map thumbnail<small>Small street map</small></span><input type="checkbox" name="map" role="switch" checked></label>
+      <label class="sw"><span>App mark<small>The word GEOTAG in the corner</small></span><input type="checkbox" name="mark" role="switch" checked></label>
+      <label class="field mt"><span>Your note</span><input type="text" name="note" maxlength="60" value="Housing blocks, road side" autocomplete="off"></label>
+    </form></div>
+  <div class="s6"><div class="view"><img src="{{root}}assets/photos/site.webp" srcset="{{root}}assets/photos/site-m.webp 720w, {{root}}assets/photos/site.webp 1200w" sizes="(max-width:800px) 92vw, 760px" width="1200" height="900" alt="Housing blocks under construction in Thanjavur, with a map, address, coordinates, time and a note printed along the bottom" loading="lazy"><canvas aria-hidden="true" width="1200" height="900"></canvas>
+    <p class="soft small mt">You can also show altitude, accuracy, compass direction, weather, your logo and a drawn signature. Hold the stamp and drag it to the top or bottom of the picture. The smaller Minimal style shows only the coordinates and the time.</p></div></div>
+</div></section>
 
-<section id="verify" class="dark-band" aria-labelledby="verify-title">
-  <div class="wrap proof">
-    <div class="reveal">
-      <p class="eyebrow">Tamper-evident</p>
-      <h2 id="verify-title">Edit the photo. Watch the proof break.</h2>
-      <p class="lede">Every photo is hashed and signed on the phone, together with its GPS location and time. Change one pixel, crop it, or rewrite its location, and the signature no longer matches. Anyone can check, offline, on any phone.</p>
-      <ol class="steps">
-        <li><div><strong>Shoot</strong><p>The stamp is burned in, then the image is hashed with SHA-256.</p></div></li>
-        <li><div><strong>Sign</strong><p>A key created in your phone's secure keystore signs the hash plus latitude, longitude and time. The key never leaves the phone.</p></div></li>
-        <li><div><strong>Verify</strong><p>The proof travels inside the file. Open it in the app's Verify screen to see whether it is unchanged and which key signed it.</p></div></li>
-      </ol>
-    </div>
-    <div class="proof-card" id="proofDemo">
-      <div class="proof-shot">
-        <img src="{{root}}assets/photos/street.webp" width="1200" height="900" alt="Street with a utility pole and a tangle of power lines against clouds">
-        <div class="proof-stamp" aria-hidden="true"><strong>Kalna, West Bengal</strong><span data-proof="stamp">23.221300, 88.366000 &middot; 09/11/2026 10:42</span></div>
-      </div>
-      <div class="proof-status" role="status" aria-live="polite">
-        <svg class="icon i-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-        <svg class="icon i-bad" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.3"/></svg>
-        <div><strong data-proof="title">Unaltered since signing</strong><span data-proof="detail">Pixels, GPS location and time match the signature exactly.</span></div>
-      </div>
-      <div class="hashline">
-        <span>signed</span><b data-proof="signed">&nbsp;</b>
-        <span>now</span><b data-proof="now">&nbsp;</b>
-        <span>GPS</span><b data-proof="gps">23.221300, 88.366000</b>
-      </div>
-      <div class="edit-row" role="group" aria-label="Try an edit">
-        <button type="button" class="chip" data-edit="bright" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Brighten</button>
-        <button type="button" class="chip" data-edit="crop" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Crop</button>
-        <button type="button" class="chip" data-edit="gps" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Change the GPS</button>
-        <button type="button" class="btn btn-sm btn-ghost on-dark" data-proof-reset>Undo all</button>
-      </div>
-      <p class="hint on-dark-2 mt3">A demo in your browser. The app uses real SHA-256 and ECDSA signatures.</p>
-    </div>
-  </div>
-</section>
+<section class="work" id="work"><div class="wrap"><h2>For photos that someone else has to believe.</h2>
+  <p class="soft mt">Example photos from Wikimedia Commons, with the app's stamp added for this website. <a href="{{root}}licenses/#photo-credits">Photo credits</a></p>
+  <div class="grid">
+    <figure class="a8"><div class="zoom"><img src="{{root}}assets/photos/road.webp" srcset="{{root}}assets/photos/road-m.webp 720w, {{root}}assets/photos/road.webp 1200w" sizes="(max-width:800px) 92vw, 760px" width="1200" height="800" alt="A potholed road in Kasaragod with its location, coordinates and time printed on it, and the note: Pothole, needs repair" loading="lazy"></div><figcaption><b>Repairs and complaints.</b> The place, the date and your note stay on the picture when it is forwarded, printed or filed.</figcaption></figure>
+    <figure class="phone"><div class="zoom"><img src="{{root}}assets/photos/camera.webp" width="720" height="1600" alt="The camera screen of GeoTag Camera, pointed at an electricity pole, with the stamp already visible before the photo is taken" loading="lazy"></div><figcaption><b>You see the stamp first.</b> It is on the screen before you press the shutter.</figcaption></figure>
+    <figure class="a7"><div class="zoom"><img src="{{root}}assets/photos/field.webp" srcset="{{root}}assets/photos/field-m.webp 720w, {{root}}assets/photos/field.webp 1200w" sizes="(max-width:800px) 92vw, 760px" width="1200" height="900" alt="Rows of young plants in a field in Kushtia, with the location, coordinates and time printed on the photo" loading="lazy"></div><figcaption><b>Field surveys.</b> With no signal you still get coordinates, time and a signed photo. Save the map area before you travel. <a href="{{root}}add-location-to-photo/">How to add a location to a photo</a></figcaption></figure>
+  </div></div></section>
 
-<section id="compare" aria-labelledby="compare-title">
-  <div class="wrap">
-    <div class="section-head center tc">
-      <p class="eyebrow">Why another GPS camera</p>
-      <h2 id="compare-title">The most-installed one has 130 million users and 3.3 stars</h2>
-      <p class="lede mx-auto">People put up with ads over the shutter, paywalled fields and stale addresses because there was nothing cleaner. GeoTag Camera does the same job without any of it.</p>
-    </div>
-    <div class="compare-wrap reveal">
-      <table class="compare">
-        <thead><tr><th scope="col"><span class="visually-hidden">What matters</span></th><th scope="col">Typical GPS camera app</th><th scope="col" class="us">GeoTag Camera</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Ads</th><td class="them"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Video ads, sometimes over the shutter</td><td class="us"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>None, ever</td></tr>
-          <tr><th scope="row">Choosing stamp fields</th><td class="them"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Often behind a subscription</td><td class="us"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Every field free, on or off</td></tr>
-          <tr><th scope="row">Trackers</th><td class="them"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Ad and analytics SDKs, many permissions</td><td class="us"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>None in the GitHub and F-Droid versions</td></tr>
-          <tr><th scope="row">No signal</th><td class="them"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Map and address stop working</td><td class="us"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Stamps, signs and verifies offline; offline maps</td></tr>
-          <tr><th scope="row">Address</th><td class="them"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Sometimes from the previous spot</td><td class="us"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Looked up for where the photo is taken</td></tr>
-          <tr><th scope="row">Proof the photo is unedited</th><td class="them"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>None</td><td class="us"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Signed on the phone, verifiable by anyone</td></tr>
-          <tr><th scope="row">Source code</th><td class="them"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Closed</td><td class="us"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Open (GPL-3.0), reproducible builds</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="source center tc">From Play Store reviews and listings of the most-installed GPS camera apps, October 2026. Ratings change; check the stores for today's numbers.</p>
-  </div>
-</section>
+<section class="proof" id="proof"><div class="wrap grid">
+  <div class="a5">{{s_proof}}</div>
+  <div class="s7 mid"><h2>Edit the photo. The check fails.</h2>
+    <p class="lead">Try it here. Anyone who has the app and your original file can run the real check, with no internet and no account.</p>
+    {{edit_proof}}
+    <p class="small soft mt">This is a demonstration. The app does the real check on your phone. <a href="{{root}}check-geotagged-photo/">How the check works</a></p></div>
+</div></section>
 
-<section id="problems" class="alt" aria-labelledby="problems-title">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Real problems, fixed</p>
-      <h2 id="problems-title">The complaints in every GPS camera app's reviews</h2>
-      <p class="lede">Pulled from Play Store reviews of the most-installed GPS camera apps. Tap one to see how GeoTag Camera handles it.</p>
-    </div>
-    <div class="filters js-only" role="group" aria-label="Filter problems">
-      <button type="button" class="chip" data-filter="all" aria-pressed="true">All</button>
-      <button type="button" class="chip" data-filter="money" aria-pressed="false">Ads and paywalls</button>
-      <button type="button" class="chip" data-filter="accuracy" aria-pressed="false">Accuracy</button>
-      <button type="button" class="chip" data-filter="field" aria-pressed="false">In the field</button>
-      <button type="button" class="chip" data-filter="trust" aria-pressed="false">Trust</button>
-      <button type="button" class="btn btn-ghost btn-sm" data-reveal-all>Show every answer</button>
-    </div>
-    <div class="issues">
-      <article class="issue" data-cat="money">
-        <p class="issue-q">An ad plays before the camera even opens.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-1">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>No ads, ever.</strong> The app opens straight to the viewfinder. Nothing sits over the shutter, and nothing pops up between shots.</div></div>
-      </article>
-      <article class="issue" data-cat="money">
-        <p class="issue-q">Basic stamp fields need a subscription.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-2">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-2"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Every field is free.</strong> Coordinates, address, map, altitude, bearing, logo, custom text, exports and PDF reports. Nothing is locked, and there's no paid version.</div></div>
-      </article>
-      <article class="issue" data-cat="accuracy">
-        <p class="issue-q">The address is from where I was five minutes ago.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-3">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-3"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Looked up for where you are.</strong> The address is fetched again as soon as you move about 30 m, and a GPS fix older than 30 seconds is never stamped.</div></div>
-      </article>
-      <article class="issue" data-cat="accuracy">
-        <p class="issue-q">The shot was lost while the GPS was still searching.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-4">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-4"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>The photo is held, not lost.</strong> Take the shot anyway: it waits up to a minute for a GPS fix and saves the moment one arrives. You decide whether to keep waiting.</div></div>
-      </article>
-      <article class="issue" data-cat="accuracy">
-        <p class="issue-q">Zoom and focus are clumsy.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-5">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-5"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Pinch, zoom chips and tap to focus.</strong> Night and HDR modes too, on phones whose camera supports them.</div></div>
-      </article>
-      <article class="issue" data-cat="field">
-        <p class="issue-q">No signal on site, so no address and no map.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-6">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-6"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Works offline.</strong> Stamping, signing and verifying need no connection. Addresses already looked up are reused, the Plus Code is worked out on the phone, and you can save map areas before a trip.</div></div>
-      </article>
-      <article class="issue" data-cat="field">
-        <p class="issue-q">It drains the battery.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-7">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-7"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Location only while the camera is open.</strong> No background location and no background service. GPS stops the moment you leave the camera screen.</div></div>
-      </article>
-      <article class="issue" data-cat="field">
-        <p class="issue-q">It took a photo the second it opened, and stopped my music.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-8">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-8"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Only you press the shutter.</strong> The app never shoots on its own, and it doesn't take over the phone's audio, so music and podcasts keep playing.</div></div>
-      </article>
-      <article class="issue" data-cat="field">
-        <p class="issue-q">Renaming hundreds of photos for the report.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-9">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-9"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Named for you.</strong> Files are saved as IMG_20261109_104200_Kalna.jpg, grouped by project, and exported to CSV, KML, GeoJSON or a PDF site report.</div></div>
-      </article>
-      <article class="issue" data-cat="trust">
-        <p class="issue-q">Anyone can fake a GPS stamp.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-10">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-10"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Signed on the phone.</strong> Each photo is signed with its location and time; any later edit shows up when it's verified. Locations from mock-GPS apps are never signed.</div></div>
-      </article>
-      <article class="issue" data-cat="trust">
-        <p class="issue-q">Too many permissions and trackers for a camera.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-11">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-11"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Camera and location, that's it.</strong> Plus photo location for Verify. The GitHub and F-Droid versions contain no analytics or ad code; the source is public.</div></div>
-      </article>
-      <article class="issue" data-cat="trust">
-        <p class="issue-q">It crashes halfway through a job.</p>
-        <button type="button" class="issue-toggle js-only" aria-expanded="false" aria-controls="fix-12">How GeoTag Camera handles it</button>
-        <div class="issue-fix" id="fix-12"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><strong>Built not to lose your work.</strong> If the phone runs out of memory the photo is saved at half size instead of dropped, and storage errors show a message instead of closing the app.</div></div>
-      </article>
-    </div>
-  </div>
-</section>
+<section class="files" id="exports"><div class="wrap grid">
+  <div class="a6"><h2>Four files your office can already open.</h2>
+    <p class="lead">Finish the site visit, then export the project. Each photo becomes a row, a pin, a point or a page.</p>
+    <div class="seg btns js-only" role="group" aria-label="Export format" data-format-for="files-stage">
+      <button type="button" data-set="csv" aria-pressed="false" data-say="CSV opens in Excel and Google Sheets. One photo is one row.">CSV</button>
+      <button type="button" data-set="kml" aria-pressed="true" data-say="KML opens in Google Earth. One photo is one pin.">KML</button>
+      <button type="button" data-set="geojson" aria-pressed="false" data-say="GeoJSON opens in QGIS and ArcGIS. One photo is one point, and you can join the points there into a site boundary.">GeoJSON</button>
+      <button type="button" data-set="pdf" aria-pressed="false" data-say="The PDF is a report you can print: an overview map, then two photos a page.">PDF</button></div>
+    <p class="format mt" role="status">KML opens in Google Earth. One photo is one pin.</p>
+    <div class="panel rows mt"><div class="scroll" tabindex="0" role="region" aria-label="Example rows of the CSV file"><table class="data"><thead><tr><th scope="col">captured_at</th><th scope="col">latitude</th><th scope="col">longitude</th></tr></thead><tbody>
+      <tr><td>2024-06-10T16:03:01+05:30</td><td>10.723611</td><td>79.069444</td></tr><tr><td>2025-01-01T16:12:32+05:30</td><td>23.847461</td><td>88.920281</td></tr><tr><td>2025-12-22T12:26:40+05:30</td><td>23.886142</td><td>88.923526</td></tr><tr><td>2026-08-08T07:18:35+05:30</td><td>12.489750</td><td>74.987922</td></tr></tbody></table></div>
+    <p class="small soft">Three of the 16 columns, for the photos on this page.</p></div></div>
+  <div class="s7">{{s_files}}</div>
+</div></section>
 
-<section id="features" aria-labelledby="who-title">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Built for field work</p>
-      <h2 id="who-title">For people who need proof, not clutter</h2>
-    </div>
-    <div class="grid-4">
-      <div class="card reveal"><div class="ic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M9 20v-6h6v6"/></svg></div><h3>Inspectors and construction</h3><p>Site photos with the address, a note like "Pole 12, north wall" and a signature, grouped by project.</p></div>
-      <div class="card reveal"><div class="ic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.5 7-11.5A7 7 0 0 0 5 9.5C5 14.5 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg></div><h3>Surveyors</h3><p>Exact coordinates, sea-level altitude, accuracy and compass bearing, exported to CSV, KML or GeoJSON.</p></div>
-      <div class="card reveal"><div class="ic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/></svg></div><h3>NGO and government teams</h3><p>Works offline where there's no signal, with your organisation's logo and name on every photo, for free.</p></div>
-      <div class="card reveal"><div class="ic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/></svg></div><h3>Students</h3><p>Fieldwork photos with a PDF report that's ready to submit, without watching an ad first.</p></div>
-    </div>
-    <div class="grid-3 mt4">
-      <div class="card reveal"><h3>Live stamp preview</h3><p>The stamp is drawn on the viewfinder by the same code that burns it in. What you frame is what you get.</p></div>
-      <div class="card reveal"><h3>Exports and PDF reports</h3><p>CSV for Excel, KML for Google Earth, GeoJSON for QGIS, and a PDF site report with an overview map.</p></div>
-      <div class="card reveal"><h3>Respects your phone</h3><p>Location only while the camera is open, never in the background. No account, no background service, no Google Play services needed.</p></div>
-    </div>
-  </div>
-</section>
+<section class="signal" id="offline"><div class="wrap grid">
+  <div class="a4"><h2>No signal? Take the photo anyway.</h2></div>
+  <div class="s5 panel two">
+    <div><h3>Works with no connection</h3><ul class="plain"><li>GPS position and Plus Code</li><li>Taking, stamping and signing photos</li><li>Checking a photo for edits</li><li>Maps of areas you saved, from 2 to 30 km around a place</li><li>Addresses already looked up close by</li></ul></div>
+    <div><h3>Needs a connection</h3><ul class="plain"><li>A new address</li><li>A map of a place you have not saved</li><li>Weather, which is off until you switch it on</li><li>Sending a problem report</li></ul></div></div>
+</div></section>
 
-<section id="screens" class="alt" aria-labelledby="screens-title">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">A tour of the app</p>
-      <h2 id="screens-title">From framing to proof in six screens</h2>
-      <p class="lede">Real screenshots from version {{version}}. Pick a step, or let it play.</p>
-    </div>
-  {{screens}}
-  </div>
-</section>
-
-<section id="open-source" aria-labelledby="oss-title">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Open source</p>
-      <h2 id="oss-title">Don't take my word for it. Read the code.</h2>
-      <p class="lede">Every line is public under the GPL. Releases are reproducible: building a tagged version from source gives a byte-identical APK, and CI checks every release.</p>
-    </div>
-    <div class="stats">
-      <div class="stat reveal" data-live><div class="num" data-stat="downloads">&ndash;</div><div class="lbl">APK downloads from GitHub</div></div>
-      <div class="stat reveal"><div class="num">{{version}}</div><div class="lbl">Latest version<span class="muted">, <span data-stat="released">November 2026</span></span></div></div>
-      <div class="stat reveal"><div class="num" data-stat="stars">&ndash;</div><div class="lbl">Stars on GitHub</div></div>
-      <div class="stat reveal"><div class="num">GPL-3.0</div><div class="lbl">Free software licence</div></div>
-    </div>
-    <div class="btn-row mt5">
-      <a class="btn btn-tonal" href="https://github.com/konkomaji/geotagcamera">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1.3-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.7 11.7 0 0 0-6.2 0C6.6 2.8 5.6 3.1 5.6 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4.2 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>
-        Source on GitHub
-      </a>
-      <a class="btn btn-ghost" href="{{root}}changelog/">Changelog</a>
-      <a class="btn btn-ghost" href="{{root}}privacy/">Privacy policy</a>
-    </div>
-  </div>
-</section>
-
-<section id="coffee" aria-labelledby="coffee-title">
-  <div class="wrap">
-    <div class="coffee">
-      <div class="coffee-art reveal">
-        <img src="{{root}}assets/bmc/support-me.webp" alt="Animated Buy Me a Coffee cup" width="480" height="480" loading="lazy">
-        <span class="credit">GIF by Buy Me a Coffee via GIPHY</span>
-      </div>
-      <div>
-        <p class="eyebrow">Support the project</p>
-        <h2 id="coffee-title">Free for everyone. Kept going by coffee.</h2>
-        <p class="lede">No ads, no paid version, nothing locked. One person builds this in their spare time. If it saved you a subscription or a headache, a coffee keeps it maintained. Totally optional, and it doesn't unlock anything.</p>
-        <a class="bmc-btn" href="https://www.buymeacoffee.com/konko" rel="noopener"><img src="{{root}}assets/bmc/bmc-button.svg" alt="Buy Me a Coffee" width="217" height="61"></a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="faq" class="alt" aria-labelledby="faq-title">
-  <div class="wrap">
-    <div class="section-head center tc">
-      <p class="eyebrow">Questions</p>
-      <h2 id="faq-title">Frequently asked</h2>
-    </div>
-    <div class="faq">
+<section class="answers" id="questions"><div class="wrap grid">
+  <div class="a4"><h2>Before you install it</h2><p class="lead">Short answers. <a href="{{root}}support/#answers">All questions</a> are on the support page.</p></div>
+  <div class="s5 panel">
 {{faq}}
-    </div>
   </div>
-</section>
-
-<section class="dark-band tight" aria-labelledby="cta-title">
-  <div class="wrap center tc">
-    <h2 id="cta-title">Take your first signed photo</h2>
-    <p class="lede mx-auto">Free, about 15 MB, Android 10 or newer.</p>
-    <div class="btn-row jc">
-      <a class="btn btn-primary btn-live" href="{{root}}download/">Download {{version}}</a>
-      <a class="btn btn-ghost on-dark" href="{{root}}support/">Get help</a>
-    </div>
-  </div>
-</section>
+</div></section>

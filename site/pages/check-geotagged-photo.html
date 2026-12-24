@@ -1,0 +1,24 @@
+<section class="head check"><div class="wrap grid">
+  <div class="a7 mid"><h1>How to check a geotagged photo</h1>
+    <p class="lead">If it was taken with GeoTag Camera, the app can tell you whether the picture, its location or its time was changed. Try it: edit this photo and watch the ring.</p>
+    {{edit_check}}</div>
+  {{s_check}}
+</div></section>
+<div class="wrap"><div class="sheet">
+  <section class="row" id="steps"><h2>Check a photo someone sent you</h2><div><ol class="steps">
+    <li><strong>Ask for the original file.</strong> Chat apps compress pictures, and that breaks the check. Email, a drive link or "send as document" keeps the file whole.</li>
+    <li><strong>Open Settings, Verify a photo</strong> in GeoTag Camera and pick the file. You can also share the photo to GeoTag Camera from another app.</li>
+    <li><strong>Read the result.</strong> "Matches its signature" means that nothing changed since a phone signed the photo. If your own phone signed it, the result is "Unaltered since signing". "Edited after signing" means that the picture, location or time changed. "No proof found" means that GeoTag Camera did not sign it, or that an app removed the proof.</li>
+    <li><strong>Compare the key.</strong> Under the result is a short key code. Ask the sender to check one of their own photos in the app and to read you their code. If the two match, the same phone signed both photos.</li></ol>
+    <p class="soft">The check runs on your phone. It needs the app, but no internet and no account. <a href="{{root}}download/">Download it free</a>.</p></div></section>
+  <section class="row" id="any"><h2>Find the location in any photo</h2><div>
+    <p>Open the photo in your gallery app and look for its details. If the file holds coordinates, most gallery apps show a map or a place there.</p>
+    <p>No location usually means that the camera had no permission, or that an app removed it on the way to you. A location you do find is only a claim: EXIF data can be edited by anyone.</p></div></section>
+  <section class="row" id="how"><h2>How the check works</h2><div>
+    <p>When you press the shutter, the phone works out a fingerprint of the picture and signs it together with the latitude, longitude and time. The signature travels inside the photo.</p>
+    <p>Later, the app works out the fingerprint again and compares. One changed pixel, coordinate or minute gives a different answer.</p>
+    <details><summary>The technical version</summary><p>The app hashes the image data with SHA-256 and signs the hash with the capture latitude, longitude and time, using an ECDSA P-256 key made in the phone's Android Keystore. The hash, signature and public key are stored in EXIF and XMP. The private key can't be exported from the phone. The <a href="https://github.com/konkomaji/geotagcamera">code is public</a>.</p></details></div></section>
+  <section class="row" id="questions"><h2>Questions</h2><div>
+{{faq_check}}
+  </div></section>
+</div></div>

@@ -23,6 +23,7 @@ ErrorDocument 404 /geotagcamera/404.html
 
 <IfModule mod_mime.c>
   AddType font/ttf .ttf
+  AddType font/woff2 .woff2
   AddType application/manifest+json .webmanifest
   AddType text/plain .txt
   AddDefaultCharset utf-8
@@ -64,6 +65,7 @@ ErrorDocument 404 /geotagcamera/404.html
   ExpiresByType application/javascript "access plus 1 year"
   ExpiresByType text/javascript "access plus 1 year"
   ExpiresByType font/ttf "access plus 1 year"
+  ExpiresByType font/woff2 "access plus 1 year"
   ExpiresByType image/png "access plus 30 days"
   ExpiresByType image/svg+xml "access plus 30 days"
 </IfModule>

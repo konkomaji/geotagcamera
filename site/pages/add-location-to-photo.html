@@ -1,0 +1,25 @@
+<section class="head"><div class="wrap grid">
+  <div class="a7 mid"><h1>How to add GPS location to a photo on Android</h1>
+    <p class="lead">Take the photo with a GPS camera app. It reads your position, prints the address, map, date and time on the picture, and stores the coordinates in the file. It takes three steps.</p>
+    <div class="seg btns js-only" role="group" aria-label="Show a step" data-steps-for="steps-photo"><button type="button" data-set="1" aria-pressed="true">Before</button><button type="button" data-set="0.5" aria-pressed="false">Location locked</button><button type="button" data-set="0" aria-pressed="false">Photo taken</button></div></div>
+  {{s_steps}}
+</div></section>
+<div class="wrap"><div class="sheet">
+  <section class="row" id="steps"><h2>With GeoTag Camera</h2><div><ol class="steps">
+    <li><strong>Install it.</strong> It is free, from <a href="{{root}}download/">GitHub or F-Droid</a>. Allow the camera and location, then choose Field or Professional.</li>
+    <li><strong>Wait for "Location locked".</strong> It is in the corner of the viewfinder. Outdoors this is quick. Indoors, move near a window.</li>
+    <li><strong>Take the photo.</strong> The stamp is printed on it, and the position, altitude and time are saved in its EXIF data.</li></ol>
+    <p>The photo is in your gallery, in Pictures/GeoTagCamera.</p></div></section>
+  <section class="row" id="which"><h2>Printed stamp or hidden location?</h2><div><dl class="defs">
+    <div><dt>Printed stamp</dt><dd>Everyone can read it, on paper too, and it stays when the photo is forwarded. It covers part of the picture.</dd></div>
+    <div><dt>Hidden in the file (EXIF)</dt><dd>It leaves the picture clean, and maps and GIS programs can read it. Many chat and social apps remove it when you share.</dd></div></dl>
+    <p>Offices, colleges and site managers usually want the printed one. GeoTag Camera writes both. The receiver can also <a href="{{root}}check-geotagged-photo/">check the photo for edits</a>.</p></div></section>
+  <section class="row" id="old"><h2>For a photo you already have</h2><div>
+    <p>GeoTag Camera does not stamp old photos. A stamp added later says nothing about where the phone was.</p>
+    <p>If you know the place and only want it stored in the file, use the free program <a href="https://exiftool.org/">ExifTool</a> on a computer. Put in your own coordinates:</p>
+    <pre><code>exiftool -GPSLatitude=12.489750 -GPSLatitudeRef=N -GPSLongitude=74.987922 -GPSLongitudeRef=E photo.jpg</code></pre>
+    <p class="soft">Use S for south and W for west. ExifTool keeps a copy of the original beside it. A changed file no longer passes GeoTag Camera's check.</p></div></section>
+  <section class="row" id="questions"><h2>Questions</h2><div>
+{{faq_add}}
+  </div></section>
+</div></div>

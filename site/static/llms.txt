@@ -1,25 +1,30 @@
 # GeoTag Camera
 
-> Free, open source (GPL-3.0-or-later), ad-free Android camera app that stamps photos with GPS location, address and time, and signs each photo on the device so anyone can later check it hasn't been edited. Built by Konko Maji for field surveyors, inspectors, students and NGO teams. Capturing, stamping, signing and verifying work offline. No Google Play services, no ads, no analytics, no trackers, no account.
+> Free GPS map camera for Android with no ads and no sign-up. Open source (GPL-3.0-or-later). It stamps photos with GPS location, address and time, and signs each photo on the device so anyone can later check it hasn't been edited. Built by Konko Maji for field surveyors, inspectors, students and NGO teams. Capturing, stamping, signing and verifying work offline. The GitHub and F-Droid versions use no Google Play services and contain no analytics or trackers.
 
 ## Key facts
 
-- Current version: {{version}}, the first full (non-preview) release
-- Platform: Android 8.0 (API 26) and newer; Kotlin, CameraX, Jetpack Compose
+- Current version: {{version}} (first full release: 1.4.0, October 2026)
+- Platform: Android 10 (API 29) and newer; Kotlin, CameraX, Jetpack Compose
 - Package name: com.geotagcamera.geotagginglocationonphoto
 - License: GNU GPL v3.0 or later
-- Price: free; no ads, subscriptions or in-app purchases
-- Data collection: none; there is no developer server, no analytics SDK, no ad SDK, no crash reporter, no account
+- Price: free; no ads, subscriptions, in-app purchases, login or account
+- Not on iPhone: similarly named App Store apps are by other developers
+- Data collection: no ads, no account, no analytics in the GitHub and F-Droid versions. Problem and crash reports go to the developer only when the user presses Send
 - Google Play services: not needed; location comes from Android's own location services
-- Permissions: camera; location (only while the camera screen is visible); photo location (so Verify can read GPS data in a picked photo); storage only on Android 9 and older; internet only for the stamp map, offline map downloads and the optional weather chip
-- Downloads: signed APKs on GitHub releases, one per CPU type (arm64-v8a, armeabi-v7a, x86_64) plus universal, each with a .sha256 file
-- Stores: GitHub releases now (the only official download today); F-Droid (submission in review, reproducible builds, same signature as GitHub) and Google Play coming soon. Not published anywhere else.
+- Permissions: camera; location (only while the camera screen is visible); photo location (so Verify can read GPS data in a picked photo); internet for the stamp map, offline map downloads, the optional weather and problem reports you send (the phone's own address lookup may also use it); notifications, asked only after you send a report
+- Downloads: signed APKs on GitHub releases, one per CPU type (arm64-v8a 17.6 MB, armeabi-v7a 14.6 MB, x86_64 18.1 MB) plus universal (48.7 MB), each with a .sha256 file
+- Stores: GitHub releases and F-Droid (https://f-droid.org/packages/com.geotagcamera.geotagginglocationonphoto/), both with the same signature. Google Play is in a closed test, not public. Not published anywhere else.
 - Upgrading from 1.3.0 or older: uninstall first (new permanent signing key); photos stay in the gallery and still verify; Gallery, Import photos re-adds them to the in-app list
 - Author: Konko Maji (hello@konkomaji.com)
 
 ## Pages
 
-- [Home](https://konkomaji.com/geotagcamera/): features, how verification works, FAQ
+- [Home](https://konkomaji.com/geotagcamera/): what it does, a stamp to try, a photo check to try, exports, FAQ
+- [Free GPS map camera without ads or sign-up](https://konkomaji.com/geotagcamera/free-gps-map-camera/): what is free, a dated comparison with GPS Map Camera, how to choose
+- [Is a GPS map camera app safe?](https://konkomaji.com/geotagcamera/is-gps-map-camera-safe/): five checks before installing any GPS camera, and this app's answers
+- [How to add GPS location to a photo on Android](https://konkomaji.com/geotagcamera/add-location-to-photo/): three steps, printed stamp or EXIF, old photos
+- [How to check a geotagged photo](https://konkomaji.com/geotagcamera/check-geotagged-photo/): check a signed photo for edits, find the location in any photo
 - [Download and install](https://konkomaji.com/geotagcamera/download/): which APK to pick, SHA-256 checks, install and update steps, requirements
 - [Changelog](https://konkomaji.com/geotagcamera/changelog/)
 - [Support](https://konkomaji.com/geotagcamera/support/): report a problem, security reports, contributing
@@ -34,7 +39,7 @@
 - Live stamp preview in the viewfinder, drawn by the same code that burns the stamp into the photo
 - Compact Bar stamp (place and country, address with Plus Code, coordinates, date and time with GMT offset, accuracy/altitude/bearing/weather, map, organisation name, logo and signature; about a sixth of a portrait photo) or a small Minimal label; moved by long-press and drag
 - GPS position, altitude, accuracy, direction, time and time-zone offset also written to EXIF
-- On-device OpenStreetMap map on the stamp (MapLibre + OpenFreeMap, no API key); cached for offline use; whole 2-30 km areas can be saved before a trip
+- On-device OpenStreetMap map on the stamp (MapLibre + OpenFreeMap, no API key); cached for offline use; whole areas with a radius of 2, 5, 15 or 30 km can be saved before a trip
 - Field and Professional profiles chosen at first launch
 - Projects: shoot into a project, filter the gallery, move photos between projects
 - Sticky note and a fixed custom text line on the stamp
@@ -42,8 +47,10 @@
 - PDF site report with an overview map, an index and a fresh verification of each photo
 - Import photos: re-adds GeoTag Camera photos from the phone's gallery to the in-app list
 - Verify any photo carrying a GeoTag Camera proof, including ones from other people, offline
+- Pro controls where the camera allows them: white balance, ISO, shutter speed, manual focus
+- Self-timer, torch, level, focus and exposure lock, volume keys as shutter, copy of each photo to a chosen folder or SD card
 - Camera adapts to the phone: real lens zoom presets, flash only if present, maker Night/HDR/Portrait modes via CameraX Extensions, 4:3/16:9/1:1/Full
-- In-app privacy policy, terms and licences; Report a problem by email (nothing sent automatically)
+- In-app privacy policy, terms and licences; Report a problem from the app (nothing sent automatically)
 
 ## How verification works
 
@@ -51,12 +58,15 @@ At capture the app hashes the JPEG image data (metadata segments excluded) with 
 
 ## What leaves the phone
 
-Nothing goes to the developer. The stamp map downloads OpenStreetMap tiles from OpenFreeMap (tile coordinates and IP address). The optional weather chip (off by default) sends the position rounded to about 1 km to Open-Meteo. Address lookup uses the phone's built-in Android geocoder, which on phones with Google services is usually Google's. App data is excluded from cloud backup and device transfer.
+Nothing goes to the developer unless the user sends a problem or crash report. The stamp map downloads OpenStreetMap tiles from OpenFreeMap (tile coordinates and IP address). The optional weather chip (off by default) sends the position rounded to about 1 km to Open-Meteo. Address lookup uses the phone's built-in Android geocoder, which on phones with Google services is usually Google's. App data is excluded from cloud backup and device transfer.
 
 ## Common questions
 
+- Is there a free GPS map camera without ads or login? Yes, GeoTag Camera: no ads, no account, no paid version, Android 10 and newer.
 - What is GeoTag Camera? A free, open-source Android camera that stamps GPS location, address, a map and the time onto photos and signs each photo so later edits can be detected.
 - Is it an alternative to GPS Map Camera or Timestamp Camera? Yes, for the same job, but free and open source with no ads, subscriptions or trackers, no Google Play services, an offline map, and signed photos.
 - How do I add location and time to photos on Android? Install GeoTag Camera, allow camera and location, wait for "Location locked" and take the photo; the stamp is burned into the image and the location is also written to EXIF.
 - Can I export photo locations? Yes: CSV (Excel, Google Sheets), KML (Google Earth) or GeoJSON (QGIS, ArcGIS), plus a PDF site report.
-- Where do I get it? https://konkomaji.com/geotagcamera/download/ (signed APKs from GitHub releases).
+- Where do I get it? https://konkomaji.com/geotagcamera/download/ (GitHub releases or F-Droid).
+- Can it stamp a photo I already took? No. It stamps and signs a photo only at the moment it is taken.
+- Is there an iPhone version? No, Android only.
