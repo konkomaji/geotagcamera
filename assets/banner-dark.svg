@@ -11,15 +11,15 @@
 
   <g font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" fill="#C7CBCF">
     <rect x="292" y="222" width="98" height="36" rx="18" fill="#1B1E22" stroke="#33383D"/>
-    <text x="312" y="245">No Ads</text>
+    <text x="341" y="245" text-anchor="middle">No Ads</text>
 
     <rect x="404" y="222" width="150" height="36" rx="18" fill="#1B1E22" stroke="#33383D"/>
-    <text x="424" y="245">Open Source</text>
+    <text x="479" y="245" text-anchor="middle">Open Source</text>
 
     <rect x="568" y="222" width="150" height="36" rx="18" fill="#1B1E22" stroke="#33383D"/>
-    <text x="588" y="245">Works Offline</text>
+    <text x="643" y="245" text-anchor="middle">Works Offline</text>
 
     <rect x="732" y="222" width="120" height="36" rx="18" fill="#1B1E22" stroke="#33383D"/>
-    <text x="752" y="245">GPLv3</text>
+    <text x="792" y="245" text-anchor="middle">GPLv3</text>
   </g>
 </svg>
