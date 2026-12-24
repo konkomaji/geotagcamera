@@ -1,5 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.stamp
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -91,13 +93,13 @@ fun buildStampSpec(
     } else null
 
     val dateTimeText = if (fields.showTimestamp) {
-        SimpleDateFormat(stampDateTimePattern(Locale.getDefault(), fields.dateFormat), Locale.getDefault()).format(Date(capturedAtEpochMs))
+        SimpleDateFormat(stampDateTimePattern(Lang.locale, fields.dateFormat), Lang.locale).format(Date(capturedAtEpochMs))
     } else null
 
     val gmtOffsetText = if (fields.showTimestamp && fields.showGmtOffset) formatGmtOffset(capturedAtEpochMs) else null
 
     val chips = buildList {
-        if (fields.showAltitude) fix.altitudeMeters?.takeIf { it.isFinite() }?.let { add(StampChip("ALT ${it.roundToInt()} m")) }
+        if (fields.showAltitude) fix.altitudeMeters?.takeIf { it.isFinite() }?.let { add(StampChip(tr("ALT {0} m", it.roundToInt()))) }
         if (fields.showAccuracy) fix.accuracyMeters?.takeIf { it.isFinite() }?.let { add(StampChip("±${it.roundToInt()} m")) }
         if (fields.showBearing) fix.bearingDegrees?.takeIf { it.isFinite() }?.let { add(StampChip("${it.roundToInt()}°")) }
         // Weather text is fetched by the caller (WeatherRepository needs network,

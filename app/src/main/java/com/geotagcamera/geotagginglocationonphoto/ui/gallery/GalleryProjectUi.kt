@@ -1,5 +1,29 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.gallery
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -55,14 +79,69 @@ import com.geotagcamera.geotagginglocationonphoto.export.ExportFormat
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
-/** Filter chips over the grid: All, each active project, No project. */
+/** Finds photos by place, address, note, organisation or project. */
 @Composable
-fun ProjectFilterRow(projects: List<ProjectWithCount>, filter: GalleryFilter, onFilter: (GalleryFilter) -> Unit) {
+fun GallerySearchField(text: String, onText: (String) -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (text.isEmpty()) focus.requestFocus() }
+    // The field keeps its own text: fed from the flow alone, fast typing can lose letters.
+    var typed by rememberSaveable { mutableStateOf(text) }
+    OutlinedTextField(
+        value = typed,
+        onValueChange = { typed = it.take(80); onText(typed) },
+        placeholder = { Text(tr("Place, address, note or project")) },
+        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+        trailingIcon = {
+            if (typed.isNotEmpty()) IconButton(onClick = { typed = ""; onText("") }) { Icon(Icons.Outlined.Close, contentDescription = tr("Clear search")) }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.M).focusRequester(focus)
+    )
+}
+
+/** Chips over the grid: order, dates, then All / each active project / No project. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GalleryFilterRow(
+    projects: List<ProjectWithCount>, filter: GalleryFilter, onFilter: (GalleryFilter) -> Unit,
+    dates: DateChoice, onDates: (DateChoice) -> Unit,
+    newestFirst: Boolean, onNewestFirst: (Boolean) -> Unit
+) {
+    var dateMenu by remember { mutableStateOf(false) }
+    var pickDates by rememberSaveable { mutableStateOf(false) }
     LazyRow(
         contentPadding = PaddingValues(horizontal = Spacing.M),
         horizontalArrangement = Arrangement.spacedBy(Spacing.S)
     ) {
-        item { FilterChip(selected = filter == GalleryFilter.All, onClick = { onFilter(GalleryFilter.All) }, label = { Text("All") }) }
+        item {
+            FilterChip(
+                selected = !newestFirst,
+                onClick = { onNewestFirst(!newestFirst) },
+                label = { Text(if (newestFirst) tr("Newest first") else tr("Oldest first")) },
+                leadingIcon = { Icon(Icons.Outlined.SwapVert, contentDescription = null, modifier = Modifier.size(16.dp)) }
+            )
+        }
+        item {
+            Box {
+                FilterChip(
+                    selected = dates.preset != DatePreset.ANY,
+                    onClick = { dateMenu = true },
+                    label = { Text(dates.span?.let { spanLabel(it) } ?: tr(dates.preset.label)) },
+                    leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                )
+                DropdownMenu(expanded = dateMenu, onDismissRequest = { dateMenu = false }) {
+                    DatePreset.entries.forEach { preset ->
+                        DropdownMenuItem(text = { Text(tr(preset.label)) }, onClick = {
+                            dateMenu = false
+                            if (preset == DatePreset.CUSTOM) pickDates = true else onDates(DateChoice(preset))
+                        })
+                    }
+                }
+            }
+        }
+        if (projects.isEmpty()) return@LazyRow
+        item { FilterChip(selected = filter == GalleryFilter.All, onClick = { onFilter(GalleryFilter.All) }, label = { Text(tr("All")) }) }
         items(projects.filter { !it.archived || (filter as? GalleryFilter.Project)?.id == it.id }, key = { it.id }) { p ->
             FilterChip(
                 selected = (filter as? GalleryFilter.Project)?.id == p.id,
@@ -75,11 +154,38 @@ fun ProjectFilterRow(projects: List<ProjectWithCount>, filter: GalleryFilter, on
             FilterChip(
                 selected = filter == GalleryFilter.Unfiled,
                 onClick = { onFilter(GalleryFilter.Unfiled) },
-                label = { Text("No project") },
+                label = { Text(tr("No project")) },
                 leadingIcon = { Icon(Icons.Outlined.FolderOff, contentDescription = null, modifier = Modifier.size(16.dp)) }
             )
         }
     }
+
+    if (pickDates) {
+        val picker = rememberDateRangePickerState()
+        DatePickerDialog(
+            onDismissRequest = { pickDates = false },
+            confirmButton = {
+                TextButton(
+                    enabled = picker.selectedStartDateMillis != null,
+                    onClick = {
+                        // The picker speaks UTC midnights; a single tapped day is a one-day range.
+                        val first = utcDay(picker.selectedStartDateMillis ?: return@TextButton)
+                        val last = picker.selectedEndDateMillis?.let(::utcDay) ?: first
+                        onDates(DateChoice(DatePreset.CUSTOM, DateSpan(first, last)))
+                        pickDates = false
+                    }
+                ) { Text(tr("Show photos")) }
+            },
+            dismissButton = { TextButton(onClick = { pickDates = false }) { Text(tr("Cancel")) } }
+        ) { DateRangePicker(picker, showModeToggle = false, modifier = Modifier.weight(1f)) }
+    }
+}
+
+private fun utcDay(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+
+private fun spanLabel(span: DateSpan): String {
+    val format = DateTimeFormatter.ofPattern("d MMM yyyy", Lang.locale)
+    return if (span.first == span.last) span.first.format(format) else span.first.format(format) + " – " + span.last.format(format)
 }
 
 /** Pick CSV, KML or GeoJSON, with a hint of what opens each. */
@@ -87,7 +193,7 @@ fun ProjectFilterRow(projects: List<ProjectWithCount>, filter: GalleryFilter, on
 fun ExportFormatDialog(count: Int, onPick: (ExportFormat) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Export $count location" + if (count == 1) "" else "s") },
+        title = { Text(trn(count, "Export {0} location", "Export {0} locations")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 ExportFormat.entries.forEach { f ->
@@ -99,7 +205,7 @@ fun ExportFormatDialog(count: Int, onPick: (ExportFormat) -> Unit, onDismiss: ()
                     )
                 }
                 Text(
-                    "Includes time, coordinates, place, note, project and each photo's SHA-256. Photos themselves are not included.",
+                    tr("Includes time, coordinates, place, note, project and each photo's SHA-256. Photos themselves are not included."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = Spacing.S)
@@ -107,7 +213,7 @@ fun ExportFormatDialog(count: Int, onPick: (ExportFormat) -> Unit, onDismiss: ()
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
     )
 }
 
@@ -125,27 +231,27 @@ fun ExportProgressDialog(state: ExportState, onShare: (ExportState.Ready) -> Uni
                     if (state.total > 0) {
                         LinearProgressIndicator(progress = { state.done / state.total.toFloat() }, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.size(Spacing.S))
-                        Text("${state.done} of ${state.total} photos, each re-verified", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("{0} of {1} photos, each re-verified", state.done, state.total), style = MaterialTheme.typography.bodySmall)
                     } else {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
         )
         is ExportState.Failed -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Export failed") },
+            title = { Text(tr("Export failed")) },
             text = { Text(state.message) },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } }
+            confirmButton = { TextButton(onClick = onDismiss) { Text(tr("OK")) } }
         )
         is ExportState.Ready -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Ready") },
-            text = { Text("${state.title} is ready to share or save.") },
-            confirmButton = { TextButton(onClick = { onShare(state) }) { Text("Share or save") } },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+            title = { Text(tr("Ready")) },
+            text = { Text(tr("{0} is ready to share or save.", state.title)) },
+            confirmButton = { TextButton(onClick = { onShare(state) }) { Text(tr("Share or save")) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } }
         )
     }
 }
@@ -165,7 +271,7 @@ fun MoveToProjectDialog(
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Move $count photo" + if (count == 1) "" else "s") },
+        title = { Text(trn(count, "Move {0} photo", "Move {0} photos")) },
         text = {
             Column {
                 LazyColumn(Modifier.heightIn(max = 300.dp)) {
@@ -180,7 +286,7 @@ fun MoveToProjectDialog(
                     item {
                         ListItem(
                             leadingContent = { Icon(Icons.Outlined.FolderOff, contentDescription = null) },
-                            headlineContent = { Text("No project") },
+                            headlineContent = { Text(tr("No project")) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable { onMove(null) }
                         )
@@ -191,7 +297,7 @@ fun MoveToProjectDialog(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it.take(80); error = null },
-                        label = { Text("New project name") },
+                        label = { Text(tr("New project name")) },
                         isError = error != null,
                         supportingText = { error?.let { Text(it) } },
                         singleLine = true,
@@ -201,15 +307,15 @@ fun MoveToProjectDialog(
                     TextButton(onClick = { creating = true }) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(Spacing.S))
-                        Text("New project")
+                        Text(tr("New project"))
                     }
                 }
             }
         },
         confirmButton = {
-            if (creating) TextButton(onClick = { scope.launchSafely(tag = "Projects") { error = onCreate(name); if (error == null) onDismiss() } }) { Text("Create and move") }
+            if (creating) TextButton(onClick = { scope.launchSafely(tag = "Projects") { error = onCreate(name); if (error == null) onDismiss() } }) { Text(tr("Create and move")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
     )
 }
 
@@ -226,10 +332,10 @@ fun ManageProjectsDialog(
     var deleting by remember { mutableStateOf<ProjectWithCount?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Projects") },
+        title = { Text(tr("Projects")) },
         text = {
             if (projects.isEmpty()) {
-                Text("No projects yet. Create one from the camera screen, under the viewfinder.")
+                Text(tr("No projects yet. Create one from the camera screen, under the viewfinder."))
             } else {
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     items(projects, key = { it.id }) { p ->
@@ -237,41 +343,41 @@ fun ManageProjectsDialog(
                             Column(Modifier.weight(1f)) {
                                 Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    "${p.photoCount} photo" + (if (p.photoCount == 1) "" else "s") + if (p.archived) " · archived" else "",
+                                    trn(p.photoCount, "{0} photo", "{0} photos") + if (p.archived) " · archived" else "",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            IconButton(onClick = { renaming = p }) { Icon(Icons.Outlined.Edit, contentDescription = "Rename ${p.name}") }
+                            IconButton(onClick = { renaming = p }) { Icon(Icons.Outlined.Edit, contentDescription = tr("Rename {0}", p.name)) }
                             IconButton(onClick = { onArchive(p.id, !p.archived) }) {
-                                Icon(if (p.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, contentDescription = if (p.archived) "Unarchive" else "Archive")
+                                Icon(if (p.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, contentDescription = if (p.archived) tr("Unarchive") else tr("Archive"))
                             }
-                            IconButton(onClick = { deleting = p }) { Icon(Icons.Outlined.Delete, contentDescription = "Delete ${p.name}") }
+                            IconButton(onClick = { deleting = p }) { Icon(Icons.Outlined.Delete, contentDescription = tr("Delete {0}", p.name)) }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done")) } }
     )
 
     renaming?.let { p ->
         var text by remember(p.id) { mutableStateOf(p.name) }
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Rename project") },
+            title = { Text(tr("Rename project")) },
             text = { OutlinedTextField(value = text, onValueChange = { text = it.take(80) }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { onRename(p.id, text); renaming = null }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } }
+            confirmButton = { TextButton(onClick = { onRename(p.id, text); renaming = null }) { Text(tr("Save")) } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text(tr("Cancel")) } }
         )
     }
     deleting?.let { p ->
         AlertDialog(
             onDismissRequest = { deleting = null },
             icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-            title = { Text("Delete ${p.name}?") },
-            text = { Text("Only the project is deleted. Its ${p.photoCount} photos stay in your gallery, without a project.") },
-            confirmButton = { TextButton(onClick = { onDelete(p.id); deleting = null }) { Text("Delete project") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }
+            title = { Text(tr("Delete {0}?", p.name)) },
+            text = { Text(trn(p.photoCount, "Only the project is deleted. Its {0} photo stays in your gallery, without a project.", "Only the project is deleted. Its {0} photos stay in your gallery, without a project.")) },
+            confirmButton = { TextButton(onClick = { onDelete(p.id); deleting = null }) { Text(tr("Delete project")) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Cancel")) } }
         )
     }
 }

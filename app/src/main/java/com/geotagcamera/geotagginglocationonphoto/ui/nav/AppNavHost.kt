@@ -1,5 +1,13 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.nav
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
+import com.geotagcamera.geotagginglocationonphoto.ui.detail.PhotoPager
+import com.geotagcamera.geotagginglocationonphoto.ui.gallery.GalleryViewModel
+import com.geotagcamera.geotagginglocationonphoto.ui.gallery.PhotoMapScreen
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ExitTransition
@@ -58,9 +66,9 @@ import com.geotagcamera.geotagginglocationonphoto.ui.verify.VerifyScreen
  * detail, verify, and about/legal, none of which show the bottom bar.
  */
 private sealed class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
-    data object Capture : Tab("capture", "Capture", Icons.Outlined.PhotoCamera, Icons.Filled.PhotoCamera)
-    data object Gallery : Tab("gallery", "Gallery", Icons.Outlined.PhotoLibrary, Icons.Filled.PhotoLibrary)
-    data object Settings : Tab("settings", "Settings", Icons.Outlined.Settings, Icons.Filled.Settings)
+    data object Capture : Tab("capture", trKey("Capture"), Icons.Outlined.PhotoCamera, Icons.Filled.PhotoCamera)
+    data object Gallery : Tab("gallery", trKey("Gallery"), Icons.Outlined.PhotoLibrary, Icons.Filled.PhotoLibrary)
+    data object Settings : Tab("settings", trKey("Settings"), Icons.Outlined.Settings, Icons.Filled.Settings)
 }
 
 private val tabs = listOf(Tab.Capture, Tab.Gallery, Tab.Settings)
@@ -73,6 +81,8 @@ private object Routes {
     const val VERIFY = "verify?uri={uri}"
     const val ABOUT_LEGAL = "aboutLegal"
     const val OFFLINE_MAPS = "offlineMaps"
+    const val LANGUAGE = "language"
+    const val PHOTO_MAP = "photoMap"
     const val LEGAL_DOC = "legal/{doc}"
     const val REPORT = "report?crash={crash}"
     const val MY_REPORTS = "myReports"
@@ -138,16 +148,16 @@ fun GeoTagCameraApp(
     if (crashOffer && !consentShowing) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
-            title = { androidx.compose.material3.Text("GeoTag Camera closed or froze unexpectedly") },
-            text = { androidx.compose.material3.Text("Send the crash details to the developer? You'll see the email before anything is sent. Your photos and locations are not included.") },
+            title = { androidx.compose.material3.Text(tr("GeoTag Camera closed or froze unexpectedly")) },
+            text = { androidx.compose.material3.Text(tr("Send the crash details to the developer? You'll see the email before anything is sent. Your photos and locations are not included.")) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = { crashOffer = false; navController.navigate(Routes.report(crash = true)) }) {
-                    androidx.compose.material3.Text("Write report")
+                    androidx.compose.material3.Text(tr("Write report"))
                 }
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { crashOffer = false; com.geotagcamera.geotagginglocationonphoto.support.CrashCatcher.clear(appContext) }) {
-                    androidx.compose.material3.Text("No, delete it")
+                    androidx.compose.material3.Text(tr("No, delete it"))
                 }
             }
         )
@@ -207,7 +217,7 @@ fun GeoTagCameraApp(
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             ),
-                            label = { Text(tab.label, style = MaterialTheme.typography.labelLarge) }
+                            label = { Text(tr(tab.label), style = MaterialTheme.typography.labelLarge) }
                         )
                     }
                 }
@@ -273,6 +283,7 @@ fun GeoTagCameraApp(
                 GalleryScreen(
                     onOpenPhoto = { id -> navController.navigate(Routes.photoDetail(id)) },
                     onOpenCamera = { goToTab(Tab.Capture.route) },
+                    onOpenMap = { navController.navigate(Routes.PHOTO_MAP) },
                     onVerifyExternal = { uriStr ->
                         pendingVerifyUri = uriStr
                         navController.navigate(Routes.verify())
@@ -285,6 +296,7 @@ fun GeoTagCameraApp(
                     onOpenAboutLegal = { navController.navigate(Routes.ABOUT_LEGAL) },
                     onOpenOfflineMaps = { navController.navigate(Routes.OFFLINE_MAPS) },
                     onOpenReport = { navController.navigate(Routes.report()) },
+                    onOpenLanguage = { navController.navigate(Routes.LANGUAGE) },
                     onOpenMyReports = { navController.navigate(Routes.MY_REPORTS) }
                 )
             }
@@ -293,13 +305,29 @@ fun GeoTagCameraApp(
                 arguments = listOf(navArgument("photoId") { type = NavType.LongType })
             ) { entry ->
                 val photoId = entry.arguments?.getLong("photoId") ?: return@composable
-                PhotoDetailScreen(
-                    photoId = photoId,
+                // The gallery below shares its list, so a swipe goes to the next photo of that list.
+                val gallery = remember(entry) { runCatching { navController.getBackStackEntry(Tab.Gallery.route) }.getOrNull() }
+                val shown = gallery?.let { viewModel<GalleryViewModel>(it).shown.collectAsStateWithLifecycle().value }
+                // Fixed while the page is open: a photo that stops matching must not shift the pages.
+                var photos by remember(entry) { mutableStateOf<List<PhotoEntity>?>(null) }
+                if (photos == null) photos = shown?.photos?.takeIf { list -> list.any { it.id == photoId } }
+                val list = photos
+                val openVerify: (String) -> Unit = { uriStr ->
+                    pendingVerifyUri = uriStr
+                    navController.navigate(Routes.verify())
+                }
+                if (list != null) {
+                    PhotoPager(list, photoId, onBack = { navController.popBackStack() }, onVerify = openVerify)
+                } else if (gallery == null || shown != null) {
+                    PhotoDetailScreen(photoId = photoId, onBack = { navController.popBackStack() }, onVerify = openVerify)
+                }
+            }
+            composable(Routes.PHOTO_MAP) { entry ->
+                val gallery = remember(entry) { navController.getBackStackEntry(Tab.Gallery.route) }
+                PhotoMapScreen(
+                    viewModel = viewModel(gallery),
                     onBack = { navController.popBackStack() },
-                    onVerify = { uriStr ->
-                        pendingVerifyUri = uriStr
-                        navController.navigate(Routes.verify())
-                    }
+                    onOpenPhoto = { id -> navController.navigate(Routes.photoDetail(id)) }
                 )
             }
             composable(
@@ -356,6 +384,9 @@ fun GeoTagCameraApp(
                     id = entry.arguments?.getString("id").orEmpty(),
                     onBack = { navController.popBackStack() }
                 )
+            }
+            composable(Routes.LANGUAGE) {
+                com.geotagcamera.geotagginglocationonphoto.ui.language.LanguageScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.OFFLINE_MAPS) {
                 com.geotagcamera.geotagginglocationonphoto.ui.maps.OfflineMapsScreen(onBack = { navController.popBackStack() })

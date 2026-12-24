@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.content.Context
 import com.geotagcamera.geotagginglocationonphoto.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -152,7 +153,7 @@ object ReportThreads {
 
     /** The user writes back in a thread. On success the thread is updated from the server's copy. */
     suspend fun reply(context: Context, id: String, text: String): Outcome = withContext(Dispatchers.IO) {
-        val t = find(context, id) ?: return@withContext Outcome.Rejected("This conversation is no longer on this phone.")
+        val t = find(context, id) ?: return@withContext Outcome.Rejected(tr("This conversation is no longer on this phone."))
         val body = JSONObject().put("action", "reply").put("id", t.id).put("token", t.token).put("message", text.trim())
         when (val r = post(body)) {
             is Response.Ok -> {
@@ -200,7 +201,7 @@ object ReportThreads {
             val json = runCatching { JSONObject(text) }.getOrNull()
             when {
                 code in 200..299 && json?.optBoolean("ok") == true -> Response.Ok(json)
-                code in 400..499 || code == 503 -> Response.Refused(code, json?.optString("error")?.takeIf { it.isNotBlank() } ?: "The server did not accept this.")
+                code in 400..499 || code == 503 -> Response.Refused(code, json?.optString("error")?.takeIf { it.isNotBlank() } ?: tr("The server did not accept this."))
                 else -> Response.Offline
             }
         } catch (e: IOException) {

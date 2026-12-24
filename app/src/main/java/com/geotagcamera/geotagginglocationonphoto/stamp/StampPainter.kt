@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.stamp
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -247,7 +248,7 @@ object StampPainter {
         listOfNotNull(spec.dateTimeText, spec.gmtOffsetText?.replace(' ', NBSP)).joinToString(" ").takeIf { it.isNotBlank() }
 
     private fun marksText(spec: StampSpec): String? =
-        listOfNotNull(if (spec.showSignedMark) "SIGNED" else null, if (spec.showBrandMark) "GEOTAG" else null)
+        listOfNotNull(if (spec.showSignedMark) tr("SIGNED") else null, if (spec.showBrandMark) "GEOTAG" else null)
             .joinToString("  ·  ").takeIf { it.isNotBlank() }
 
     // ---- Minimal: a small pill, coordinates and date/time only ----

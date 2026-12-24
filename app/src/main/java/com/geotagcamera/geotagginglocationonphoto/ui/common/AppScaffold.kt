@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.common
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -37,7 +38,7 @@ fun AppScaffold(
     title: String,
     onBack: (() -> Unit)? = null,
     backIcon: ImageVector = Icons.AutoMirrored.Filled.ArrowBack,
-    backDescription: String = "Back",
+    backDescription: String = tr("Back"),
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },

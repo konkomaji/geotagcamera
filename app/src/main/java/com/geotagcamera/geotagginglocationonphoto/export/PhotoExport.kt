@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.export
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
 import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,9 +11,9 @@ import java.util.TimeZone
 
 /** Formats the user can pick when exporting photo locations. */
 enum class ExportFormat(val label: String, val extension: String, val mimeType: String, val hint: String) {
-    CSV("CSV", "csv", "text/csv", "Spreadsheets: Excel, Google Sheets, LibreOffice"),
-    KML("KML", "kml", "application/vnd.google-earth.kml+xml", "Google Earth, Google My Maps"),
-    GEOJSON("GeoJSON", "geojson", "application/geo+json", "QGIS, ArcGIS, web maps")
+    CSV("CSV", "csv", "text/csv", trKey("Spreadsheets: Excel, Google Sheets, LibreOffice")),
+    KML("KML", "kml", "application/vnd.google-earth.kml+xml", trKey("Google Earth, Google My Maps")),
+    GEOJSON("GeoJSON", "geojson", "application/geo+json", trKey("QGIS, ArcGIS, web maps"))
 }
 
 /**
@@ -33,7 +34,8 @@ object PhotoExport {
 
     private val HEADER = listOf(
         "id", "captured_at", "latitude", "longitude", "altitude_m", "accuracy_m", "bearing_deg",
-        "place", "address", "note", "project", "organisation", "field_worker_signature", "sha256", "signing_key", "file"
+        "place", "address", "note", "project", "organisation", "field_worker_signature", "sha256", "signing_key", "file",
+        "note_added_later", "note_added_later_at"
     )
 
     fun csv(photos: List<PhotoEntity>, projectNames: Map<Long, String>): String = buildString {
@@ -49,7 +51,8 @@ object PhotoExport {
                 p.placeName.orEmpty(), p.address.orEmpty(), p.note.orEmpty(),
                 p.projectId?.let { projectNames[it] }.orEmpty(), p.orgLabel.orEmpty(),
                 if (p.fieldWorkerSignature) "yes" else "no",
-                p.sha256Hash, p.signingKeyAlias, p.filePath
+                p.sha256Hash, p.signingKeyAlias, p.filePath,
+                p.laterNote.orEmpty(), p.laterNoteAtEpochMs?.let(::iso).orEmpty()
             )
             appendLine(row.joinToString(",") { csvCell(it) })
         }
@@ -65,7 +68,7 @@ object PhotoExport {
             appendLine("    <name>${xml(p.note ?: p.placeName ?: shortTime(p.capturedAtEpochMs))}</name>")
             appendLine("    <TimeStamp><when>${iso(p.capturedAtEpochMs)}</when></TimeStamp>")
             val lines = listOfNotNull(
-                p.placeName, p.address, p.note?.let { "Note: $it" },
+                p.placeName, p.address, p.note?.let { "Note: $it" }, p.laterNote?.let { "Note added after capture: $it" },
                 p.projectId?.let { projectNames[it] }?.let { "Project: $it" },
                 "Taken: ${iso(p.capturedAtEpochMs)}",
                 p.accuracyMeters?.let { "Accuracy: ±%.0f m".format(Locale.US, it) },
@@ -113,6 +116,8 @@ object PhotoExport {
         p.placeName?.let { "place" to it },
         p.address?.let { "address" to it },
         p.note?.let { "note" to it },
+        p.laterNote?.let { "note_added_later" to it },
+        p.laterNoteAtEpochMs?.let { "note_added_later_at" to iso(it) },
         p.projectId?.let { projectNames[it] }?.let { "project" to it },
         p.orgLabel?.let { "organisation" to it },
         "field_worker_signature" to if (p.fieldWorkerSignature) "yes" else "no",

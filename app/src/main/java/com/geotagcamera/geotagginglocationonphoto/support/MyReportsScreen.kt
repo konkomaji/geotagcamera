@@ -1,5 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,9 +77,9 @@ fun MyReportsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNewReport: (
         val r = ReportThreads.refresh(context)
         refreshing = false
         if (!quiet) when (r) {
-            is ReportThreads.Outcome.Checked -> snackbar.showSnackbar(if (r.newlyAnswered.isEmpty()) "No new answers." else "New answer received.")
+            is ReportThreads.Outcome.Checked -> snackbar.showSnackbar(if (r.newlyAnswered.isEmpty()) tr("No new answers.") else tr("New answer received."))
             is ReportThreads.Outcome.Rejected -> snackbar.showSnackbar(r.message)
-            ReportThreads.Outcome.Offline -> snackbar.showSnackbar("No connection. Answers will arrive later.")
+            ReportThreads.Outcome.Offline -> snackbar.showSnackbar(tr("No connection. Answers will arrive later."))
         }
     }
     LaunchedEffect(Unit) {
@@ -87,12 +89,12 @@ fun MyReportsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNewReport: (
     }
 
     AppScaffold(
-        title = "My reports",
+        title = tr("My reports"),
         onBack = onBack,
         snackbarHostState = snackbar,
         actions = {
             if (refreshing) CircularProgressIndicator(Modifier.padding(Spacing.M).size(20.dp), strokeWidth = 2.dp)
-            else IconButton(onClick = { scope.launch { refresh(quiet = false) } }) { Icon(Icons.Outlined.Refresh, contentDescription = "Check for answers") }
+            else IconButton(onClick = { scope.launch { refresh(quiet = false) } }) { Icon(Icons.Outlined.Refresh, contentDescription = tr("Check for answers")) }
         }
     ) { padding ->
         if (!loaded && threads.isEmpty()) {
@@ -101,14 +103,14 @@ fun MyReportsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNewReport: (
         }
         if (threads.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(padding).padding(Spacing.XL), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("No reports yet", style = MaterialTheme.typography.titleMedium)
+                Text(tr("No reports yet"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Reports you send with \"Send report\" appear here. When the developer answers, you get a notification and can reply.",
+                    tr("Reports you send with \"Send report\" appear here. When the developer answers, you get a notification and can reply."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = Spacing.S)
                 )
-                TextButton(onClick = onNewReport, modifier = Modifier.padding(top = Spacing.M)) { Text("Write a report") }
+                TextButton(onClick = onNewReport, modifier = Modifier.padding(top = Spacing.M)) { Text(tr("Write a report")) }
             }
             return@AppScaffold
         }
@@ -120,12 +122,12 @@ fun MyReportsScreen(onBack: () -> Unit, onOpen: (String) -> Unit, onNewReport: (
                     },
                     supportingContent = {
                         val state = when {
-                            t.gone -> "Ended"
-                            t.closed -> "Closed"
-                            t.developerCount > 0 -> "Answered"
-                            else -> "Waiting for an answer"
+                            t.gone -> tr("Ended")
+                            t.closed -> tr("Closed")
+                            t.developerCount > 0 -> tr("Answered")
+                            else -> tr("Waiting for an answer")
                         }
-                        Text("${t.kind} · $state · ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(t.lastActivityMs))}")
+                        Text("${tr(t.kind)} · $state · ${DateFormat.getDateInstance(DateFormat.MEDIUM, Lang.locale).format(Date(t.lastActivityMs))}")
                     },
                     trailingContent = {
                         if (t.unread) Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary, CircleShape).padding(0.dp))
@@ -164,16 +166,16 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
     LaunchedEffect(thread?.messages?.size) { thread?.messages?.size?.takeIf { it > 0 }?.let { listState.animateScrollToItem(it - 1) } }
 
     AppScaffold(
-        title = thread?.title ?: "Report",
+        title = thread?.title ?: tr("Report"),
         onBack = onBack,
         snackbarHostState = snackbar,
         actions = {
-            if (thread != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, contentDescription = "Remove from this phone") }
+            if (thread != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, contentDescription = tr("Remove from this phone")) }
         }
     ) { padding ->
         if (thread == null) {
             Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
-                if (loaded) Text("This report is no longer on this phone.") else CircularProgressIndicator()
+                if (loaded) Text(tr("This report is no longer on this phone.")) else CircularProgressIndicator()
             }
             return@AppScaffold
         }
@@ -181,7 +183,7 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
             LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(Spacing.L)) {
                 item {
                     Text(
-                        "Reference ${thread.id}. Only this phone can read this conversation.",
+                        tr("Reference {0}. Only this phone can read this conversation.", thread.id),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = Spacing.S)
@@ -191,7 +193,7 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
                 if (thread.developerCount == 0 && !thread.gone) {
                     item {
                         Text(
-                            "Sent. You'll get a notification when the developer answers.",
+                            tr("Sent. You'll get a notification when the developer answers."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = Spacing.S)
@@ -202,7 +204,7 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
             HorizontalDivider()
             if (thread.gone) {
                 Text(
-                    "This conversation has ended on the server. Send a new report if you need more help.",
+                    tr("This conversation has ended on the server. Send a new report if you need more help."),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(Spacing.L)
                 )
@@ -211,7 +213,7 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it.take(4000) },
-                        placeholder = { Text(if (thread.closed) "Write to reopen" else "Write a reply") },
+                        placeholder = { Text(if (thread.closed) tr("Write to reopen") else tr("Write a reply")) },
                         modifier = Modifier.weight(1f),
                         maxLines = 5
                     )
@@ -223,14 +225,14 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
                                 when (val r = ReportThreads.reply(context, id, draft)) {
                                     is ReportThreads.Outcome.Checked -> draft = ""
                                     is ReportThreads.Outcome.Rejected -> snackbar.showSnackbar(r.message)
-                                    ReportThreads.Outcome.Offline -> snackbar.showSnackbar("No connection. Your reply was not sent.")
+                                    ReportThreads.Outcome.Offline -> snackbar.showSnackbar(tr("No connection. Your reply was not sent."))
                                 }
                                 sending = false
                             }
                         }
                     ) {
                         if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Send reply")
+                        else Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = tr("Send reply"))
                     }
                 }
             }
@@ -240,16 +242,16 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Remove this conversation?") },
-            text = { Text("It is removed from this phone and you will not get further answers to it. The developer keeps their copy until it expires.") },
+            title = { Text(tr("Remove this conversation?")) },
+            text = { Text(tr("It is removed from this phone and you will not get further answers to it. The developer keeps their copy until it expires.")) },
             confirmButton = { TextButton(onClick = {
                 confirmDelete = false
                 // Application context: the write outlives this screen, which closes right away.
                 val app = context.applicationContext
                 scope.launch(Dispatchers.IO) { ReportThreads.remove(app, id) }
                 onBack()
-            }) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+            }) { Text(tr("Remove")) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } }
         )
     }
 }
@@ -265,7 +267,7 @@ private fun Bubble(m: ReportThreads.Message) {
         ) {
             Column(Modifier.padding(horizontal = Spacing.M, vertical = Spacing.S)) {
                 Text(
-                    (if (dev) "Developer" else "You") + " · " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(m.atEpochSec * 1000)),
+                    (if (dev) tr("Developer") else tr("You")) + " · " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Lang.locale).format(Date(m.atEpochSec * 1000)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

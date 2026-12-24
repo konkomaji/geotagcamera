@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Note after capture**: open a photo to add a note, change it or remove it. The app keeps it beside the photo and marks it "Added after capture". CSV, KML, GeoJSON and PDF exports include it. The note printed on the photo, and the signature, stay as they were taken.
+- **Share with note**: makes a copy with the added note in a strip below the photo. The copy says it is a copy and can't be verified; the original can still be shared as before.
+
+- **Languages**: Settings > Language lists the languages you can download, use and remove. A language works offline once downloaded. The stamp and PDF reports use it too.
+- **Search and filters in the gallery**: find photos by place, address, note, organisation or project; filter by date; show newest or oldest first. Exports and reports use what is shown.
+- **Photo map**: the photos the gallery shows, as points on the street map. Tap a point to open its photos.
+- **Full screen and swipe**: swipe between photos; tap a photo for full screen, then pinch or double-tap to zoom.
+
+### Changed
+- The gallery uses Android's own thumbnails and lets the database filter, so it reads far less while you scroll.
+- The map engine no longer loads while the app is starting, and a compass change redraws only the stamp.
+- The app no longer asks at the start for access to the location in your photos. Verify and Import photos ask when they need it.
+
+### Fixed
+- A crash that happened while an older crash report was still waiting is now offered for sending too, instead of being skipped.
+
 ## [1.4.5] - 2026-12-09
 
 **Needs Android 10 or newer** (was Android 8). Installs over 1.4.x and keeps your photos, projects and settings.

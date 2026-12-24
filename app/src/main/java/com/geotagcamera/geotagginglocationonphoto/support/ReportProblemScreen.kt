@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,7 +80,7 @@ fun ReportProblemScreen(
     val crash = remember { if (fromCrash) CrashCatcher.pending(context) else null }
 
     var kind by rememberSaveable { mutableStateOf(ProblemReport.Kind.PROBLEM) }
-    var message by rememberSaveable { mutableStateOf(if (crash != null) "The app closed unexpectedly. What I was doing: " else "") }
+    var message by rememberSaveable { mutableStateOf(if (crash != null) tr("The app closed unexpectedly. What I was doing:") + " " else "") }
     var includeDevice by rememberSaveable { mutableStateOf(true) }
     var includeLog by rememberSaveable { mutableStateOf(false) }
     var includeCrash by rememberSaveable { mutableStateOf(crash != null) }
@@ -111,7 +112,7 @@ fun ReportProblemScreen(
         ActivityResultContracts.PickMultipleVisualMedia(ReportAttachments.MAX_IMAGES + ReportAttachments.MAX_VIDEOS)
     ) { uris -> viewModel.addPicked(uris) }
 
-    AppScaffold(title = "Report a problem", onBack = onBack, snackbarHostState = snackbar) { padding ->
+    AppScaffold(title = tr("Report a problem"), onBack = onBack, snackbarHostState = snackbar) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -125,7 +126,7 @@ fun ReportProblemScreen(
         ) {
             Column(Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
                 Text(
-                    "Goes straight to the developer at ${ProblemReport.EMAIL}. You see everything that is included, and nothing is sent until you press Send.",
+                    tr("Goes straight to the developer, through the app's website (konkomaji.com). You see everything that is included, and nothing is sent until you press Send."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -137,7 +138,7 @@ fun ReportProblemScreen(
                             onClick = { kind = k },
                             shape = SegmentedButtonDefaults.itemShape(i, ProblemReport.Kind.entries.size),
                             icon = {},
-                            label = { Text(k.label, maxLines = 1) }
+                            label = { Text(tr(k.label), maxLines = 1) }
                         )
                     }
                 }
@@ -145,7 +146,7 @@ fun ReportProblemScreen(
                 OutlinedTextField(
                     value = message,
                     onValueChange = { message = it.take(4000) },
-                    label = { Text(if (kind == ProblemReport.Kind.PROBLEM) "What happened, and what did you expect?" else "Your message") },
+                    label = { Text(if (kind == ProblemReport.Kind.PROBLEM) tr("What happened, and what did you expect?") else tr("Your message")) },
                     minLines = 5,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp)
                 )
@@ -153,15 +154,15 @@ fun ReportProblemScreen(
                 OutlinedTextField(
                     value = contact,
                     onValueChange = { contact = it.take(200) },
-                    label = { Text("Your email, if you'd like a reply (optional)") },
+                    label = { Text(tr("Your email, if you'd like a reply (optional)")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.size(Spacing.S))
-                Check("Include device details", ProblemReport.deviceInfo(context).replace("\n", " · "), includeDevice) { includeDevice = it }
-                Check("Attach app log", "Recent messages from this app only. Map tile addresses are removed.", includeLog) { includeLog = it }
-                if (crash != null) Check("Include crash details", "From the last time the app closed unexpectedly.", includeCrash) { includeCrash = it }
+                Check(tr("Include device details"), ProblemReport.deviceInfo(context).replace("\n", " · "), includeDevice) { includeDevice = it }
+                Check(tr("Attach app log"), tr("Recent messages from this app only. Map tile addresses are removed."), includeLog) { includeLog = it }
+                if (crash != null) Check(tr("Include crash details"), tr("From the last time the app closed unexpectedly."), includeCrash) { includeCrash = it }
                 Spacer(Modifier.size(Spacing.S))
                 attachments.forEach { a ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -172,7 +173,7 @@ fun ReportProblemScreen(
                         Spacer(Modifier.size(Spacing.M))
                         Text(a.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         IconButton(onClick = { viewModel.remove(a) }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Remove ${a.label}")
+                            Icon(Icons.Outlined.Close, contentDescription = tr("Remove {0}", a.label))
                         }
                     }
                 }
@@ -183,33 +184,30 @@ fun ReportProblemScreen(
                 ) {
                     Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(Spacing.S))
-                    Text("Add screenshot or screen recording")
+                    Text(tr("Add screenshot or screen recording"))
                 }
                 Text(
-                    "Screenshots are resized and their hidden data (including GPS) removed before sending. " +
-                        "Up to ${ReportAttachments.MAX_IMAGES} screenshots and one recording of up to ${ReportAttachments.MAX_VIDEO_BYTES / 1024 / 1024} MB. " +
-                        "Screen recordings are fine; a video from the camera may contain where it was filmed. " +
-                        "Attachments go with Send report only.",
+                    tr("Screenshots are resized and their hidden data (including GPS) removed before sending. Up to {0} screenshots and one recording of up to {1} MB. Screen recordings are fine; a video from the camera may contain where it was filmed. Attachments go with Send report only.", ReportAttachments.MAX_IMAGES, ReportAttachments.MAX_VIDEO_BYTES / 1024 / 1024),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = Spacing.XS)
                 )
                 Text(
-                    "Never included: your photos, locations or capture list.",
+                    tr("Never included: your photos, locations or capture list."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = Spacing.S)
                 )
                 if (sentId != null) {
                     Text(
-                        if (sentHasThread) "Sent. Thank you, the developer reads every report. You'll get a notification when they answer, and can reply under Settings > My reports. Reference: $sentId"
-                        else "Sent. Thank you, the developer reads every report. Reference: $sentId",
+                        if (sentHasThread) tr("Sent. Thank you, the developer reads every report. You'll get a notification when they answer, and can reply under Settings > My reports. Reference: {0}", sentId)
+                        else tr("Sent. Thank you, the developer reads every report. Reference: {0}", sentId),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(vertical = Spacing.S)
                     )
                     if (sentHasThread) {
-                        androidx.compose.material3.TextButton(onClick = { onOpenThread(sentId) }) { Text("Open conversation") }
+                        androidx.compose.material3.TextButton(onClick = { onOpenThread(sentId) }) { Text(tr("Open conversation")) }
                     }
                 }
                 Button(
@@ -225,7 +223,7 @@ fun ReportProblemScreen(
                         Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.size(Spacing.S))
-                    Text(if (sending) "Sending" else "Send report")
+                    Text(if (sending) tr("Sending") else tr("Send report"))
                 }
                 OutlinedButton(
                     onClick = {
@@ -241,14 +239,14 @@ fun ReportProblemScreen(
                                 if (crash != null) CrashCatcher.clear(context)
                             } else {
                                 noEmailApp = true
-                                snackbar.showSnackbar("No email app found. Copy the report, or use GitHub instead.")
+                                snackbar.showSnackbar(tr("No email app found. Copy the report, or use GitHub instead."))
                             }
                         }
                     },
                     enabled = message.trim().length >= 5,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.S)
                 ) {
-                    Text("Send with my email app instead")
+                    Text(tr("Send with my email app instead"))
                 }
                 if (noEmailApp) {
                     OutlinedButton(
@@ -259,24 +257,24 @@ fun ReportProblemScreen(
                                 ProblemReport.body(context, message, includeDevice, if (includeCrash) crash else null)
                             )
                             if (crash != null) CrashCatcher.clear(context)
-                            scope.launch { snackbar.showSnackbar("Report copied. Paste it into an email to ${ProblemReport.EMAIL}.") }
+                            scope.launch { snackbar.showSnackbar(tr("Report copied. Paste it into an email to {0}.", ProblemReport.EMAIL)) }
                         },
                         enabled = message.trim().length >= 5,
                         modifier = Modifier.fillMaxWidth().padding(top = Spacing.S)
                     ) {
                         Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(Spacing.S))
-                        Text("Copy report")
+                        Text(tr("Copy report"))
                     }
                 }
                 OutlinedButton(
                     onClick = { ProblemReport.openIssues(context, ProblemReport.issueUrl(kind, message, includeDevice, context)) },
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.S)
                 ) {
-                    Text("Report on GitHub instead")
+                    Text(tr("Report on GitHub instead"))
                 }
                 Text(
-                    "GitHub issues are public. Crash details and logs are never added there.",
+                    tr("GitHub issues are public. Crash details and logs are never added there."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = Spacing.XS)

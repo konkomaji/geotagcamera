@@ -1,5 +1,14 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.gallery
 
+import com.geotagcamera.geotagginglocationonphoto.data.PhotoQuery
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import java.time.LocalDate
+import java.time.ZoneId
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import com.geotagcamera.geotagginglocationonphoto.util.safeStateIn
 import android.app.Application
@@ -77,15 +86,15 @@ class GalleryViewModel(
 
     /** What the current filter is called, for file names and report titles. */
     fun scopeTitle(): String = when (val f = _filter.value) {
-        GalleryFilter.All -> "All photos"
-        GalleryFilter.Unfiled -> "Photos without a project"
-        is GalleryFilter.Project -> projects.value.firstOrNull { it.id == f.id }?.name ?: "Project"
+        GalleryFilter.All -> if (_search.value.isNotBlank() || _dates.value.preset != DatePreset.ANY) tr("Filtered photos") else tr("All photos")
+        GalleryFilter.Unfiled -> tr("Photos without a project")
+        is GalleryFilter.Project -> projects.value.firstOrNull { it.id == f.id }?.name ?: tr("Project")
     }
 
     fun exportLocations(format: com.geotagcamera.geotagginglocationonphoto.export.ExportFormat, photos: List<PhotoEntity>, title: String) {
         if (photos.isEmpty()) return
         exportJob?.cancel()
-        _export.value = ExportState.Working("Exporting ${photos.size} location" + if (photos.size == 1) "" else "s")
+        _export.value = ExportState.Working(trn(photos.size, "Exporting {0} location", "Exporting {0} locations"))
         exportJob = viewModelScope.launchSafely(tag = "Gallery") {
             _export.value = runCatching {
                 withContext(Dispatchers.IO) {
@@ -96,29 +105,29 @@ class GalleryViewModel(
                     file.writeText(text, Charsets.UTF_8)
                     ExportState.Ready(file, format.mimeType, "$title (${format.label})")
                 }
-            }.getOrElse { ExportState.Failed("Couldn't write the export. Check free storage and try again.") }
+            }.getOrElse { ExportState.Failed(tr("Couldn't write the export. Check free storage and try again.")) }
         }
     }
 
     fun buildReport(photos: List<PhotoEntity>, title: String, organisation: String?) {
         if (photos.isEmpty()) return
         exportJob?.cancel()
-        _export.value = ExportState.Working("Building report", 0, photos.size)
+        _export.value = ExportState.Working(tr("Building report"), 0, photos.size)
         exportJob = viewModelScope.launchSafely(tag = "Gallery") {
             _export.value = runCatching {
                 val context = getApplication<Application>()
                 val file = com.geotagcamera.geotagginglocationonphoto.export.ExportFiles.newFile(context, title, "pdf")
                 com.geotagcamera.geotagginglocationonphoto.export.ProjectReport(context).build(
                     com.geotagcamera.geotagginglocationonphoto.export.ProjectReport.Input(
-                        title = title, subtitle = "Site photo report", organisation = organisation, photos = photos
+                        title = title, subtitle = tr("Site photo report"), organisation = organisation, photos = photos
                     ),
                     file
-                ) { done, total -> _export.value = ExportState.Working("Building report", done, total) }
-                ExportState.Ready(file, "application/pdf", "$title (PDF report)")
+                ) { done, total -> _export.value = ExportState.Working(tr("Building report"), done, total) }
+                ExportState.Ready(file, "application/pdf", tr("{0} (PDF report)", title))
             }.getOrElse { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                if (e is OutOfMemoryError) ExportState.Failed("Not enough memory for this report. Try fewer photos.")
-                else ExportState.Failed("Couldn't build the report. Check free storage and try again.")
+                if (e is OutOfMemoryError) ExportState.Failed(tr("Not enough memory for this report. Try fewer photos."))
+                else ExportState.Failed(tr("Couldn't build the report. Check free storage and try again."))
             }
         }
     }
@@ -135,7 +144,7 @@ class GalleryViewModel(
             val result = withContext(Dispatchers.IO) {
                 runCatching { com.geotagcamera.geotagginglocationonphoto.data.PhotoImporter(getApplication()).import(uris, project) }.getOrNull()
             }
-            _message.value = result?.summary() ?: "Couldn't import those photos."
+            _message.value = result?.summary() ?: tr("Couldn't import those photos.")
         }
     }
 
@@ -146,8 +155,8 @@ class GalleryViewModel(
     /** Creates a project and moves [ids] into it. Returns an error message or null. */
     suspend fun createProjectAndMove(name: String, ids: Collection<Long>): String? {
         val clean = name.trim().take(80)
-        if (clean.isEmpty()) return "Give the project a name."
-        if (projectDao.countWithName(clean) > 0) return "A project with that name already exists."
+        if (clean.isEmpty()) return tr("Give the project a name.")
+        if (projectDao.countWithName(clean) > 0) return tr("A project with that name already exists.")
         val id = projectDao.insert(com.geotagcamera.geotagginglocationonphoto.data.ProjectEntity(name = clean, createdAtEpochMs = System.currentTimeMillis()))
         photoDao.moveToProject(ids.toList(), id)
         return null
@@ -167,20 +176,34 @@ class GalleryViewModel(
         }
     }
 
-    /** Null until the first database emission, so the screen can tell "loading" from "empty". */
-    val photos: StateFlow<List<PhotoEntity>?> = photoDao.observeAll()
+    /** Null until the database answers, so the screen can tell "loading" from "empty". */
+    val hasPhotos: StateFlow<Boolean?> = photoDao.observeHasAny()
         .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** [photos] narrowed to the current filter. */
-    val visiblePhotos: StateFlow<List<PhotoEntity>?> = kotlinx.coroutines.flow.combine(photos, _filter) { list, f ->
-        list?.filter { p ->
-            when (f) {
-                GalleryFilter.All -> true
-                GalleryFilter.Unfiled -> p.projectId == null
-                is GalleryFilter.Project -> p.projectId == f.id
-            }
-        }
-    }.safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private val _search = MutableStateFlow(savedState.get<String>(KEY_SEARCH).orEmpty())
+    val search: StateFlow<String> = _search.asStateFlow()
+    fun setSearch(text: String) { _search.value = text; savedState[KEY_SEARCH] = text }
+
+    private val _dates = MutableStateFlow(DateChoice.fromSaved(savedState.get<String>(KEY_DATES)))
+    val dates: StateFlow<DateChoice> = _dates.asStateFlow()
+    fun setDates(choice: DateChoice) { _dates.value = choice; savedState[KEY_DATES] = choice.toSaved() }
+
+    private val _newestFirst = MutableStateFlow(savedState.get<Boolean>(KEY_NEWEST) ?: true)
+    val newestFirst: StateFlow<Boolean> = _newestFirst.asStateFlow()
+    fun setNewestFirst(newest: Boolean) { _newestFirst.value = newest; savedState[KEY_NEWEST] = newest }
+
+    /** The photos that match the project, search and dates. Chosen by the database, grouped off the main thread. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
+    val shown: StateFlow<ShownPhotos?> = combine(
+        // Typing waits a moment; opening the gallery or clearing the search does not.
+        combine(_filter, _search.debounce { if (it.isEmpty()) 0L else SEARCH_DELAY_MS }, _dates) { filter, text, dates ->
+            val (from, until) = dates.preset.range(dates.span, LocalDate.now(), ZoneId.systemDefault())
+            PhotoQuery((filter as? GalleryFilter.Project)?.id, filter == GalleryFilter.Unfiled, text, from, until)
+        }.distinctUntilChanged().flatMapLatest { photoDao.observe(it.toSql()) },
+        _newestFirst
+    ) { photos, newest -> ShownPhotos.of(photos, newest) }
+        .flowOn(Dispatchers.Default)
+        .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val cacheDao = AppDatabase.get(application).verificationCacheDao()
 
@@ -237,7 +260,7 @@ class GalleryViewModel(
     }
 
     private suspend fun checkAround(ids: List<Long>) {
-        val list = visiblePhotos.value ?: return
+        val list = shown.value?.photos ?: return
         val onScreen = ids.toSet()
         val positions = list.indices.filter { list[it].id in onScreen }
         if (positions.isEmpty()) return
@@ -290,8 +313,8 @@ class GalleryViewModel(
             is VerificationOutcome.Unreadable -> TileStatus.UNKNOWN
         }
         checked += photo.id
-        // An unreadable file may be a transient error; don't remember it.
-        if (stamp != null && outcome !is VerificationOutcome.Unreadable) {
+        // An unreadable file may be a transient error, and hidden GPS may become readable; don't remember those.
+        if (stamp != null && outcome !is VerificationOutcome.Unreadable && outcome !is VerificationOutcome.MetadataUnavailable) {
             cacheDao.upsert(listOf(VerificationCacheEntity(photo.id, stamp.size, stamp.lastModified, status.name, System.currentTimeMillis())))
         }
         results.send(photo.id to status)
@@ -316,8 +339,10 @@ class GalleryViewModel(
             _tileStatus.update { it - deletedIds.toSet() }
             if (outcome.failed.isNotEmpty()) {
                 val n = outcome.failed.size
-                _message.value = if (n == 1) "Couldn't delete 1 photo. It may be in use or on removable storage."
-                else "Couldn't delete $n photos. They may be in use or on removable storage."
+                _message.value = trn(
+                    n, "Couldn't delete {0} photo. It may be in use or on removable storage.",
+                    "Couldn't delete {0} photos. They may be in use or on removable storage."
+                )
             }
             if (outcome.consent != null) {
                 idsAwaitingConsent = outcome.awaitingConsent.mapNotNull { byUri[it.toString()]?.id }
@@ -343,6 +368,10 @@ class GalleryViewModel(
 
     private companion object {
         const val KEY_FILTER = "gallery_filter"
+        const val KEY_SEARCH = "gallery_search"
+        const val KEY_DATES = "gallery_dates"
+        const val KEY_NEWEST = "gallery_newest_first"
+        const val SEARCH_DELAY_MS = 200L
         const val KEY_AWAITING = "gallery_ids_awaiting_consent"
         const val PUBLISH_INTERVAL_MS = 250L
         /** Tiles either side of the visible range verified ahead of a scroll (about two screens of a 3-4 column grid). */

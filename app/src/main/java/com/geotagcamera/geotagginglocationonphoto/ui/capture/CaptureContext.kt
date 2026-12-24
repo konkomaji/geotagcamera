@@ -1,5 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.capture
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -72,13 +74,13 @@ fun CaptureContextRow(project: ProjectEntity?, note: String, onClick: () -> Unit
             .clip(RoundedCornerShape(50))
             .border(BorderStroke(1.dp, ChromeTokens.GlassBorder), RoundedCornerShape(50))
             .background(ChromeTokens.Glass)
-            .clickable(onClickLabel = "Change project and note", onClick = onClick)
+            .clickable(onClickLabel = tr("Change project and note"), onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Pill(if (project != null) Icons.Outlined.Folder else Icons.Outlined.FolderOff, project?.name ?: "No project", project != null, Modifier.weight(1f, fill = false))
+        Pill(if (project != null) Icons.Outlined.Folder else Icons.Outlined.FolderOff, project?.name ?: tr("No project"), project != null, Modifier.weight(1f, fill = false))
         Spacer(Modifier.width(12.dp))
-        Pill(Icons.AutoMirrored.Outlined.StickyNote2, note.ifBlank { "Add note" }, note.isNotBlank(), Modifier.weight(1f, fill = false))
+        Pill(Icons.AutoMirrored.Outlined.StickyNote2, note.ifBlank { tr("Add note") }, note.isNotBlank(), Modifier.weight(1f, fill = false))
     }
 }
 
@@ -114,30 +116,30 @@ fun CaptureContextSheet(
 
     ModalBottomSheet(onDismissRequest = { close() }, sheetState = sheetState) {
         Column(Modifier.padding(horizontal = Spacing.XL).navigationBarsPadding()) {
-            Text("Note on the stamp", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Note on the stamp"), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(Spacing.S))
             OutlinedTextField(
                 value = noteText,
                 onValueChange = { noteText = it.take(CapturePreferences.MAX_NOTE_CHARS) },
-                placeholder = { Text("For example: Pole 12, north wall") },
+                placeholder = { Text(tr("For example: Pole 12, north wall")) },
                 singleLine = true,
                 trailingIcon = {
-                    if (noteText.isNotEmpty()) IconButton(onClick = { noteText = "" }) { Icon(Icons.Outlined.Close, contentDescription = "Clear note") }
+                    if (noteText.isNotEmpty()) IconButton(onClick = { noteText = "" }) { Icon(Icons.Outlined.Close, contentDescription = tr("Clear note")) }
                 },
-                supportingText = { Text("Stays on every photo until you change it. Burned into the image and covered by the signature.") },
+                supportingText = { Text(tr("Stays on every photo until you change it. Burned into the image and covered by the signature.")) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { close() }),
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(Modifier.size(Spacing.L))
-            Text("Project", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Project"), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.size(Spacing.XS))
             val active = projects.filter { !it.archived }
             LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                item { ProjectRow("No project", null, activeProjectId == null) { onSelectProject(null) } }
+                item { ProjectRow(tr("No project"), null, activeProjectId == null) { onSelectProject(null) } }
                 items(active, key = { it.id }) { p ->
-                    ProjectRow(p.name, "${p.photoCount} photo" + if (p.photoCount == 1) "" else "s", p.id == activeProjectId) { onSelectProject(p.id) }
+                    ProjectRow(p.name, trn(p.photoCount, "{0} photo", "{0} photos"), p.id == activeProjectId) { onSelectProject(p.id) }
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = Spacing.S))
@@ -145,7 +147,7 @@ fun CaptureContextSheet(
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it.take(80); error = null },
-                    label = { Text("New project name") },
+                    label = { Text(tr("New project name")) },
                     isError = error != null,
                     supportingText = { error?.let { Text(it) } },
                     singleLine = true,
@@ -156,16 +158,16 @@ fun CaptureContextSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { creating = false; newName = ""; error = null }) { Text("Cancel") }
+                    TextButton(onClick = { creating = false; newName = ""; error = null }) { Text(tr("Cancel")) }
                     TextButton(onClick = {
                         scope.launchSafely(tag = "Projects") { error = onCreateProject(newName); if (error == null) { creating = false; newName = "" } }
-                    }) { Text("Create") }
+                    }) { Text(tr("Create")) }
                 }
             } else {
                 TextButton(onClick = { creating = true }) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(Spacing.S))
-                    Text("New project")
+                    Text(tr("New project"))
                 }
             }
             Spacer(Modifier.size(Spacing.L))

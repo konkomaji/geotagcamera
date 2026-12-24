@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -45,30 +46,30 @@ object ReportAttachments {
         try {
             when {
                 mime.startsWith("image/") -> {
-                    val bitmap = decodeScaled(context, uri) ?: return@withContext Outcome.Refused("That image couldn't be read.")
+                    val bitmap = decodeScaled(context, uri) ?: return@withContext Outcome.Refused(tr("That image couldn't be read."))
                     val out = File(dir, "screenshot-${System.nanoTime()}.jpg")
                     out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
                     bitmap.recycle()
-                    Outcome.Ok(Prepared(out, "image/jpeg", "Screenshot ${out.length() / 1024} KB"))
+                    Outcome.Ok(Prepared(out, "image/jpeg", tr("Screenshot {0} KB", out.length() / 1024)))
                 }
                 mime in VIDEO_TYPES -> {
                     val size = sizeOf(context, uri)
                     if (size == null || size > MAX_VIDEO_BYTES) {
-                        return@withContext Outcome.Refused("Videos can be up to ${MAX_VIDEO_BYTES / 1024 / 1024} MB. Trim it or record a shorter clip.")
+                        return@withContext Outcome.Refused(tr("Videos can be up to {0} MB. Trim it or record a shorter clip.", MAX_VIDEO_BYTES / 1024 / 1024))
                     }
                     val ext = if (mime == "video/webm") "webm" else "mp4"
                     val out = File(dir, "recording-${System.nanoTime()}.$ext")
                     val copied = resolver.openInputStream(uri)?.use { input -> out.outputStream().use { copyCapped(input, it) } }
-                        ?: return@withContext Outcome.Refused("That video couldn't be read.")
-                    if (!copied) { out.delete(); return@withContext Outcome.Refused("That video is too large.") }
-                    Outcome.Ok(Prepared(out, mime, "Recording ${out.length() / 1024 / 1024} MB"))
+                        ?: return@withContext Outcome.Refused(tr("That video couldn't be read."))
+                    if (!copied) { out.delete(); return@withContext Outcome.Refused(tr("That video is too large.")) }
+                    Outcome.Ok(Prepared(out, mime, tr("Recording {0} MB", out.length() / 1024 / 1024)))
                 }
-                else -> Outcome.Refused("Only screenshots (images) and MP4 or WebM videos can be attached.")
+                else -> Outcome.Refused(tr("Only screenshots (images) and MP4 or WebM videos can be attached."))
             }
         } catch (e: OutOfMemoryError) {
-            Outcome.Refused("That image is too large to attach.")
+            Outcome.Refused(tr("That image is too large to attach."))
         } catch (e: Exception) {
-            Outcome.Refused("That file couldn't be attached.")
+            Outcome.Refused(tr("That file couldn't be attached."))
         }
     }
 

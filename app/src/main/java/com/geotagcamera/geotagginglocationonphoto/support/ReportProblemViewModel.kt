@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -59,7 +60,7 @@ class ReportProblemViewModel(app: Application) : AndroidViewModel(app) {
                         if (count < limit) _state.update { it.copy(attachments = it.attachments + r.attachment) }
                         else {
                             r.attachment.file.delete()
-                            _events.send(Event.Message("Up to ${ReportAttachments.MAX_IMAGES} screenshots and ${ReportAttachments.MAX_VIDEOS} recording."))
+                            _events.send(Event.Message(tr("Up to {0} screenshots and {1} recording.", ReportAttachments.MAX_IMAGES, ReportAttachments.MAX_VIDEOS)))
                         }
                     }
                     is ReportAttachments.Outcome.Refused -> _events.send(Event.Message(r.reason))
@@ -99,7 +100,7 @@ class ReportProblemViewModel(app: Application) : AndroidViewModel(app) {
                     ReportAttachments.clear(context)
                     _state.update { it.copy(sending = false, sentId = result.id, sentHasThread = token != null, attachments = emptyList()) }
                     if (token != null) _events.send(Event.AskNotifications)
-                    _events.send(Event.Message("Report sent. Thank you."))
+                    _events.send(Event.Message(tr("Report sent. Thank you.")))
                 }
                 is ReportSender.Result.Rejected -> {
                     _state.update { it.copy(sending = false) }
@@ -107,7 +108,7 @@ class ReportProblemViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 ReportSender.Result.Offline -> {
                     _state.update { it.copy(sending = false) }
-                    _events.send(Event.Message("Couldn't reach the report server. Check your connection, or send it with your email app."))
+                    _events.send(Event.Message(tr("Couldn't reach the report server. Check your connection, or send it with your email app.")))
                 }
             }
         }

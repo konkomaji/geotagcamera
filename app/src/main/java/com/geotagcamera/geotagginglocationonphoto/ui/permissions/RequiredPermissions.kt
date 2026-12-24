@@ -11,14 +11,13 @@ import androidx.core.content.ContextCompat
 /**
  * Everything the capture flow asks for in one system dialog.
  * No storage permission: photos are published via MediaStore (minSdk 29).
+ * ACCESS_MEDIA_LOCATION is asked for only when Verify or Import needs it.
  */
 val CAPTURE_PERMISSIONS: Array<String>
     get() = buildList {
         add(Manifest.permission.CAMERA)
         add(Manifest.permission.ACCESS_FINE_LOCATION)
         add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        // Lets Verify read the GPS in photos unredacted; no extra dialog on most phones.
-        add(Manifest.permission.ACCESS_MEDIA_LOCATION)
     }.toTypedArray()
 
 private fun Context.granted(permission: String) =

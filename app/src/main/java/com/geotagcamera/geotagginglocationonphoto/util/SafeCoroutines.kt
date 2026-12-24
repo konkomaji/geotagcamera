@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.util
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.support.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -34,19 +35,19 @@ object AppErrors {
     fun report(message: String) { _events.tryEmit(message) }
 
     fun messageFor(e: Throwable): String = when (e) {
-        is OutOfMemoryError -> "Not enough memory for that. Close other apps and try again."
-        is android.database.sqlite.SQLiteFullException -> "Your phone's storage is full. Free up space and try again."
-        is android.database.sqlite.SQLiteException -> "The app's photo list couldn't be updated. Try again."
-        is java.io.IOException -> "Couldn't save that change. Check your phone's free storage and try again."
-        is SecurityException -> "Android didn't allow that. Check the app's permissions."
-        else -> "Something went wrong. Try again."
+        is OutOfMemoryError -> tr("Not enough memory for that. Close other apps and try again.")
+        is android.database.sqlite.SQLiteFullException -> tr("Your phone's storage is full. Free up space and try again.")
+        is android.database.sqlite.SQLiteException -> tr("The app's photo list couldn't be updated. Try again.")
+        is java.io.IOException -> tr("Couldn't save that change. Check your phone's free storage and try again.")
+        is SecurityException -> tr("Android didn't allow that. Check the app's permissions.")
+        else -> tr("Something went wrong. Try again.")
     }
 }
 
 /** [launch] that logs and reports failures instead of crashing. */
 fun CoroutineScope.launchSafely(
     context: CoroutineContext = EmptyCoroutineContext,
-    tag: String = "Task",
+    tag: String = tr("Task"),
     onError: ((Throwable) -> Unit)? = null,
     block: suspend CoroutineScope.() -> Unit
 ): Job = launch(context) {
@@ -63,7 +64,7 @@ fun CoroutineScope.launchSafely(
 }
 
 /** [stateIn] whose upstream failure (a database or settings read) leaves [initial] in place instead of crashing. */
-fun <T> Flow<T>.safeStateIn(scope: CoroutineScope, started: SharingStarted, initial: T, tag: String = "Flow"): StateFlow<T> =
+fun <T> Flow<T>.safeStateIn(scope: CoroutineScope, started: SharingStarted, initial: T, tag: String = tr("Flow")): StateFlow<T> =
     catch { e ->
         AppLog.e(tag, "data stream failed", e)
         AppErrors.report(AppErrors.messageFor(e))

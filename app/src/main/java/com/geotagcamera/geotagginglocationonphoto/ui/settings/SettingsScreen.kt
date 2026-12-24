@@ -1,5 +1,9 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.settings
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
+import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import androidx.compose.foundation.lazy.LazyColumn
 
 import androidx.compose.material3.IconButton
@@ -40,6 +44,7 @@ import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,24 +106,24 @@ private data class StampToggle(
 
 // The four most-changed fields; the rest sit behind "More fields".
 private val SURFACED = listOf(
-    StampToggle("Address", "Reverse-geocoded address and Plus Code", { it.showAddress }, { f, v -> f.copy(showAddress = v) }),
-    StampToggle("Coordinates", "Latitude and longitude", { it.showCoordinates }, { f, v -> f.copy(showCoordinates = v) }),
-    StampToggle("Date & time", "When the photo was taken", { it.showTimestamp }, { f, v -> f.copy(showTimestamp = v) }),
-    StampToggle("Map thumbnail", "Small street map (uses network)", { it.showMap }, { f, v -> f.copy(showMap = v) })
+    StampToggle(trKey("Address"), trKey("Reverse-geocoded address and Plus Code"), { it.showAddress }, { f, v -> f.copy(showAddress = v) }),
+    StampToggle(trKey("Coordinates"), trKey("Latitude and longitude"), { it.showCoordinates }, { f, v -> f.copy(showCoordinates = v) }),
+    StampToggle(trKey("Date & time"), trKey("When the photo was taken"), { it.showTimestamp }, { f, v -> f.copy(showTimestamp = v) }),
+    StampToggle(trKey("Map thumbnail"), trKey("Small street map (uses network)"), { it.showMap }, { f, v -> f.copy(showMap = v) })
 )
 
 private val MORE = listOf(
-    StampToggle("Country code", "ISO country code beside the place", { it.showCountry }, { f, v -> f.copy(showCountry = v) }),
-    StampToggle("GMT offset", "Time-zone offset after the time", { it.showGmtOffset }, { f, v -> f.copy(showGmtOffset = v) }),
-    StampToggle("Altitude", "Height above sea level", { it.showAltitude }, { f, v -> f.copy(showAltitude = v) }),
-    StampToggle("Accuracy", "GPS accuracy radius", { it.showAccuracy }, { f, v -> f.copy(showAccuracy = v) }),
-    StampToggle("Bearing", "Compass direction the camera faces", { it.showBearing }, { f, v -> f.copy(showBearing = v) }),
-    StampToggle("Weather", "Temperature and conditions (uses network)", { it.showWeather }, { f, v -> f.copy(showWeather = v) }),
-    StampToggle("Organisation name", "Your organisation's name in the footer", { it.showOrgLabelToggle }, { f, v -> f.copy(showOrgLabelToggle = v) }),
-    StampToggle("Organisation logo", "Your logo in the footer", { it.showOrgLogo }, { f, v -> f.copy(showOrgLogo = v) }),
-    StampToggle("Signed mark", "Shows SIGNED when a signature is attached", { it.showSignatureField }, { f, v -> f.copy(showSignatureField = v) }),
-    StampToggle("App mark", "Small GeoTag Camera mark", { it.showBrandMark }, { f, v -> f.copy(showBrandMark = v) }),
-    StampToggle("Custom text", "Your fixed line from Organisation", { it.showCustomText }, { f, v -> f.copy(showCustomText = v) })
+    StampToggle(trKey("Country code"), trKey("ISO country code beside the place"), { it.showCountry }, { f, v -> f.copy(showCountry = v) }),
+    StampToggle(trKey("GMT offset"), trKey("Time-zone offset after the time"), { it.showGmtOffset }, { f, v -> f.copy(showGmtOffset = v) }),
+    StampToggle(trKey("Altitude"), trKey("Height above sea level"), { it.showAltitude }, { f, v -> f.copy(showAltitude = v) }),
+    StampToggle(trKey("Accuracy"), trKey("GPS accuracy radius"), { it.showAccuracy }, { f, v -> f.copy(showAccuracy = v) }),
+    StampToggle(trKey("Bearing"), trKey("Compass direction the camera faces"), { it.showBearing }, { f, v -> f.copy(showBearing = v) }),
+    StampToggle(trKey("Weather"), trKey("Temperature and conditions (uses network)"), { it.showWeather }, { f, v -> f.copy(showWeather = v) }),
+    StampToggle(trKey("Organisation name"), trKey("Your organisation's name in the footer"), { it.showOrgLabelToggle }, { f, v -> f.copy(showOrgLabelToggle = v) }),
+    StampToggle(trKey("Organisation logo"), trKey("Your logo in the footer"), { it.showOrgLogo }, { f, v -> f.copy(showOrgLogo = v) }),
+    StampToggle(trKey("Signed mark"), trKey("Shows SIGNED when a signature is attached"), { it.showSignatureField }, { f, v -> f.copy(showSignatureField = v) }),
+    StampToggle(trKey("App mark"), trKey("Small GeoTag Camera mark"), { it.showBrandMark }, { f, v -> f.copy(showBrandMark = v) }),
+    StampToggle(trKey("Custom text"), trKey("Your fixed line from Organisation"), { it.showCustomText }, { f, v -> f.copy(showCustomText = v) })
 )
 
 /** A fixed, recognisable sample so the preview shows every enabled field. */
@@ -127,9 +132,9 @@ private val SAMPLE_FIX = LocationFix(
     accuracyMeters = 4f, bearingDegrees = 135f, timestampEpochMs = 0L
 )
 private val SAMPLE_ADDRESS = AddressParts(
-    place = "Kolkata, West Bengal",
-    addressLine = "BBD Bagh, Kolkata, West Bengal, 700001",
-    countryName = "India", countryCode = "IN", fromCache = false
+    place = tr("Kolkata, West Bengal"),
+    addressLine = tr("BBD Bagh, Kolkata, West Bengal, 700001"),
+    countryName = tr("India"), countryCode = tr("IN"), fromCache = false
 )
 
 @Composable
@@ -138,6 +143,7 @@ fun SettingsScreen(
     onOpenAboutLegal: () -> Unit = {},
     onOpenOfflineMaps: () -> Unit = {},
     onOpenReport: () -> Unit = {},
+    onOpenLanguage: () -> Unit = {},
     onOpenMyReports: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
@@ -149,7 +155,7 @@ fun SettingsScreen(
         viewModel.messages.collect { snackbar.showSnackbar(it) }
     }
 
-    AppScaffold(title = "Settings", snackbarHostState = snackbar) { padding ->
+    AppScaffold(title = tr("Settings"), snackbarHostState = snackbar) { padding ->
         val fields = loaded
         if (fields == null) {
             Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
@@ -166,6 +172,7 @@ fun SettingsScreen(
             onOpenAboutLegal = onOpenAboutLegal,
             onOpenOfflineMaps = onOpenOfflineMaps,
             onOpenReport = onOpenReport,
+            onOpenLanguage = onOpenLanguage,
             onOpenMyReports = onOpenMyReports
         )
     }
@@ -184,6 +191,7 @@ private fun SettingsContent(
     onOpenAboutLegal: () -> Unit,
     onOpenOfflineMaps: () -> Unit,
     onOpenReport: () -> Unit,
+    onOpenLanguage: () -> Unit,
     onOpenMyReports: () -> Unit
 ) {
     var showAll by rememberSaveable(profile) { mutableStateOf(profile.showsAllSettings) }
@@ -195,8 +203,8 @@ private fun SettingsContent(
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val result = snackbar.showSnackbar(
-                message = "Set up for ${next.title}: stamp fields and signature updated",
-                actionLabel = "Undo",
+                message = tr("Set up for {0}: stamp fields and signature updated", tr(next.title)),
+                actionLabel = tr("Undo"),
                 duration = androidx.compose.material3.SnackbarDuration.Long
             )
             if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) viewModel.undoProfileSwitch()
@@ -217,7 +225,7 @@ private fun SettingsContent(
         }
 
         item {
-        SettingsCard("Set up for") {
+        SettingsCard(tr("Set up for")) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 UserProfile.entries.forEachIndexed { i, p ->
                     SegmentedButton(
@@ -228,7 +236,7 @@ private fun SettingsContent(
                         icon = {},
                         label = {
                             Text(
-                                p.title,
+                                tr(p.title),
                                 maxLines = 2,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -238,7 +246,7 @@ private fun SettingsContent(
                 }
             }
             Text(
-                profile.summary + " Switching applies its recommended stamp fields.",
+                tr(profile.summary) + " " + tr("Switching applies its recommended stamp fields."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
@@ -247,7 +255,7 @@ private fun SettingsContent(
         }
 
         item {
-        SettingsCard("Stamp style") {
+        SettingsCard(tr("Stamp style")) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 StampTemplate.entries.forEachIndexed { i, template ->
                     SegmentedButton(
@@ -260,9 +268,9 @@ private fun SettingsContent(
             }
             Text(
                 when (fields.template) {
-                    StampTemplate.BAR -> "Every enabled field in a strip across the top or bottom of the photo."
-                    StampTemplate.MINIMAL -> "A small label with coordinates and time only."
-                } + " To move it, hold the stamp on the camera screen and drag.",
+                    StampTemplate.BAR -> tr("Every enabled field in a strip across the top or bottom of the photo.")
+                    StampTemplate.MINIMAL -> tr("A small label with coordinates and time only.")
+                } + " " + tr("To move it, hold the stamp on the camera screen and drag."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
@@ -271,7 +279,7 @@ private fun SettingsContent(
         }
 
         item {
-        SettingsCard("Stamp date") {
+        SettingsCard(tr("Stamp date")) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 StampDateFormat.entries.forEachIndexed { i, order ->
                     SegmentedButton(
@@ -279,17 +287,17 @@ private fun SettingsContent(
                         onClick = { viewModel.update { it.copy(dateFormat = order) } },
                         shape = SegmentedButtonDefaults.itemShape(i, StampDateFormat.entries.size),
                         icon = {},
-                        label = { Text(order.label, maxLines = 1) }
+                        label = { Text(tr(order.label), maxLines = 1) }
                     )
                 }
             }
             val sample = remember(fields.dateFormat) {
-                val locale = java.util.Locale.getDefault()
+                val locale = Lang.locale
                 java.text.SimpleDateFormat(stampDateTimePattern(locale, fields.dateFormat), locale)
                     .format(java.util.Date())
             }
             Text(
-                "Today: $sample" + (if (fields.dateFormat == StampDateFormat.PHONE) "\nFollows the phone language. Pick DD/MM if the day should come first." else ""),
+                tr("Today: {0}", sample) + (if (fields.dateFormat == StampDateFormat.PHONE) "\n" + tr("Follows the language in use. Pick DD/MM if the day should come first.") else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
@@ -298,7 +306,7 @@ private fun SettingsContent(
         }
 
         item {
-        SettingsCard("Stamp fields") {
+        SettingsCard(tr("Stamp fields")) {
             SURFACED.forEach { ToggleRow(it, fields, viewModel) }
             AnimatedVisibility(visible = showAll) {
                 Column { MORE.forEach { ToggleRow(it, fields, viewModel) } }
@@ -309,13 +317,13 @@ private fun SettingsContent(
             ) {
                 Icon(if (showAll) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text(if (showAll) "Fewer fields" else "More fields (${MORE.size})")
+                Text(if (showAll) tr("Fewer fields") else tr("More fields ({0})", MORE.size))
             }
         }
         }
 
         item {
-        SettingsCard("Organisation") {
+        SettingsCard(tr("Organisation")) {
             Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
                 // Local text state: the field never waits on a DataStore round trip,
                 // so fast typing can't drop characters or move the cursor.
@@ -326,7 +334,7 @@ private fun SettingsContent(
                         orgText = value
                         viewModel.update { it.copy(orgLabel = value) }
                     },
-                    label = { Text("College, company or project name") },
+                    label = { Text(tr("College, company or project name")) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -338,8 +346,8 @@ private fun SettingsContent(
                         customText = value.take(120)
                         viewModel.update { it.copy(customText = customText) }
                     },
-                    label = { Text("Text on every photo (optional)") },
-                    supportingText = { Text("For example a contract number or inspector name. Per-shot notes are set on the camera screen.") },
+                    label = { Text(tr("Text on every photo (optional)")) },
+                    supportingText = { Text(tr("For example a contract number or inspector name. Per-shot notes are set on the camera screen.")) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -356,7 +364,7 @@ private fun SettingsContent(
                         if (logoPath != null) {
                             AsyncImage(
                                 model = File(logoPath),
-                                contentDescription = "Organisation logo",
+                                contentDescription = tr("Organisation logo"),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize().padding(4.dp)
                             )
@@ -364,10 +372,10 @@ private fun SettingsContent(
                             Icon(Icons.Outlined.Image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    OutlinedButton(onClick = pickLogo) { Text(if (logoPath != null) "Replace logo" else "Choose logo") }
+                    OutlinedButton(onClick = pickLogo) { Text(if (logoPath != null) tr("Replace logo") else tr("Choose logo")) }
                     if (logoPath != null) {
                         IconButton(onClick = { viewModel.clearOrgLogo() }) {
-                            Icon(Icons.Outlined.Delete, contentDescription = "Remove logo")
+                            Icon(Icons.Outlined.Delete, contentDescription = tr("Remove logo"))
                         }
                     }
                 }
@@ -376,33 +384,33 @@ private fun SettingsContent(
         }
 
         item {
-        SettingsCard("Capture") {
+        SettingsCard(tr("Capture")) {
             // Field keeps this one tucked away unless it's already on.
             if (profile.showsAllSettings || fields.requireSignature || showAll) {
                 SwitchRow(
-                    title = "Require signature",
-                    subtitle = "Ask for a signature before each photo is saved",
+                    title = tr("Require signature"),
+                    subtitle = tr("Ask for a signature before each photo is saved"),
                     checked = fields.requireSignature,
                     onChange = { checked -> viewModel.update { it.copy(requireSignature = checked) } }
                 )
             }
             SwitchRow(
-                title = "Auto-close review",
-                subtitle = "Go back to the camera 4 seconds after each photo",
+                title = tr("Auto-close review"),
+                subtitle = tr("Go back to the camera 4 seconds after each photo"),
                 checked = autoDismiss,
                 onChange = { checked -> viewModel.setAutoDismissReview(checked) }
             )
             val bestQuality by viewModel.bestQuality.collectAsStateWithLifecycle()
             SwitchRow(
-                title = "Best photo quality",
-                subtitle = "More detail and less noise; the shutter takes a moment longer",
+                title = tr("Best photo quality"),
+                subtitle = tr("More detail and less noise; the shutter takes a moment longer"),
                 checked = bestQuality,
                 onChange = { viewModel.setBestQuality(it) }
             )
             val lowLightBoost by viewModel.lowLightBoost.collectAsStateWithLifecycle()
             SwitchRow(
-                title = "Low-light boost",
-                subtitle = "Brighter view and photos in the dark, on phones that support it. Works with the flash set to off",
+                title = tr("Low-light boost"),
+                subtitle = tr("Brighter view and photos in the dark, on phones that support it. Works with the flash set to off"),
                 checked = lowLightBoost,
                 onChange = { viewModel.setLowLightBoost(it) }
             )
@@ -413,37 +421,39 @@ private fun SettingsContent(
             HorizontalDivider(Modifier.padding(start = 16.dp))
             NavRow(
                 Icons.Outlined.Folder,
-                "Also copy photos to a folder",
-                copyFolder?.let { folderLabel(it) } ?: "Off. Pick a folder, for example on your SD card",
+                tr("Also copy photos to a folder"),
+                copyFolder?.let { folderLabel(it) } ?: tr("Off. Pick a folder, for example on your SD card"),
                 onClick = { pickFolder.launch(null) }
             )
             if (copyFolder != null) {
                 TextButton(onClick = { viewModel.setCopyFolder(null) }, modifier = Modifier.padding(start = 8.dp)) {
-                    Text("Stop copying")
+                    Text(tr("Stop copying"))
                 }
             }
         }
         }
 
         item {
-        SettingsCard("More") {
-            NavRow(Icons.Outlined.Map, "Offline maps", "Save areas so the stamp map works without signal", onOpenOfflineMaps)
+        SettingsCard(tr("More")) {
+            NavRow(Icons.Outlined.Translate, if (Lang.code == Lang.ENGLISH) "Language" else tr("Language") + " / Language", tr("Download a language and switch the app to it"), onOpenLanguage)
             HorizontalDivider(Modifier.padding(start = 56.dp))
-            NavRow(Icons.Outlined.VerifiedUser, "Verify a photo", "Check any image's proof, even one you didn't take", onOpenVerify)
+            NavRow(Icons.Outlined.Map, tr("Offline maps"), tr("Save areas so the stamp map works without signal"), onOpenOfflineMaps)
             HorizontalDivider(Modifier.padding(start = 56.dp))
-            NavRow(Icons.Outlined.Info, "About & legal", "Privacy, terms, licences, delete app data", onOpenAboutLegal)
+            NavRow(Icons.Outlined.VerifiedUser, tr("Verify a photo"), tr("Check any image's proof, even one you didn't take"), onOpenVerify)
             HorizontalDivider(Modifier.padding(start = 56.dp))
-            NavRow(Icons.Outlined.BugReport, "Report a problem", "Email the developer, with device details if you like", onOpenReport)
+            NavRow(Icons.Outlined.Info, tr("About & legal"), tr("Privacy, terms, licences, delete app data"), onOpenAboutLegal)
+            HorizontalDivider(Modifier.padding(start = 56.dp))
+            NavRow(Icons.Outlined.BugReport, tr("Report a problem"), tr("Email the developer, with device details if you like"), onOpenReport)
             HorizontalDivider(Modifier.padding(start = 56.dp))
             val myThreads by com.geotagcamera.geotagginglocationonphoto.support.ReportThreads.threads.collectAsStateWithLifecycle()
             val unread = myThreads.count { it.unread }
             NavRow(
                 Icons.Outlined.Forum,
-                "My reports",
+                tr("My reports"),
                 when {
-                    unread > 0 -> "$unread new answer" + (if (unread > 1) "s" else "") + " from the developer"
-                    myThreads.isEmpty() -> "Answers to reports you send appear here"
-                    else -> "${myThreads.size} sent, read answers and reply"
+                    unread > 0 -> trn(unread, "{0} new answer from the developer", "{0} new answers from the developer")
+                    myThreads.isEmpty() -> tr("Answers to reports you send appear here")
+                    else -> trn(myThreads.size, "{0} sent, read answers and reply", "{0} sent, read answers and reply")
                 },
                 onOpenMyReports
             )
@@ -452,11 +462,11 @@ private fun SettingsContent(
                 val consent by com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.consent.collectAsState()
                 HorizontalDivider(Modifier.padding(start = 56.dp))
                 NavRow(
-                    Icons.Outlined.Insights, "Usage statistics",
+                    Icons.Outlined.Insights, tr("Usage statistics"),
                     when {
-                        consent.demographics -> "On, with approximate demographics"
-                        consent.usage -> "On, anonymous usage only"
-                        else -> "Off"
+                        consent.demographics -> tr("On, with approximate demographics")
+                        consent.usage -> tr("On, anonymous usage only")
+                        else -> tr("Off")
                     }
                 ) { showConsent = true }
                 if (showConsent) com.geotagcamera.geotagginglocationonphoto.ui.consent.AnalyticsConsentDialog(onDone = { showConsent = false })
@@ -464,7 +474,7 @@ private fun SettingsContent(
             if (BuildConfig.DONATE_URL.isNotEmpty()) {
                 val uriHandler = LocalUriHandler.current
                 HorizontalDivider(Modifier.padding(start = 56.dp))
-                NavRow(Icons.Outlined.LocalCafe, "Buy me a coffee", "Free, no ads, no tracking. Support keeps it that way", {
+                NavRow(Icons.Outlined.LocalCafe, tr("Buy me a coffee"), tr("Free, no ads, no tracking. Support keeps it that way"), {
                     runCatching { uriHandler.openUri(BuildConfig.DONATE_URL) }
                 })
             }
@@ -488,7 +498,7 @@ private fun StampPreview(fields: StampFields) {
             mapTile = SampleMap.tile,
             orgLogo = logo,
             hasSignature = fields.requireSignature,
-            weatherChipText = "31°C CLEAR"
+            weatherChipText = "31°C " + tr("CLEAR")
         )
     }
     Column {
@@ -507,7 +517,7 @@ private fun StampPreview(fields: StampFields) {
             StampOverlay(spec, Modifier.fillMaxSize())
         }
         Text(
-            "Preview with a sample location and map",
+            tr("Preview with a sample location and map"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp, start = 4.dp)
@@ -538,8 +548,8 @@ private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> U
 @Composable
 private fun ToggleRow(toggle: StampToggle, fields: StampFields, viewModel: SettingsViewModel) {
     SwitchRow(
-        title = toggle.label,
-        subtitle = toggle.description,
+        title = tr(toggle.label),
+        subtitle = tr(toggle.description),
         checked = toggle.isChecked(fields),
         onChange = { checked -> viewModel.update { toggle.apply(it, checked) } }
     )
@@ -568,13 +578,13 @@ private fun folderLabel(uri: String): String = runCatching {
     val volume = id.substringBefore(':')
     val path = id.substringAfter(':').trim('/')
     val root = when {
-        volume.equals("primary", ignoreCase = true) -> "Internal storage"
-        volume.equals("home", ignoreCase = true) -> "Documents"
-        volume.equals("downloads", ignoreCase = true) || volume.equals("raw", ignoreCase = true) -> "Downloads"
-        else -> "SD card"
+        volume.equals("primary", ignoreCase = true) -> tr("Internal storage")
+        volume.equals("home", ignoreCase = true) -> tr("Documents")
+        volume.equals("downloads", ignoreCase = true) || volume.equals("raw", ignoreCase = true) -> tr("Downloads")
+        else -> tr("SD card")
     }
     if (path.isEmpty()) root else "$root > $path"
-}.getOrNull() ?: "Folder selected"
+}.getOrNull() ?: tr("Folder selected")
 
 @Composable
 private fun NavRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
@@ -590,6 +600,6 @@ private fun NavRow(icon: ImageVector, title: String, subtitle: String, onClick: 
 
 private val StampTemplate.label: String
     get() = when (this) {
-        StampTemplate.BAR -> "Bar"
-        StampTemplate.MINIMAL -> "Minimal"
+        StampTemplate.BAR -> tr("Bar")
+        StampTemplate.MINIMAL -> tr("Minimal")
     }

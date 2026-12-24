@@ -54,8 +54,10 @@ object CrashCatcher {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val marker = File(context.filesDir, EXIT_MARKER).apply { parentFile?.mkdirs() }
         val since = runCatching { marker.readText().trim().toLong() }.getOrNull()
+        // A report still waiting keeps the marker where it is, so exits after it are offered later.
+        if (since != null && pending(context) != null) return
         marker.writeText(System.currentTimeMillis().toString())
-        if (since == null || pending(context) != null) return
+        if (since == null) return
         val am = context.getSystemService(ActivityManager::class.java) ?: return
         val exit = runCatching { am.getHistoricalProcessExitReasons(context.packageName, 0, 5) }.getOrNull()
             ?.filter { it.timestamp > since }

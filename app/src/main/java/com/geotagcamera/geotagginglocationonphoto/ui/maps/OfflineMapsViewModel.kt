@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.maps
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -71,9 +72,9 @@ class OfflineMapsViewModel(application: Application) : AndroidViewModel(applicat
                     OfflineMaps.download(getApplication(), name, found.fix.latitude, found.fix.longitude, radiusKm)
                 }.getOrElse {
                     AppLog.w("OfflineMaps", "download failed", it)
-                    "Couldn't start the download. Try again."
+                    tr("Couldn't start the download. Try again.")
                 }
-                _message.value = error ?: "Downloading $name ($radiusKm km). If the app is closed, it continues the next time you open it."
+                _message.value = error ?: tr("Downloading {0} ({1} km). If the app is closed, it continues the next time you open it.", name, radiusKm)
             } finally {
                 _starting.value = false
             }
@@ -85,7 +86,7 @@ class OfflineMapsViewModel(application: Application) : AndroidViewModel(applicat
 
     fun delete(id: Long) = viewModelScope.launchSafely(tag = "OfflineMaps") {
         val ok = runCatching { OfflineMaps.delete(id) }.getOrDefault(false)
-        _message.value = if (ok) "Area deleted" else "Couldn't delete the area. Try again."
+        _message.value = if (ok) tr("Area deleted") else tr("Couldn't delete the area. Try again.")
     }
 
     fun messageShown() { _message.value = null }

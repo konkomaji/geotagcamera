@@ -1,10 +1,12 @@
 package com.geotagcamera.geotagginglocationonphoto
 
 import android.app.Application
+import com.geotagcamera.geotagginglocationonphoto.i18n.LangStore
 import com.geotagcamera.geotagginglocationonphoto.location.map.OfflineMaps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class GeoTagCameraApp : Application() {
@@ -15,6 +17,11 @@ class GeoTagCameraApp : Application() {
     override fun onCreate() {
         super.onCreate()
         com.geotagcamera.geotagginglocationonphoto.support.AppLog.init(this)
+        // Before anything that shows text: screens, notification channels, crash offers.
+        LangStore.init(this)
+        if (LangStore.needsRefresh(this)) {
+            appScope.launch { runCatching { LangStore.refresh(this@GeoTagCameraApp) } }
+        }
         // Google Play build only, and only after consent; a no-op in the foss build.
         com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.init(this)
         com.geotagcamera.geotagginglocationonphoto.support.CrashCatcher.install(this)
@@ -37,7 +44,15 @@ class GeoTagCameraApp : Application() {
                 com.geotagcamera.geotagginglocationonphoto.support.ReplyCheckWorker.checkSoon(this@GeoTagCameraApp)
             }
         }
-        // Picks up offline map downloads that were cut off when the app last closed.
-        appScope.launch { runCatching { OfflineMaps.load(this@GeoTagCameraApp) } }
+        // Picks up offline map downloads that were cut off when the app last closed. Delayed: it
+        // loads the native map library on the main thread, which must not hold up the first screen.
+        appScope.launch {
+            delay(MAP_START_DELAY_MS)
+            runCatching { OfflineMaps.load(this@GeoTagCameraApp) }
+        }
+    }
+
+    private companion object {
+        const val MAP_START_DELAY_MS = 5_000L
     }
 }

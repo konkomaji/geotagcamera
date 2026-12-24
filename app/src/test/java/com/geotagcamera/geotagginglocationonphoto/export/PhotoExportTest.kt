@@ -30,6 +30,20 @@ class PhotoExportTest {
     }
 
     @Test
+    fun laterNote_isInEveryFormat_andSeparateFromTheSignedNote() {
+        val p = photo(1, note = "Pole 12").copy(laterNote = "Repaired, see ticket 9", laterNoteAtEpochMs = 1_760_000_500_000L)
+        val csv = PhotoExport.csv(listOf(p), names).lines()
+        assertTrue(csv[0].endsWith(",file,note_added_later,note_added_later_at"))
+        assertTrue(csv[1].contains(",Pole 12,"))
+        assertTrue(csv[1].endsWith(",\"Repaired, see ticket 9\"," + PhotoExport.iso(1_760_000_500_000L)))
+        assertTrue(PhotoExport.kml(listOf(p), names, "t").contains("Note added after capture: Repaired, see ticket 9"))
+        val props = JSONObject(PhotoExport.geoJson(listOf(p), names, "t")).getJSONArray("features").getJSONObject(0).getJSONObject("properties")
+        assertEquals("Pole 12", props.getString("note"))
+        assertEquals("Repaired, see ticket 9", props.getString("note_added_later"))
+        assertFalse(PhotoExport.geoJson(listOf(photo(2)), names, "t").contains("note_added_later"))
+    }
+
+    @Test
     fun csv_neutralisesFormulaInjection() {
         assertEquals("'=HYPERLINK(1)", PhotoExport.csvCell("=HYPERLINK(1)"))
         assertEquals("-12.5", PhotoExport.csvCell("-12.5"))

@@ -37,5 +37,24 @@ class MigrationTest {
         db.query("SELECT COUNT(*) FROM projects").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
     }
 
+    @Test
+    fun migrate3To4_keepsPhotos() {
+        helper.createDatabase(DB, 3).apply {
+            execSQL(
+                "INSERT INTO photos (filePath, capturedAtEpochMs, latitude, longitude, addressFromCache, sha256Hash, " +
+                    "signatureBase64, signingKeyAlias, fieldWorkerSignature, note) " +
+                    "VALUES ('content://x/1', 1000, 22.8, 87.9, 0, 'abc', 'sig', 'k', 0, 'Pole 12')"
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB, 4, true, AppDatabase.MIGRATION_3_4)
+        db.query("SELECT note, laterNote, laterNoteAtEpochMs FROM photos").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("Pole 12", c.getString(0))
+            assertTrue(c.isNull(1))
+            assertTrue(c.isNull(2))
+        }
+    }
+
     private companion object { const val DB = "migration-test.db" }
 }

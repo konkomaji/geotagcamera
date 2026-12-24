@@ -1,5 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.data
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -19,10 +21,10 @@ class PhotoImporter(private val context: Context) {
 
     data class Result(val added: Int, val alreadyThere: Int, val noProof: Int, val unreadable: Int) {
         fun summary(): String = buildList {
-            add("$added photo" + (if (added == 1) "" else "s") + " added")
-            if (alreadyThere > 0) add("$alreadyThere already in the list")
-            if (noProof > 0) add("$noProof not from GeoTag Camera")
-            if (unreadable > 0) add("$unreadable couldn't be read")
+            add(trn(added, "{0} photo added", "{0} photos added"))
+            if (alreadyThere > 0) add(tr("{0} already in the list", alreadyThere))
+            if (noProof > 0) add(tr("{0} not from GeoTag Camera", noProof))
+            if (unreadable > 0) add(tr("{0} couldn't be read", unreadable))
         }.joinToString(", ")
     }
 

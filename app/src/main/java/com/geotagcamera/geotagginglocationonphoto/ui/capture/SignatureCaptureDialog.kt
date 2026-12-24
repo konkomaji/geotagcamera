@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.capture
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -69,14 +70,14 @@ fun SignatureCaptureDialog(
     ModalBottomSheet(onDismissRequest = if (required) onDiscard else onSkip, sheetState = sheetState) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(
-                "Field worker signature",
+                tr("Field worker signature"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                if (required) "A signature is required before this photo is saved."
-                else "Sign below to confirm you captured this photo.",
+                if (required) tr("A signature is required before this photo is saved.")
+                else tr("Sign below to confirm you captured this photo."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -112,12 +113,12 @@ fun SignatureCaptureDialog(
                 TextButton(
                     onClick = { padState.clear() },
                     modifier = Modifier.align(Alignment.TopEnd)
-                ) { Text("Clear", color = Color.White) }
+                ) { Text(tr("Clear"), color = Color.White) }
             }
 
             Spacer(Modifier.height(8.dp))
             Text(
-                "Stored on this device only.",
+                tr("Stored on this device only."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.5.sp
@@ -128,12 +129,12 @@ fun SignatureCaptureDialog(
                 OutlinedButton(
                     onClick = if (required) onDiscard else onSkip,
                     modifier = Modifier.weight(1f).height(52.dp)
-                ) { Text(if (required) "Discard" else "Skip") }
+                ) { Text(if (required) tr("Discard") else tr("Skip")) }
                 Button(
                     onClick = { onConfirm(padState.renderToBitmap(canvasSize.width, canvasSize.height)) },
                     enabled = !padState.isEmpty,
                     modifier = Modifier.weight(2f).height(52.dp)
-                ) { Text("Attach & save") }
+                ) { Text(tr("Attach & save")) }
             }
         }
     }

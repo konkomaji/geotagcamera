@@ -1,5 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.common
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,7 +67,7 @@ fun ProofCard(outcome: VerificationOutcome, deviceKeyBase64: String?, modifier: 
         Text(content.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         content.fingerprint?.let {
             Text(
-                "Key $it",
+                tr("Key {0}", it),
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = RobotoMono,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -93,45 +95,40 @@ private fun describe(outcome: VerificationOutcome, deviceKey: String?): ProofCon
                 // Anyone can generate a key and sign any image with it, so a
                 // foreign key proves the file is consistent, not who made it.
                 return ProofContent(
-                    Icons.Outlined.Info, muted, "Matches its signature",
-                    "Signed with the key below ${formatSigned(p)}, and unchanged since. " +
-                        "Anyone can create a signing key, so this proves who took the photo only if you know this key " +
-                        "belongs to them: compare the fingerprint with the one shown in their app under Verify.",
+                    Icons.Outlined.Info, muted, tr("Matches its signature"),
+                    tr("Signed with the key below {0}, and unchanged since. Anyone can create a signing key, so this proves who took the photo only if you know this key belongs to them: compare the fingerprint with the one shown in their app under Verify.", formatSigned(p)),
                     KeyFingerprint.of(p.publicKeyBase64)
                 )
             }
-            val origin = "Signed on this device"
+            val origin = tr("Signed on this device {0}.", formatSigned(p))
             ProofContent(
-                Icons.Filled.Verified, ProofColors.verified, "Unaltered since signing",
-                "$origin ${formatSigned(p)}. " + if (p.claims != null) {
-                    "The image, including its stamp, and its GPS location and time match the signature exactly."
+                Icons.Filled.Verified, ProofColors.verified, tr("Unaltered since signing"),
+                "$origin " + if (p.claims != null) {
+                    tr("The image, including its stamp, and its GPS location and time match the signature exactly.")
                 } else {
-                    "The image, including its stamp, matches the signature exactly. This older proof does not cover the GPS location and time in the file's metadata."
+                    tr("The image, including its stamp, matches the signature exactly. This older proof does not cover the GPS location and time in the file's metadata.")
                 },
                 KeyFingerprint.of(p.publicKeyBase64)
             )
         }
         is VerificationOutcome.Edited -> ProofContent(
-            Icons.Filled.ErrorOutline, MaterialTheme.colorScheme.error, "Edited after signing",
-            "This photo carries a GeoTag proof, but its pixels or its GPS location and time no longer match it. " +
-                "It was edited, cropped, re-compressed or had its metadata changed after it was signed.",
+            Icons.Filled.ErrorOutline, MaterialTheme.colorScheme.error, tr("Edited after signing"),
+            tr("This photo carries a GeoTag proof, but its pixels or its GPS location and time no longer match it. It was edited, cropped, re-compressed or had its metadata changed after it was signed."),
             KeyFingerprint.of(outcome.payload.publicKeyBase64)
         )
         is VerificationOutcome.MetadataUnavailable -> ProofContent(
-            Icons.Outlined.Info, muted, "Image intact, location not checked",
-            "The image matches its proof, but this copy has no readable GPS location or time to check against it. " +
-                "Sharing apps often strip that metadata. Verify the original file to check the location.",
+            Icons.Outlined.Info, muted, tr("Image intact, location not checked"),
+            tr("The image matches its proof, but this copy has no readable GPS location or time to check against it. Sharing apps often strip that metadata. Verify the original file to check the location."),
             KeyFingerprint.of(outcome.payload.publicKeyBase64)
         )
         is VerificationOutcome.NoProof -> ProofContent(
-            Icons.Outlined.Info, muted, "No proof found",
-            "This photo has no GeoTag proof. That isn't a failure: it just wasn't signed by this app, " +
-                "or a messaging app stripped its metadata.",
+            Icons.Outlined.Info, muted, tr("No proof found"),
+            tr("This photo has no GeoTag proof. That isn't a failure: it just wasn't signed by this app, or a messaging app stripped its metadata."),
             null
         )
         is VerificationOutcome.Unreadable -> ProofContent(
-            Icons.AutoMirrored.Outlined.HelpOutline, muted, "Couldn't read this file",
-            "The file couldn't be opened or isn't a JPEG.",
+            Icons.AutoMirrored.Outlined.HelpOutline, muted, tr("Couldn't read this file"),
+            tr("The file couldn't be opened or isn't a JPEG."),
             null
         )
     }
@@ -139,5 +136,5 @@ private fun describe(outcome: VerificationOutcome, deviceKey: String?): ProofCon
 
 private fun formatSigned(payload: SignedPayload): String = runCatching {
     val time = OffsetDateTime.parse(payload.timestampIso).atZoneSameInstant(ZoneId.systemDefault())
-    "on " + time.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
-}.getOrElse { "at ${payload.timestampIso}" }
+    tr("on {0}", time.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(Lang.locale)))
+}.getOrElse { tr("at {0}", payload.timestampIso) }

@@ -43,13 +43,22 @@ object OriginalBytes {
         }
     }
 
+    fun hasPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** True when asking for ACCESS_MEDIA_LOCATION could reveal GPS that Android hides in this photo. */
+    fun permissionCouldHelp(context: Context, uri: Uri): Boolean =
+        !hasPermission(context) && (uri.authority == MediaStore.AUTHORITY || uri.authority == MEDIA_DOCUMENTS)
+
+    private const val MEDIA_DOCUMENTS = "com.android.providers.media.documents"
+
     private fun originalUri(context: Context, uri: Uri): Uri? {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        if (!hasPermission(context)) return null
         val mediaUri = when (uri.authority) {
             MediaStore.AUTHORITY -> uri
             // Document picker "Images" root: map back to the media store item.
-            "com.android.providers.media.documents" -> runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()
+            MEDIA_DOCUMENTS -> runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()
             else -> null
         } ?: return null
         return runCatching { MediaStore.setRequireOriginal(mediaUri) }.getOrNull()

@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.review
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -115,7 +116,7 @@ private fun TopBar(onBack: () -> Unit, signed: Boolean) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to camera", tint = Ink)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back to camera"), tint = Ink)
         }
         Row(
             modifier = Modifier
@@ -128,10 +129,10 @@ private fun TopBar(onBack: () -> Unit, signed: Boolean) {
             // Never claim a proof the photo doesn't carry (mock location, key store failure).
             if (signed) {
                 Icon(Icons.Filled.Verified, contentDescription = null, tint = AccentVerified, modifier = Modifier.size(16.dp))
-                Text("Signed · SHA-256", color = AccentVerified, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(tr("Signed · SHA-256"), color = AccentVerified, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             } else {
                 Icon(Icons.Filled.GppBad, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
-                Text("Not signed", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(tr("Not signed"), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -142,7 +143,7 @@ private fun PhotoPane(uri: String, modifier: Modifier) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         AsyncImage(
             model = uri,
-            contentDescription = "Captured photo",
+            contentDescription = tr("Captured photo"),
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
         )
@@ -166,7 +167,7 @@ private fun ColumnScope.Actions(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
     )
     Text(
-        "${ReviewFilename.formatSize(review.sizeBytes)} · saved to Pictures/GeoTagCamera",
+        tr("{0} · saved to Pictures/GeoTagCamera", ReviewFilename.formatSize(review.sizeBytes)),
         color = Muted,
         fontSize = 11.5.sp,
         textAlign = TextAlign.Center,
@@ -183,7 +184,7 @@ private fun ColumnScope.Actions(
         ) {
             Icon(Icons.Filled.Refresh, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Retake", color = Ink)
+            Text(tr("Retake"), color = Ink)
         }
         OutlinedButton(
             onClick = onDone,
@@ -192,7 +193,7 @@ private fun ColumnScope.Actions(
         ) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Done", color = Ink)
+            Text(tr("Done"), color = Ink)
         }
     }
     Spacer(Modifier.height(10.dp))
@@ -203,7 +204,7 @@ private fun ColumnScope.Actions(
     ) {
         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Share", fontWeight = FontWeight.Medium, fontSize = 15.5.sp)
+        Text(tr("Share"), fontWeight = FontWeight.Medium, fontSize = 15.5.sp)
     }
     Spacer(Modifier.height(8.dp))
 }

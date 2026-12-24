@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.capture
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
@@ -85,12 +86,12 @@ private val WB_ORDER = listOf(
 )
 
 fun whiteBalanceLabel(mode: Int): String = when (mode) {
-    CameraMetadata.CONTROL_AWB_MODE_DAYLIGHT -> "Daylight"
-    CameraMetadata.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT -> "Cloudy"
-    CameraMetadata.CONTROL_AWB_MODE_SHADE -> "Shade"
-    CameraMetadata.CONTROL_AWB_MODE_INCANDESCENT -> "Tungsten"
-    CameraMetadata.CONTROL_AWB_MODE_FLUORESCENT -> "Fluorescent"
-    else -> "Auto"
+    CameraMetadata.CONTROL_AWB_MODE_DAYLIGHT -> tr("Daylight")
+    CameraMetadata.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT -> tr("Cloudy")
+    CameraMetadata.CONTROL_AWB_MODE_SHADE -> tr("Shade")
+    CameraMetadata.CONTROL_AWB_MODE_INCANDESCENT -> tr("Tungsten")
+    CameraMetadata.CONTROL_AWB_MODE_FLUORESCENT -> tr("Fluorescent")
+    else -> tr("Auto")
 }
 
 fun shutterLabel(ns: Long): String =
@@ -98,7 +99,7 @@ fun shutterLabel(ns: Long): String =
     else "1/${(1e9 / ns).roundToInt()} s"
 
 fun focusLabel(diopters: Float): String =
-    if (diopters <= 0.01f) "Infinity" else String.format(Locale.US, "%.2f m", 1f / diopters)
+    if (diopters <= 0.01f) tr("Infinity") else String.format(Locale.US, "%.2f m", 1f / diopters)
 
 /** Reads what the bound camera supports; null when Camera2 details can't be read. */
 @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
@@ -166,12 +167,12 @@ fun ProControlsSheet(caps: ProCaps, state: ProState, onChange: (ProState) -> Uni
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Pro controls", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (!state.isAuto) TextButton(onClick = { onChange(ProState()) }) { Text("Reset to auto") }
+                Text(tr("Pro controls"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                if (!state.isAuto) TextButton(onClick = { onChange(ProState()) }) { Text(tr("Reset to auto")) }
             }
 
             if (caps.whiteBalance.size > 1) {
-                Text("White balance", style = MaterialTheme.typography.labelLarge)
+                Text(tr("White balance"), style = MaterialTheme.typography.labelLarge)
                 // Opens scrolled to the chosen mode, so a mode at the end of the row is never cut off.
                 val selectedIndex = caps.whiteBalance.indexOf(state.whiteBalance).coerceAtLeast(0)
                 LazyRow(
@@ -189,17 +190,17 @@ fun ProControlsSheet(caps: ProCaps, state: ProState, onChange: (ProState) -> Uni
             }
 
             if (caps.manualExposure) {
-                SwitchLine("Manual exposure", "Flash does not fire", state.manualExposure) { onChange(state.copy(manualExposure = it)) }
+                SwitchLine(tr("Manual exposure"), tr("Flash does not fire"), state.manualExposure) { onChange(state.copy(manualExposure = it)) }
                 if (state.manualExposure) {
                     StepSlider("ISO", caps.isoSteps, state.iso, { it.toString() }) { onChange(state.copy(iso = it)) }
-                    StepSlider("Shutter", caps.shutterSteps, state.shutterNs, ::shutterLabel) { onChange(state.copy(shutterNs = it)) }
+                    StepSlider(tr("Shutter"), caps.shutterSteps, state.shutterNs, ::shutterLabel) { onChange(state.copy(shutterNs = it)) }
                 }
             }
 
             if (caps.manualFocus) {
-                SwitchLine("Manual focus", "Tap to focus is off", state.manualFocus) { onChange(state.copy(manualFocus = it)) }
+                SwitchLine(tr("Manual focus"), tr("Tap to focus is off"), state.manualFocus) { onChange(state.copy(manualFocus = it)) }
                 if (state.manualFocus) {
-                    Text("Focus  ${focusLabel(state.focusDiopters)}", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Focus  {0}", focusLabel(state.focusDiopters)), style = MaterialTheme.typography.bodyMedium)
                     Slider(
                         value = state.focusDiopters,
                         onValueChange = { onChange(state.copy(focusDiopters = it)) },

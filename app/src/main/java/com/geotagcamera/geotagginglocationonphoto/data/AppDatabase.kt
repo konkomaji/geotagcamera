@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [PhotoEntity::class, GeoCacheEntity::class, ProjectEntity::class, VerificationCacheEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -46,13 +46,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** 1.4.5 -> 1.4.6: a note that can be added or changed after capture, and an index for date order. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `photos` ADD COLUMN `laterNote` TEXT")
+                db.execSQL("ALTER TABLE `photos` ADD COLUMN `laterNoteAtEpochMs` INTEGER")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_photos_capturedAtEpochMs` ON `photos` (`capturedAtEpochMs`)")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "geotagcamera.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
             }
     }
 }

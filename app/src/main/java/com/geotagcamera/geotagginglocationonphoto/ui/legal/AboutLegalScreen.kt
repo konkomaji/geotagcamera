@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.legal
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import android.content.Intent
 import android.net.Uri
@@ -63,7 +64,7 @@ fun AboutLegalScreen(
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    AppScaffold(title = "About & legal", onBack = onBack, snackbarHostState = snackbar) { padding ->
+    AppScaffold(title = tr("About & legal"), onBack = onBack, snackbarHostState = snackbar) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -73,35 +74,35 @@ fun AboutLegalScreen(
                 .padding(bottom = 24.dp)
         ) {
             Text(
-                "GeoTag Camera ${BuildConfig.VERSION_NAME}",
+                tr("GeoTag Camera {0}", BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
             if (com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable) {
-                Body("Free and open source. No ads, no accounts.")
-                Section("Usage statistics (Google Play version)") {
-                    Body("Only if you agree: anonymous usage statistics through Google Analytics, and optionally approximate demographics. Off until you choose; change it in Settings > Usage statistics. Never your photos, locations, addresses or anything you type. The GitHub and F-Droid versions have no analytics at all.")
+                Body(tr("Free and open source. No ads, no accounts."))
+                Section(tr("Usage statistics (Google Play version)")) {
+                    Body(tr("Only if you agree: anonymous usage statistics through Google Analytics, and optionally approximate demographics. Off until you choose; change it in Settings > Usage statistics. Never your photos, locations, addresses or anything you type. The GitHub and F-Droid versions have no analytics at all."))
                 }
             } else {
-                Body("Free and open source. No ads, no accounts, no tracking.")
-                Section("No data collected") {
-                    Body("No accounts, no analytics, no ad SDK, no automatic crash reporting. The stamp map downloads map tiles for where you are (and areas you choose to save); weather is off by default. Problem reports are sent only when you press Send.")
+                Body(tr("Free and open source. No ads, no accounts, no tracking."))
+                Section(tr("No data collected")) {
+                    Body(tr("No accounts, no analytics, no ad SDK, no automatic crash reporting. The stamp map downloads map tiles for where you are (and areas you choose to save); weather is off by default. Problem reports are sent only when you press Send."))
                 }
             }
 
-            Section("What the signature proves") {
-                Body("Each photo is hashed and signed with a key kept in this device's secure keystore. Verifying proves the image, including its stamp, is unchanged since that key signed it, and shows which key it was. The signature also covers the capture latitude, longitude and time. It does not prove who was holding the phone, and other metadata (altitude, direction, camera details) is not covered.")
+            Section(tr("What the signature proves")) {
+                Body(tr("Each photo is hashed and signed with a key kept in this device's secure keystore. Verifying proves the image, including its stamp, is unchanged since that key signed it, and shows which key it was. The signature also covers the capture latitude, longitude and time. It does not prove who was holding the phone, and other metadata (altitude, direction, camera details) is not covered."))
             }
 
-            Section("Location & photos") {
-                Body("Location is used only while the camera is open, to stamp where a photo was taken. Never in the background. Street addresses come from your phone's built-in geocoding service, which on most phones asks Google Play services. Photos are saved to your own gallery under Pictures/GeoTagCamera.")
+            Section(tr("Location & photos")) {
+                Body(tr("Location is used only while the camera is open, to stamp where a photo was taken. Never in the background. Street addresses come from your phone's built-in geocoding service, which on most phones asks Google Play services. Photos are saved to your own gallery under Pictures/GeoTagCamera."))
             }
 
-            Section("Optional network features") {
-                Body("Stamp map: OpenStreetMap vector tiles from OpenFreeMap, drawn on the phone and kept for offline use. Requests name the map tile around your position. Turn the map off in Settings to stop them. Weather (off by default): Open-Meteo, sent your position rounded to about 1 km. Neither ever blocks a photo when you're offline.")
+            Section(tr("Optional network features")) {
+                Body(tr("Stamp map: OpenStreetMap vector tiles from OpenFreeMap, drawn on the phone and kept for offline use. Requests name the map tile around your position. Turn the map off in Settings to stop them. Weather (off by default): Open-Meteo, sent your position rounded to about 1 km. Neither ever blocks a photo when you're offline."))
             }
 
-            Section("Licenses") {
+            Section(tr("Licenses")) {
                 Body(
                     "GeoTag Camera: GNU GPL v3.\n" +
                         "Poppins and Roboto Mono fonts: SIL Open Font License 1.1.\n" +
@@ -112,21 +113,21 @@ fun AboutLegalScreen(
                 )
             }
 
-            Section("Documents") {
-                LegalDoc.entries.take(4).forEach { doc -> DocRow(doc.title) { onOpenDoc(doc) } }
-                DocRow("Other licences") { onOpenDoc(LegalDoc.APACHE) }
+            Section(tr("Documents")) {
+                LegalDoc.entries.take(4).forEach { doc -> DocRow(tr(doc.title)) { onOpenDoc(doc) } }
+                DocRow(tr("Other licences")) { onOpenDoc(LegalDoc.APACHE) }
             }
 
-            Section("Help") {
-                DocRow("Report a problem") { onReport() }
-                Body("Opens your email app, addressed to ${com.geotagcamera.geotagginglocationonphoto.support.ProblemReport.EMAIL}. Nothing is sent unless you send it.")
+            Section(tr("Help")) {
+                DocRow(tr("Report a problem")) { onReport() }
+                Body(tr("Opens your email app, addressed to {0}. Nothing is sent unless you send it.", com.geotagcamera.geotagginglocationonphoto.support.ProblemReport.EMAIL))
             }
 
-            Section("Links") {
-                LinkRow("Website", WEBSITE_URL, context)
-                LinkRow("Source code", SOURCE_URL, context)
-                LinkRow("Privacy policy, online", "$SOURCE_URL/blob/main/PRIVACY.md", context)
-                if (BuildConfig.DONATE_URL.isNotEmpty()) LinkRow("Buy me a coffee", BuildConfig.DONATE_URL, context)
+            Section(tr("Links")) {
+                LinkRow(tr("Website"), WEBSITE_URL, context)
+                LinkRow(tr("Source code"), SOURCE_URL, context)
+                LinkRow(tr("Privacy policy, online"), "$SOURCE_URL/blob/main/PRIVACY.md", context)
+                if (BuildConfig.DONATE_URL.isNotEmpty()) LinkRow(tr("Buy me a coffee"), BuildConfig.DONATE_URL, context)
             }
 
             Spacer(Modifier.height(28.dp))
@@ -134,9 +135,9 @@ fun AboutLegalScreen(
                 onClick = { showDeleteDialog = true },
                 enabled = !deleting,
                 modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) { Text(if (deleting) "Deleting" else "Delete all app data", color = MaterialTheme.colorScheme.error) }
+            ) { Text(if (deleting) tr("Deleting") else tr("Delete all app data"), color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(6.dp))
-            Body("Clears this app's photo index, projects, caches, offline maps, logo, settings and report conversations. Your saved photos stay in your gallery.")
+            Body(tr("Clears this app's photo index, projects, caches, offline maps, logo, settings and report conversations. Your saved photos stay in your gallery."))
         }
     }
 
@@ -149,8 +150,8 @@ fun AboutLegalScreen(
                     deleting = false
                     scope.launch {
                         snackbar.showSnackbar(
-                            if (ok) "App data deleted. Your photos are still in your gallery."
-                            else "Some app data couldn't be deleted. Try again."
+                            if (ok) tr("App data deleted. Your photos are still in your gallery.")
+                            else tr("Some app data couldn't be deleted. Try again.")
                         )
                     }
                 }
@@ -166,26 +167,26 @@ private fun DeleteConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val armed = typed.trim().equals("DELETE", ignoreCase = false)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete all app data?") },
+        title = { Text(tr("Delete all app data?")) },
         text = {
             Column {
-                Text("This clears the capture index, projects, caches, saved offline map areas, org logo, all settings and your report conversations. Photos already in your gallery are untouched. Type DELETE to confirm.")
+                Text(tr("This clears the capture index, projects, caches, saved offline map areas, org logo, all settings and your report conversations. Photos already in your gallery are untouched. Type DELETE to confirm."))
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = typed,
                     onValueChange = { typed = it },
                     singleLine = true,
-                    label = { Text("Type DELETE") },
+                    label = { Text(tr("Type DELETE")) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = armed) {
-                Text("Delete", color = if (armed) MaterialTheme.colorScheme.error else Color.Gray)
+                Text(tr("Delete"), color = if (armed) MaterialTheme.colorScheme.error else Color.Gray)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
     )
 }
 
@@ -202,7 +203,7 @@ private fun LinkRow(label: String, url: String, context: android.content.Context
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = "Open $label") {
+            .clickable(onClickLabel = tr("Open {0}", label)) {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
             }
             .padding(vertical = 8.dp),
@@ -219,7 +220,7 @@ private fun DocRow(label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = "Open $label", onClick = onClick)
+            .clickable(onClickLabel = tr("Open {0}", label), onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

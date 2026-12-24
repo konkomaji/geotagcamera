@@ -1,5 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -20,7 +22,7 @@ object ProblemReport {
     /** Where this build came from, for the bug form's version answer. */
     private val SOURCE = if (BuildConfig.FLAVOR == "play") "Google Play" else "GitHub or F-Droid"
 
-    enum class Kind(val label: String) { PROBLEM("Problem"), IDEA("Idea"), QUESTION("Question") }
+    enum class Kind(val label: String) { PROBLEM(trKey("Problem")), IDEA(trKey("Idea")), QUESTION(trKey("Question")) }
 
     /** Facts that help reproduce a problem. Never location, photos or captures. */
     fun deviceInfo(context: Context): String = buildString {
@@ -70,7 +72,7 @@ object ProblemReport {
             selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
         }
         return try {
-            context.startActivity(Intent.createChooser(send, "Send report with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent.createChooser(send, tr("Send report with")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         } catch (e: ActivityNotFoundException) {
             false

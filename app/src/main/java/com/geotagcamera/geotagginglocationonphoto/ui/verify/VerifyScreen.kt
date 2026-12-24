@@ -1,5 +1,15 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.verify
 
+import com.geotagcamera.geotagginglocationonphoto.security.VerificationOutcome
+import com.geotagcamera.geotagginglocationonphoto.security.OriginalBytes
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.Manifest
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,9 +71,25 @@ fun VerifyScreen(
         if (!uri.isNullOrBlank()) viewModel.verify(Uri.parse(uri))
     }
 
+    // Android hides the GPS of photos this app didn't save. Ask for it only when a check needs it, once per visit.
+    val context = LocalContext.current
+    var askedForLocation by rememberSaveable { mutableStateOf(false) }
+    val locationAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) (viewModel.state.value as? VerifyUiState.Done)?.let { viewModel.verify(Uri.parse(it.previewUri)) }
+    }
+    LaunchedEffect(state) {
+        val done = state as? VerifyUiState.Done ?: return@LaunchedEffect
+        if (!askedForLocation && done.outcome is VerificationOutcome.MetadataUnavailable &&
+            OriginalBytes.permissionCouldHelp(context, Uri.parse(done.previewUri))
+        ) {
+            askedForLocation = true
+            locationAccess.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
+        }
+    }
+
     val pickPhoto = com.geotagcamera.geotagginglocationonphoto.ui.common.rememberVerifyPicker { picked -> viewModel.verify(picked) }
 
-    AppScaffold(title = "Verify a photo", onBack = onBack) { padding ->
+    AppScaffold(title = tr("Verify a photo"), onBack = onBack) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -81,7 +107,7 @@ fun VerifyScreen(
                     ) {
                         AsyncImage(
                             model = s.previewUri,
-                            contentDescription = "Photo being verified",
+                            contentDescription = tr("Photo being verified"),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -97,7 +123,7 @@ fun VerifyScreen(
             Button(onClick = pickPhoto, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (state is VerifyUiState.Done) "Check another photo" else "Choose a photo")
+                Text(if (state is VerifyUiState.Done) tr("Check another photo") else tr("Choose a photo"))
             }
         }
     }
@@ -112,11 +138,10 @@ private fun EmptyPrompt() {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(56.dp)
             )
             Spacer(Modifier.height(16.dp))
-            Text("Check a photo's proof", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(tr("Check a photo's proof"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Pick any photo, including one someone sent you. GeoTag Camera checks whether it still matches " +
-                    "the signature it was saved with. Nothing is uploaded.",
+                tr("Pick any photo, including one someone sent you. GeoTag Camera checks whether it still matches the signature it was saved with. Nothing is uploaded."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

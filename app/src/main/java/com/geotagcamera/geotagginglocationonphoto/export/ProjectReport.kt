@@ -1,5 +1,8 @@
 package com.geotagcamera.geotagginglocationonphoto.export
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -90,17 +93,17 @@ class ProjectReport(private val context: Context) {
     private fun drawCover(c: Canvas, input: Input, photos: List<PhotoEntity>, overview: Bitmap?) {
         var y = MARGIN.toFloat()
         input.organisation?.takeIf { it.isNotBlank() }?.let {
-            y = text(c, it.uppercase(Locale.getDefault()), MARGIN.toFloat(), y, CONTENT_W, label, 1)
+            y = text(c, it.uppercase(Lang.locale), MARGIN.toFloat(), y, CONTENT_W, label, 1)
             y += 6
         }
         y = text(c, input.title, MARGIN.toFloat(), y, CONTENT_W, title, 2)
         input.subtitle?.let { y = text(c, it, MARGIN.toFloat(), y + 2, CONTENT_W, muted, 2) }
         y += 10
 
-        val range = if (photos.isEmpty()) "No photos" else {
+        val range = if (photos.isEmpty()) tr("No photos") else {
             val first = dateOnly(photos.first().capturedAtEpochMs)
             val last = dateOnly(photos.last().capturedAtEpochMs)
-            (if (first == last) first else "$first to $last") + "  ·  ${photos.size} photo" + if (photos.size == 1) "" else "s"
+            (if (first == last) first else tr("{0} to {1}", first, last)) + "  ·  " + trn(photos.size, "{0} photo", "{0} photos")
         }
         y = text(c, range, MARGIN.toFloat(), y, CONTENT_W, body, 1)
         y += 12
@@ -113,11 +116,11 @@ class ProjectReport(private val context: Context) {
             y += h + 14
         }
 
-        y = text(c, "Index", MARGIN.toFloat(), y, CONTENT_W, heading, 1) + 4
+        y = text(c, tr("Index"), MARGIN.toFloat(), y, CONTENT_W, heading, 1) + 4
         val bottom = PAGE_H - MARGIN - FOOTER
         for ((i, p) in photos.withIndex()) {
             if (y > bottom - 14) {
-                text(c, "… and ${photos.size - i} more on the following pages.", MARGIN.toFloat(), y, CONTENT_W, muted, 1)
+                text(c, tr("… and {0} more on the following pages.", photos.size - i), MARGIN.toFloat(), y, CONTENT_W, muted, 1)
                 break
             }
             val line = "${i + 1}.  ${timeShort(p.capturedAtEpochMs)}  ·  " +
@@ -132,17 +135,17 @@ class ProjectReport(private val context: Context) {
         val blockH = (PAGE_H - MARGIN * 2 - FOOTER) / PER_PAGE - 14f
         val imageW = CONTENT_W * 0.58f
         val imageH = blockH
-        var missingReason = "Photo file not found on this phone"
+        var missingReason = tr("Photo file not found on this phone")
         val bmp = try {
             loadScaled(Uri.parse(p.filePath), (imageW * 2).toInt(), (imageH * 2).toInt())
         } catch (e: java.io.FileNotFoundException) {
             null
         } catch (e: SecurityException) {
-            missingReason = "Photo not readable: access to it was removed"; null
+            missingReason = tr("Photo not readable: access to it was removed"); null
         } catch (e: OutOfMemoryError) {
-            missingReason = "Photo not shown: not enough memory to include it"; null
+            missingReason = tr("Photo not shown: not enough memory to include it"); null
         } catch (e: Exception) {
-            missingReason = "Photo couldn't be read"; null
+            missingReason = tr("Photo couldn't be read"); null
         }
         val left = MARGIN.toFloat()
         if (bmp != null) {
@@ -163,18 +166,19 @@ class ProjectReport(private val context: Context) {
         val w = CONTENT_W - imageW - 14
         var y = top
         y = text(c, "#$number", x, y, w, label, 1) + 2
-        y = text(c, p.note ?: p.placeName ?: "Photo $number", x, y, w, heading, 3) + 6
-        y = fact(c, "Taken", fullTime(p.capturedAtEpochMs), x, y, w)
-        p.placeName?.let { y = fact(c, "Place", it, x, y, w) }
-        p.address?.let { y = fact(c, "Address", it, x, y, w) }
-        y = fact(c, "Coordinates", coords(p), x, y, w)
+        y = text(c, p.note ?: p.placeName ?: tr("Photo {0}", number), x, y, w, heading, 3) + 6
+        y = fact(c, tr("Taken"), fullTime(p.capturedAtEpochMs), x, y, w)
+        p.placeName?.let { y = fact(c, tr("Place"), it, x, y, w) }
+        p.address?.let { y = fact(c, tr("Address"), it, x, y, w) }
+        y = fact(c, tr("Coordinates"), coords(p), x, y, w)
         val extras = listOfNotNull(
             p.accuracyMeters?.let { "±%.0f m".format(Locale.US, it) },
             p.altitudeMeters?.let { "alt %.0f m".format(Locale.US, it) },
             p.bearingDegrees?.let { "%.0f°".format(Locale.US, it) }
         )
-        if (extras.isNotEmpty()) y = fact(c, "GPS", extras.joinToString("  ·  "), x, y, w)
-        if (p.fieldWorkerSignature) y = fact(c, "Signature", "Field worker signed", x, y, w)
+        if (extras.isNotEmpty()) y = fact(c, tr("GPS"), extras.joinToString("  ·  "), x, y, w)
+        if (p.fieldWorkerSignature) y = fact(c, tr("Signature"), tr("Field worker signed"), x, y, w)
+        p.laterNote?.let { y = fact(c, tr("Added after capture"), it, x, y, w) }
 
         val (status, color) = verificationLine(p)
         y += 4
@@ -186,22 +190,22 @@ class ProjectReport(private val context: Context) {
 
     private fun verificationLine(p: PhotoEntity): Pair<String, Int> =
         when (val outcome = runCatching { PhotoVerification.verifyUri(context, Uri.parse(p.filePath)) }.getOrDefault(VerificationOutcome.Unreadable)) {
-            is VerificationOutcome.Untampered -> "Verified: unchanged since capture" to GREEN
-            is VerificationOutcome.MetadataUnavailable -> "Image intact; location metadata missing, not checked" to AMBER
-            is VerificationOutcome.Edited -> "Changed since capture: does not match its signature" to RED
-            VerificationOutcome.NoProof -> "No GeoTag proof in this file" to GREY
-            VerificationOutcome.Unreadable -> "File missing or unreadable, not verified" to GREY
+            is VerificationOutcome.Untampered -> tr("Verified: unchanged since capture") to GREEN
+            is VerificationOutcome.MetadataUnavailable -> tr("Image intact; location metadata missing, not checked") to AMBER
+            is VerificationOutcome.Edited -> tr("Changed since capture: does not match its signature") to RED
+            VerificationOutcome.NoProof -> tr("No GeoTag proof in this file") to GREY
+            VerificationOutcome.Unreadable -> tr("File missing or unreadable, not verified") to GREY
         }
 
     private fun fact(c: Canvas, label: String, value: String, x: Float, y: Float, w: Float): Float {
-        val ny = text(c, label.uppercase(Locale.getDefault()), x, y, w, this.label, 1)
+        val ny = text(c, label.uppercase(Lang.locale), x, y, w, this.label, 1)
         return text(c, value, x, ny, w, small, 3) + 4
     }
 
     private fun footer(c: Canvas, page: Int, total: Int) {
         val y = (PAGE_H - MARGIN + 6).toFloat()
         c.drawLine(MARGIN.toFloat(), y - 8, (MARGIN + CONTENT_W).toFloat(), y - 8, hairline)
-        val left = "GeoTag Camera ${BuildConfig.VERSION_NAME}  ·  generated ${fullTime(System.currentTimeMillis())}"
+        val left = tr("GeoTag Camera {0}  ·  generated {1}", BuildConfig.VERSION_NAME, fullTime(System.currentTimeMillis()))
         text(c, left, MARGIN.toFloat(), y, CONTENT_W * 0.8f, muted, 1)
         val right = "$page / $total"
         c.drawText(right, (MARGIN + CONTENT_W) - muted.measureText(right), y + muted.textSize, muted)
@@ -234,9 +238,9 @@ class ProjectReport(private val context: Context) {
     }
 
     private fun coords(p: PhotoEntity) = "%.6f, %.6f".format(Locale.US, p.latitude, p.longitude)
-    private fun dateOnly(ms: Long) = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(ms))
-    private fun timeShort(ms: Long) = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
-    private fun fullTime(ms: Long) = SimpleDateFormat("d MMM yyyy, HH:mm (z)", Locale.getDefault()).format(Date(ms))
+    private fun dateOnly(ms: Long) = SimpleDateFormat("d MMM yyyy", Lang.locale).format(Date(ms))
+    private fun timeShort(ms: Long) = SimpleDateFormat("d MMM, HH:mm", Lang.locale).format(Date(ms))
+    private fun fullTime(ms: Long) = SimpleDateFormat("d MMM yyyy, HH:mm (z)", Lang.locale).format(Date(ms))
 
     // ---- Type and paint ----
 

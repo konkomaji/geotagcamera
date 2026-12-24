@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.maps
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -131,7 +132,7 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
         message?.let { snackbar.showSnackbar(it); viewModel.messageShown() }
     }
 
-    AppScaffold(title = "Offline maps", onBack = onBack, snackbarHostState = snackbar) { padding ->
+    AppScaffold(title = tr("Offline maps"), onBack = onBack, snackbarHostState = snackbar) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -161,7 +162,7 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
             } else {
                 item {
                     Text(
-                        "Saved areas",
+                        tr("Saved areas"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -174,8 +175,7 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
             }
             item {
                 Text(
-                    "Maps: ${MapEngine.ATTRIBUTION}. Places you photograph while online are also kept offline automatically, up to about 150 MB. " +
-                        "Downloads run while the app is open; if it is closed, an unfinished area continues the next time you open the app.",
+                    tr("Maps: {0}. Places you photograph while online are also kept offline automatically, up to about 150 MB. Downloads run while the app is open; if it is closed, an unfinished area continues the next time you open the app.", MapEngine.ATTRIBUTION),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp).padding(top = 8.dp, start = 4.dp, end = 4.dp)
@@ -188,10 +188,10 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
             icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-            title = { Text("Delete ${area.name}?") },
-            text = { Text("The stamp map won't work offline in this area until you download it again. Photos are not affected.") },
-            confirmButton = { TextButton(onClick = { viewModel.delete(area.id); confirmDelete = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } }
+            title = { Text(tr("Delete {0}?", area.name)) },
+            text = { Text(tr("The stamp map won't work offline in this area until you download it again. Photos are not affected.")) },
+            confirmButton = { TextButton(onClick = { viewModel.delete(area.id); confirmDelete = null }) { Text(tr("Delete")) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("Cancel")) } }
         )
     }
 
@@ -201,10 +201,10 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
         AlertDialog(
             onDismissRequest = { confirmMetered = null },
             icon = { Icon(Icons.Outlined.SignalCellularAlt, contentDescription = null) },
-            title = { Text("Use mobile data?") },
-            text = { Text("You're not on Wi-Fi. This area is about ${formatBytes(bytes)}.") },
-            confirmButton = { TextButton(onClick = { viewModel.download(radius); confirmMetered = null }) { Text("Download") } },
-            dismissButton = { TextButton(onClick = { confirmMetered = null }) { Text("Wait for Wi-Fi") } }
+            title = { Text(tr("Use mobile data?")) },
+            text = { Text(tr("You're not on Wi-Fi. This area is about {0}.", formatBytes(bytes))) },
+            confirmButton = { TextButton(onClick = { viewModel.download(radius); confirmMetered = null }) { Text(tr("Download")) } },
+            dismissButton = { TextButton(onClick = { confirmMetered = null }) { Text(tr("Wait for Wi-Fi")) } }
         )
     }
 }
@@ -212,9 +212,9 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
 @Composable
 private fun ConnectionRow(network: NetworkState) {
     val (icon, text) = when (network) {
-        NetworkState.OFFLINE -> Icons.Outlined.CloudOff to "Offline. Saved areas and recently visited places still work."
-        NetworkState.METERED -> Icons.Outlined.SignalCellularAlt to "On mobile data. Maps load as you shoot."
-        NetworkState.UNMETERED -> Icons.Outlined.Wifi to "On Wi-Fi. A good time to save areas."
+        NetworkState.OFFLINE -> Icons.Outlined.CloudOff to tr("Offline. Saved areas and recently visited places still work.")
+        NetworkState.METERED -> Icons.Outlined.SignalCellularAlt to tr("On mobile data. Maps load as you shoot.")
+        NetworkState.UNMETERED -> Icons.Outlined.Wifi to tr("On Wi-Fi. A good time to save areas.")
     }
     Row(
         modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp).padding(top = 4.dp, start = 4.dp, end = 4.dp),
@@ -241,13 +241,13 @@ private fun SaveAreaCard(
 ) {
     var radius by rememberSaveable { mutableStateOf(5) }
     Card {
-        Text("Save this area", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(tr("Save this area"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.size(4.dp))
         when (here) {
             HereState.Locating -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("Finding your location", style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Finding your location"), style = MaterialTheme.typography.bodyMedium)
             }
             HereState.Unavailable -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -255,9 +255,9 @@ private fun SaveAreaCard(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         when {
-                            hasLocation -> "Location unavailable. Turn on location, then try again."
-                            permanentlyDenied -> "Location access is off for this app. Allow it in Settings > Permissions > Location."
-                            else -> "Allow location access to save the area around you."
+                            hasLocation -> tr("Location unavailable. Turn on location, then try again.")
+                            permanentlyDenied -> tr("Location access is off for this app. Allow it in Settings > Permissions > Location.")
+                            else -> tr("Allow location access to save the area around you.")
                         },
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -267,17 +267,17 @@ private fun SaveAreaCard(
                     hasLocation -> OutlinedButton(onClick = onRetryLocate) {
                         Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Try again")
+                        Text(tr("Try again"))
                     }
                     permanentlyDenied -> OutlinedButton(onClick = onOpenSettings) {
                         Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Open settings")
+                        Text(tr("Open settings"))
                     }
                     else -> Button(onClick = onAskLocation) {
                         Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Allow location")
+                        Text(tr("Allow location"))
                     }
                 }
             }
@@ -290,7 +290,7 @@ private fun SaveAreaCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.size(12.dp))
-                Text("Radius", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Radius"), style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.size(6.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     OfflineMaps.RADIUS_OPTIONS_KM.forEachIndexed { i, km ->
@@ -305,13 +305,13 @@ private fun SaveAreaCard(
                 }
                 val (_, bytes) = remember(radius, here.fix.latitude) { OfflineMaps.estimate(here.fix.latitude, radius) }
                 Spacer(Modifier.size(8.dp))
-                Text("About ${formatBytes(bytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("About {0}", formatBytes(bytes)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.size(12.dp))
                 Button(onClick = { onDownload(radius) }, enabled = network != NetworkState.OFFLINE && !starting, modifier = Modifier.fillMaxWidth()) {
                     if (starting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (network == NetworkState.OFFLINE) "Connect to download" else if (starting) "Starting" else "Download")
+                    Text(if (network == NetworkState.OFFLINE) tr("Connect to download") else if (starting) tr("Starting") else tr("Download"))
                 }
             }
         }
@@ -332,17 +332,17 @@ private fun AreaRow(area: OfflineArea, onPause: () -> Unit, onResume: () -> Unit
             Column(Modifier.weight(1f)) {
                 Text(area.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val status = when {
-                    area.complete -> "Ready offline · ${area.radiusKm} km · ${formatBytes(area.completedBytes)}"
-                    area.downloading -> "Downloading ${(area.progress * 100).toInt()}% · ${formatBytes(area.completedBytes)}"
-                    else -> "Paused ${(area.progress * 100).toInt()}% · ${area.radiusKm} km"
+                    area.complete -> tr("Ready offline · {0} km · {1}", area.radiusKm, formatBytes(area.completedBytes))
+                    area.downloading -> tr("Downloading {0}% · {1}", (area.progress * 100).toInt(), formatBytes(area.completedBytes))
+                    else -> tr("Paused {0}% · {1} km", (area.progress * 100).toInt(), area.radiusKm)
                 }
                 Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!area.complete) {
-                if (area.downloading) IconAction(Icons.Outlined.Pause, "Pause", onPause)
-                else IconAction(Icons.Outlined.PlayArrow, "Resume", onResume)
+                if (area.downloading) IconAction(Icons.Outlined.Pause, tr("Pause"), onPause)
+                else IconAction(Icons.Outlined.PlayArrow, tr("Resume"), onResume)
             }
-            IconAction(Icons.Outlined.Delete, "Delete", onDelete)
+            IconAction(Icons.Outlined.Delete, tr("Delete"), onDelete)
         }
         if (!area.complete) {
             Spacer(Modifier.size(10.dp))
@@ -363,9 +363,9 @@ private fun EmptyAreas() {
     ) {
         Icon(Icons.Outlined.Map, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
         Spacer(Modifier.size(8.dp))
-        Text("No saved areas yet", style = MaterialTheme.typography.titleSmall)
+        Text(tr("No saved areas yet"), style = MaterialTheme.typography.titleSmall)
         Text(
-            "Going somewhere without signal? Save the area first.",
+            tr("Going somewhere without signal? Save the area first."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

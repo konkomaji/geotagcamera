@@ -10,7 +10,7 @@ import androidx.room.PrimaryKey
  * checking it against the stored, key-signed value is how "unedited since
  * capture" gets verified later.
  */
-@Entity(tableName = "photos", indices = [Index("projectId")])
+@Entity(tableName = "photos", indices = [Index("projectId"), Index("capturedAtEpochMs")])
 data class PhotoEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -33,5 +33,12 @@ data class PhotoEntity(
     /** Note burned into the stamp at capture time (part of the signed pixels). Schema v2. */
     val note: String? = null,
     /** Place name shown on the stamp ("Champadanga, West Bengal"), for lists and reports. Schema v2. */
-    val placeName: String? = null
+    val placeName: String? = null,
+    /** Note written after capture. Never in the photo file, so the signature stays valid. Schema v4. */
+    val laterNote: String? = null,
+    /** When [laterNote] was last changed. Schema v4. */
+    val laterNoteAtEpochMs: Long? = null
 )
+
+/** Longest note that can be added after capture. */
+const val MAX_LATER_NOTE_CHARS = 500

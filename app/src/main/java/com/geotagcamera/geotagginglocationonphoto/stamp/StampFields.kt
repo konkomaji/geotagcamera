@@ -1,5 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.stamp
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
+
 /**
  * The two stamp layouts. BAR is the full-information strip (default);
  * MINIMAL is a small coordinates-and-time pill. The old CARD layout was
@@ -13,7 +15,7 @@ enum class StampTemplate { BAR, MINIMAL }
  * weekday language and 12/24-hour time.
  */
 enum class StampDateFormat(val label: String) {
-    PHONE("Phone"), DMY("DD/MM"), MDY("MM/DD"), YMD("Y-M-D")
+    PHONE(trKey("Phone")), DMY("DD/MM"), MDY("MM/DD"), YMD("Y-M-D")
 }
 
 /** Where the stamp sits: Minimal uses all nine, Bar only the top or bottom row. Set by dragging on the viewfinder. */

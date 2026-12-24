@@ -1,5 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.data
 
+import androidx.room.RawQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
@@ -10,8 +12,12 @@ interface PhotoDao {
     @Insert
     suspend fun insert(photo: PhotoEntity): Long
 
-    @Query("SELECT * FROM photos ORDER BY capturedAtEpochMs DESC")
-    fun observeAll(): Flow<List<PhotoEntity>>
+    /** The gallery's list, see [PhotoQuery]. Newest first. */
+    @RawQuery(observedEntities = [PhotoEntity::class, ProjectEntity::class])
+    fun observe(query: SupportSQLiteQuery): Flow<List<PhotoEntity>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM photos)")
+    fun observeHasAny(): Flow<Boolean>
 
     @Query("SELECT filePath FROM photos ORDER BY capturedAtEpochMs DESC LIMIT 1")
     fun observeLatestPath(): Flow<String?>
@@ -36,6 +42,9 @@ interface PhotoDao {
 
     @Query("SELECT COUNT(*) FROM photos WHERE sha256Hash = :hash")
     suspend fun countBySha(hash: String): Int
+
+    @Query("UPDATE photos SET laterNote = :note, laterNoteAtEpochMs = :atEpochMs WHERE id = :id")
+    suspend fun setLaterNote(id: Long, note: String?, atEpochMs: Long?)
 
     @Query("UPDATE photos SET projectId = :projectId WHERE id IN (:ids)")
     suspend fun moveToProject(ids: List<Long>, projectId: Long?)

@@ -15,18 +15,9 @@ import androidx.compose.runtime.Composable
 @Composable
 fun rememberVerifyPicker(onPicked: (Uri) -> Unit): () -> Unit {
     // Document picker, not the photo picker: the photo picker always strips GPS,
-    // so a signed location could never be checked. Media-location access is asked
-    // for first (Android 10+) so gallery images open unredacted.
-    val context = androidx.compose.ui.platform.LocalContext.current
+    // so a signed location could never be checked.
     val docs = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onPicked) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        docs.launch(arrayOf("image/*"))
-    }
-    return {
-        val needs = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_MEDIA_LOCATION) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (needs) permission.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) else docs.launch(arrayOf("image/*"))
-    }
+    return { docs.launch(arrayOf("image/*")) }
 }
 
 @Composable

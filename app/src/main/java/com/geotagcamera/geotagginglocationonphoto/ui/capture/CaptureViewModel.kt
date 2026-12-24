@@ -1,6 +1,8 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.capture
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
+import com.geotagcamera.geotagginglocationonphoto.util.loadUprightBitmap
 import com.geotagcamera.geotagginglocationonphoto.util.safeStateIn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flatMapLatest
@@ -9,8 +11,6 @@ import com.geotagcamera.geotagginglocationonphoto.data.ProjectEntity
 import com.geotagcamera.geotagginglocationonphoto.data.CapturePreferences
 import android.app.Application
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
 import android.location.Location
 import android.net.Uri
 import androidx.camera.core.ImageCapture
@@ -190,8 +190,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     /** Creates a project and makes it active. Returns an error message, or null. */
     suspend fun createProject(name: String): String? {
         val clean = name.trim().take(80)
-        if (clean.isEmpty()) return "Give the project a name."
-        if (projectDao.countWithName(clean) > 0) return "A project with that name already exists."
+        if (clean.isEmpty()) return tr("Give the project a name.")
+        if (projectDao.countWithName(clean) > 0) return tr("A project with that name already exists.")
         val id = projectDao.insert(ProjectEntity(name = clean, createdAtEpochMs = System.currentTimeMillis()))
         capturePreferences.setActiveProject(id)
         return null
@@ -203,6 +203,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     /** One-off messages that don't change the screen state (shown as snackbars). */
     private val _notices = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     val notices: kotlinx.coroutines.flow.SharedFlow<String> = _notices
+    fun notice(text: String) { _notices.tryEmit(text) }
 
     private val _uiState = MutableStateFlow<CaptureUiState>(CaptureUiState.Idle)
     val uiState: StateFlow<CaptureUiState> = _uiState.asStateFlow()
@@ -451,10 +452,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                         file.delete()
                         _uiState.value = CaptureUiState.Error(
                             when (exception.imageCaptureError) {
-                                ImageCapture.ERROR_CAMERA_CLOSED -> "The camera was interrupted by another app. Try again."
-                                ImageCapture.ERROR_FILE_IO -> if (lowOnStorage(context)) STORAGE_FULL else "Couldn't write the photo. Try again."
-                                ImageCapture.ERROR_CAPTURE_FAILED -> "The camera couldn't take the shot. Hold still and try again."
-                                else -> "Capture failed. Try again."
+                                ImageCapture.ERROR_CAMERA_CLOSED -> tr("The camera was interrupted by another app. Try again.")
+                                ImageCapture.ERROR_FILE_IO -> if (lowOnStorage(context)) STORAGE_FULL else tr("Couldn't write the photo. Try again.")
+                                ImageCapture.ERROR_CAPTURE_FAILED -> tr("The camera couldn't take the shot. Hold still and try again.")
+                                else -> tr("Capture failed. Try again.")
                             }
                         )
                     }
@@ -463,7 +464,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         } catch (e: IllegalStateException) {
             _shotProgress.value = null
             // Camera not bound yet (e.g. a tap during a lens switch).
-            _uiState.value = CaptureUiState.Error("Camera isn't ready yet.")
+            _uiState.value = CaptureUiState.Error(tr("Camera isn't ready yet."))
         }
     }
 
@@ -574,7 +575,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 val fix = (knownFix ?: pickFix(capturedAtEpochMs))?.withHeading(capture.headingDegrees)
                 if (fix == null) {
                     if (_locationChip.value == LocationChipState.PermissionDenied) {
-                        _uiState.value = CaptureUiState.Error("Location is off. Allow location to geotag photos.")
+                        _uiState.value = CaptureUiState.Error(tr("Location is off. Allow location to geotag photos."))
                     } else {
                         // Never lose the shot to a slow GPS: hold it and save when a fix lands.
                         held = true
@@ -597,23 +598,23 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                         AppLog.w("Capture", "out of memory stamping, retrying at half size")
                         System.gc()
                         saveStampedPhoto(file, capture, fix, geocode, near, fields, signature?.takeUnless { it.isRecycled }, capturedAtEpochMs, sampleSize = 2)
-                            ?.also { _notices.tryEmit("Saved at reduced resolution: the phone was low on memory.") }
+                            ?.also { _notices.tryEmit(tr("Saved at reduced resolution: the phone was low on memory.")) }
                     }
                 }
                 if (saved == null) {
-                    _uiState.value = CaptureUiState.Error("Couldn't save the photo to your gallery.")
+                    _uiState.value = CaptureUiState.Error(tr("Couldn't save the photo to your gallery."))
                     return@launchSafely
                 }
                 _uiState.value = saved
             } catch (e: CancellationException) {
                 throw e
             } catch (e: OutOfMemoryError) {
-                _uiState.value = CaptureUiState.Error("Not enough memory to process this photo. Close other apps and try again.")
+                _uiState.value = CaptureUiState.Error(tr("Not enough memory to process this photo. Close other apps and try again."))
             } catch (e: java.io.IOException) {
-                _uiState.value = CaptureUiState.Error(if (lowOnStorage(context)) STORAGE_FULL else "Couldn't save the photo. Try again.")
+                _uiState.value = CaptureUiState.Error(if (lowOnStorage(context)) STORAGE_FULL else tr("Couldn't save the photo. Try again."))
             } catch (e: Exception) {
                 AppLog.e("Capture", "processing failed", e)
-                _uiState.value = CaptureUiState.Error("Couldn't process the photo. Try again.")
+                _uiState.value = CaptureUiState.Error(tr("Couldn't process the photo. Try again."))
             } finally {
                 if (!held) withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { file.delete() }
             }
@@ -675,7 +676,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         // saved unsigned, with a notice, and simply shows "no proof" in Verify.
         val integrity = if (fix.isMock) {
             // A signature would vouch for a location a mock-location app made up.
-            _notices.tryEmit("Saved without a signature: the location comes from a mock-location app.")
+            _notices.tryEmit(tr("Saved without a signature: the location comes from a mock-location app."))
             null
         } else try {
             PhotoIntegrity.sign(file, ProofClaims(fix.latitude, fix.longitude, capturedAtEpochMs))
@@ -688,14 +689,14 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val proof = integrity?.let { UserCommentCodec.encode(it, capturedAtEpochMs) }
         ExifWriter.write(file, fix, capturedAtEpochMs, proof, cameraTags)
         if (proof != null || capture.tilt != null) XmpWriter.write(file, proof, capture.tilt?.let { XmpWriter.Level(it.rollDegrees, it.pitchDegrees) })
-        if (proof == null && !fix.isMock) _notices.tryEmit("Saved without a signature: this phone's secure key store isn't working. The photo can't be verified later.")
+        if (proof == null && !fix.isMock) _notices.tryEmit(tr("Saved without a signature: this phone's secure key store isn't working. The photo can't be verified later."))
 
         val filename = ReviewFilename.generate(geocode?.place, capturedAtEpochMs)
         val sizeBytes = file.length()
         val uri = MediaStoreImageSaver.save(context, file, filename) ?: return null
         capturePreferences.copyFolder.first()?.let { folder ->
             val copied = MediaStoreImageSaver.copyToFolder(context, Uri.parse(folder), file, filename, uri)
-            if (!copied) _notices.tryEmit("Saved, but the copy to your chosen folder failed. Check the folder in Settings.")
+            if (!copied) _notices.tryEmit(tr("Saved, but the copy to your chosen folder failed. Check the folder in Settings."))
         }
         val id = photoDao.insert(
             PhotoEntity(
@@ -745,7 +746,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         const val RERESOLVE_AFTER_M = 30f
         const val RERESOLVE_AFTER_MS = 5 * 60_000L
         const val MAP_RETRY_AFTER_MS = 20_000L
-        const val STORAGE_FULL = "Phone storage is almost full. Free up some space to keep shooting."
+        val STORAGE_FULL get() = tr("Phone storage is almost full. Free up some space to keep shooting.")
         /** Room for the full-size working copy, the stamped JPEG and the gallery copy. */
         private const val MIN_FREE_BYTES = 60L * 1024 * 1024
 
@@ -776,41 +777,6 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             android.graphics.Canvas(out).drawBitmap(
                 bitmap, -((bitmap.width - side) / 2f), -((bitmap.height - side) / 2f), null
             )
-            bitmap.recycle()
-            return out
-        }
-
-        /** Decodes mutable (so the stamp draws in place) and applies the EXIF orientation. */
-        fun loadUprightBitmap(file: File, sampleSize: Int = 1): Bitmap? {
-            val orientation = ExifInterface(file.absolutePath)
-                .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            val opts = BitmapFactory.Options().apply {
-                inMutable = true
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-                inSampleSize = sampleSize
-            }
-            val bitmap = BitmapFactory.decodeFile(file.absolutePath, opts) ?: return null
-
-            val matrix = Matrix()
-            when (orientation) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-                ExifInterface.ORIENTATION_TRANSPOSE -> { matrix.postRotate(90f); matrix.postScale(-1f, 1f) }
-                ExifInterface.ORIENTATION_TRANSVERSE -> { matrix.postRotate(270f); matrix.postScale(-1f, 1f) }
-            }
-            if (matrix.isIdentity) return bitmap
-
-            // Rotate into a new MUTABLE bitmap (Bitmap.createBitmap(src, matrix)
-            // returns an immutable one, which would force a third full-size copy
-            // when the stamp is drawn).
-            val bounds = android.graphics.RectF(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
-            matrix.mapRect(bounds)
-            matrix.postTranslate(-bounds.left, -bounds.top)
-            val out = Bitmap.createBitmap(bounds.width().toInt(), bounds.height().toInt(), Bitmap.Config.ARGB_8888)
-            android.graphics.Canvas(out).drawBitmap(bitmap, matrix, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
             bitmap.recycle()
             return out
         }

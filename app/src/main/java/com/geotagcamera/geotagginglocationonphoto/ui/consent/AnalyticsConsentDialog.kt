@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.consent
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,38 +49,37 @@ fun AnalyticsConsentDialog(onDone: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { save(current.usage && current.asked, current.demographics && current.asked) },
-        title = { Text("Help improve GeoTag Camera") },
+        title = { Text(tr("Help improve GeoTag Camera")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "With your permission, this Google Play version sends anonymous statistics to Google Analytics, " +
-                        "so the developer can see which features are used and on which phones.",
+                    tr("With your permission, this Google Play version sends anonymous statistics to Google Analytics, so the developer can see which features are used and on which phones."),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    "Never sent: your photos, locations, addresses, notes or anything you type. No ads, ever.",
+                    tr("Never sent: your photos, locations, addresses, notes or anything you type. No ads, ever."),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Choice(
-                    "Usage statistics",
-                    "Screens opened and features used, with app version and phone model.",
+                    tr("Usage statistics"),
+                    tr("Screens opened and features used, with app version and phone model."),
                     usage
                 ) { usage = it; if (!it) demographics = false }
                 Choice(
-                    "Approximate demographics",
-                    "Age range, gender and interests, estimated by Google using your phone's advertising ID.",
+                    tr("Approximate demographics"),
+                    tr("Age range, gender and interests, estimated by Google using your phone's advertising ID."),
                     demographics,
                     enabled = usage
                 ) { demographics = it }
                 Text(
-                    "You can change this any time in Settings. The GitHub and F-Droid versions have no analytics at all.",
+                    tr("You can change this any time in Settings. The GitHub and F-Droid versions have no analytics at all."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { save(usage, demographics) }) { Text("Save choice") } },
-        dismissButton = { TextButton(onClick = { save(false, false) }) { Text("No thanks") } }
+        confirmButton = { TextButton(onClick = { save(usage, demographics) }) { Text(tr("Save choice")) } },
+        dismissButton = { TextButton(onClick = { save(false, false) }) { Text(tr("No thanks")) } }
     )
 }
 

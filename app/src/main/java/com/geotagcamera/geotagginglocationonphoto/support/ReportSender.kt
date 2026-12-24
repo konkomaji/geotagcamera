@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.content.Context
 import com.geotagcamera.geotagginglocationonphoto.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +126,7 @@ object ReportSender {
             when {
                 code in 200..299 && body?.optBoolean("ok") == true -> Result.Sent(body.optString("id"), body.optString("token").takeIf { it.matches(Regex("[0-9a-f]{64}")) })
                 code == 429 || code == 413 || code == 422 || code == 400 || code == 403 || code == 503 ->
-                    Result.Rejected(body?.optString("error")?.takeIf { it.isNotBlank() } ?: "The report was not accepted.")
+                    Result.Rejected(body?.optString("error")?.takeIf { it.isNotBlank() } ?: tr("The report was not accepted."))
                 else -> Result.Offline
             }
         } catch (e: IOException) {

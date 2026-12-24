@@ -1,5 +1,13 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.gallery
 
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Search
+import com.geotagcamera.geotagginglocationonphoto.ui.common.thumbnailRequest
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +21,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -91,10 +100,6 @@ import coil.compose.AsyncImage
 import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
 import com.geotagcamera.geotagginglocationonphoto.ui.common.rememberPhotoPicker
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.ProofColors
 
 
@@ -104,11 +109,16 @@ fun GalleryScreen(
     onOpenPhoto: (Long) -> Unit = {},
     onVerifyExternal: (String) -> Unit = {},
     onOpenCamera: () -> Unit = {},
+    onOpenMap: () -> Unit = {},
     viewModel: GalleryViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val allPhotos by viewModel.photos.collectAsStateWithLifecycle()
-    val loaded by viewModel.visiblePhotos.collectAsStateWithLifecycle()
+    val hasPhotos by viewModel.hasPhotos.collectAsStateWithLifecycle()
+    val shown by viewModel.shown.collectAsStateWithLifecycle()
+    val search by viewModel.search.collectAsStateWithLifecycle()
+    val dates by viewModel.dates.collectAsStateWithLifecycle()
+    val newestFirst by viewModel.newestFirst.collectAsStateWithLifecycle()
+    var searchOpen by rememberSaveable { mutableStateOf(search.isNotEmpty()) }
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val exportState by viewModel.export.collectAsStateWithLifecycle()
@@ -120,6 +130,8 @@ fun GalleryScreen(
     val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
     LaunchedEffect(galleryMessage) { galleryMessage?.let { snackbar.showSnackbar(it); viewModel.messageShown() } }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> viewModel.importPhotos(uris) }
+    // Without it Android hides the GPS in the picked photos. A "no" still imports: the proof carries the location.
+    val importAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { importLauncher.launch(arrayOf("image/jpeg")) }
     val orgLabel by androidx.compose.runtime.produceState<String?>(null) {
         value = com.geotagcamera.geotagginglocationonphoto.stamp.StampPreferences(context).fields
             .first().orgLabel.ifBlank { null }
@@ -129,7 +141,7 @@ fun GalleryScreen(
     var selected by rememberSaveable { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val selecting = selected.isNotEmpty()
-    val photos = loaded
+    val photos = shown?.photos
 
     val pickToVerify = com.geotagcamera.geotagginglocationonphoto.ui.common.rememberVerifyPicker { uri -> onVerifyExternal(uri.toString()) }
     val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -147,55 +159,62 @@ fun GalleryScreen(
         val ids = photos?.map { it.id }?.toSet() ?: return@LaunchedEffect
         if (!ids.containsAll(selected)) selected = selected intersect ids
     }
+    BackHandler(enabled = searchOpen && !selecting) { searchOpen = false; viewModel.setSearch("") }
     BackHandler(enabled = selecting) { selected = emptySet() }
 
     AppScaffold(
         snackbarHostState = snackbar,
-        title = if (selecting) "${selected.size} selected" else "Gallery",
+        title = if (selecting) trn(selected.size, "{0} selected", "{0} selected") else tr("Gallery"),
         onBack = if (selecting) ({ selected = emptySet() }) else null,
         backIcon = Icons.Filled.Close,
-        backDescription = "Clear selection",
+        backDescription = tr("Clear selection"),
         actions = {
             // Export and report act on the selection if there is one, else on what the filter shows.
             val scope = photos.orEmpty().let { list -> if (selecting) list.filter { it.id in selected } else list }
             if (selecting) {
                 IconButton(onClick = { moveDialog = true }) {
-                    Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = "Move to project")
+                    Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = tr("Move to project"))
                 }
                 IconButton(onClick = { selected = photos.orEmpty().map { it.id }.toSet() }) {
-                    Icon(Icons.Outlined.SelectAll, contentDescription = "Select all")
+                    Icon(Icons.Outlined.SelectAll, contentDescription = tr("Select all"))
                 }
                 IconButton(onClick = {
                     val uris = photos.orEmpty().filter { it.id in selected }.map { it.filePath }
                     if (uris.isNotEmpty()) shareMultiple(context, uris)
-                }) { Icon(Icons.Outlined.Share, contentDescription = "Share") }
+                }) { Icon(Icons.Outlined.Share, contentDescription = tr("Share")) }
                 IconButton(onClick = { confirmDelete = true }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                    Icon(Icons.Outlined.Delete, contentDescription = tr("Delete"))
                 }
             }
-            if (allPhotos != null) {
+            if (!selecting && hasPhotos == true) {
+                IconButton(onClick = { if (searchOpen) viewModel.setSearch(""); searchOpen = !searchOpen }) {
+                    Icon(Icons.Outlined.Search, contentDescription = if (searchOpen) tr("Close search") else tr("Search photos"))
+                }
+                IconButton(onClick = onOpenMap) { Icon(Icons.Outlined.Map, contentDescription = tr("Photo map")) }
+            }
+            if (hasPhotos != null) {
                 Box {
-                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
+                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = tr("More")) }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text("Export locations") },
+                            text = { Text(tr("Export locations")) },
                             leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
                             enabled = scope.isNotEmpty(),
                             onClick = { menuOpen = false; pickFormat = true }
                         )
                         DropdownMenuItem(
-                            text = { Text("PDF report") },
+                            text = { Text(tr("PDF report")) },
                             leadingIcon = { Icon(Icons.Outlined.PictureAsPdf, contentDescription = null) },
                             enabled = scope.isNotEmpty(),
                             onClick = { menuOpen = false; viewModel.buildReport(scope, viewModel.scopeTitle(), orgLabel) }
                         )
                         DropdownMenuItem(
-                            text = { Text("Import photos") },
+                            text = { Text(tr("Import photos")) },
                             leadingIcon = { Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null) },
-                            onClick = { menuOpen = false; importLauncher.launch(arrayOf("image/jpeg")) }
+                            onClick = { menuOpen = false; importAccess.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) }
                         )
                         DropdownMenuItem(
-                            text = { Text("Manage projects") },
+                            text = { Text(tr("Manage projects")) },
                             leadingIcon = { Icon(Icons.Outlined.Folder, contentDescription = null) },
                             onClick = { menuOpen = false; manageProjects = true }
                         )
@@ -207,14 +226,14 @@ fun GalleryScreen(
             if (!selecting && !photos.isNullOrEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = pickToVerify,
-                    text = { Text("Verify a photo") },
+                    text = { Text(tr("Verify a photo")) },
                     icon = { Icon(Icons.Outlined.VerifiedUser, contentDescription = null) }
                 )
             }
         }
     ) { scaffoldPadding ->
-        // With projects, a chip row sits under the top bar and the grid fills the space below it.
-        val showFilters = projects.isNotEmpty() && !allPhotos.isNullOrEmpty()
+        // Once there are photos, the search field and a chip row sit under the top bar and the grid fills the space below it.
+        val showFilters = hasPhotos == true
         val layoutDirection = LocalLayoutDirection.current
         val padding = PaddingValues(
             start = scaffoldPadding.calculateStartPadding(layoutDirection),
@@ -224,13 +243,22 @@ fun GalleryScreen(
         Column(Modifier.fillMaxSize().padding(top = scaffoldPadding.calculateTopPadding())) {
             if (showFilters) {
                 Box(Modifier.padding(start = padding.calculateStartPadding(layoutDirection), end = padding.calculateEndPadding(layoutDirection))) {
-                    ProjectFilterRow(projects, filter, viewModel::setFilter)
+                    Column {
+                        if (searchOpen) GallerySearchField(search, viewModel::setSearch)
+                        GalleryFilterRow(
+                            projects, filter, viewModel::setFilter, dates, viewModel::setDates, newestFirst, viewModel::setNewestFirst
+                        )
+                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 GalleryContent(
-                    photos = photos,
-                    filter = filter,
+                    days = shown?.days,
+                    emptyText = when {
+                        hasPhotos != true -> null
+                        search.isNotBlank() || dates.preset != DatePreset.ANY -> tr("No photos match. Change the search, dates or project.")
+                        else -> tr("No photos here yet. Choose this project under the viewfinder before shooting, or select photos and move them here.")
+                    },
                     padding = padding,
                     tileStatus = { tileStatus[it] ?: TileStatus.UNKNOWN },
                     selected = selected,
@@ -284,16 +312,16 @@ fun GalleryScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-            title = { Text(if (count == 1) "Delete this photo?" else "Delete $count photos?") },
-            text = { Text("They will be removed from this device's gallery as well. This can't be undone.") },
+            title = { Text(if (count == 1) tr("Delete this photo?") else trn(count, "Delete {0} photo?", "Delete {0} photos?")) },
+            text = { Text(tr("They will be removed from this device's gallery as well. This can't be undone.")) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(photos.orEmpty().filter { it.id in selected })
                     selected = emptySet()
                     confirmDelete = false
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } }
         )
     }
 }
@@ -301,8 +329,9 @@ fun GalleryScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GalleryContent(
-    photos: List<PhotoEntity>?,
-    filter: GalleryFilter,
+    days: List<Pair<LocalDate, List<PhotoEntity>>>?,
+    /** Shown when the filters leave nothing; null when the app has no photos at all. */
+    emptyText: String?,
     padding: PaddingValues,
     tileStatus: (Long) -> TileStatus,
     selected: Set<Long>,
@@ -314,21 +343,20 @@ private fun GalleryContent(
 ) {
     val selecting = selected.isNotEmpty()
     when {
-        photos == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
-        photos.isEmpty() && filter != GalleryFilter.All -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), Alignment.Center) {
+        days == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
+        days.isEmpty() && emptyText != null -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), Alignment.Center) {
             Text(
-                "No photos here yet. Choose this project under the viewfinder before shooting, or select photos and move them here.",
+                emptyText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        photos.isEmpty() -> EmptyGallery(
+        days.isEmpty() -> EmptyGallery(
             modifier = Modifier.padding(padding),
             onOpenCamera = onOpenCamera,
             onVerify = onVerify
         )
         else -> {
-            val groups = remember(photos) { photos.groupBy { dayLabel(it.capturedAtEpochMs) } }
             val gridState = rememberLazyGridState()
             // Only what's on screen gets verified; the view model adds the tiles a short scroll away.
             LaunchedEffect(gridState) {
@@ -350,10 +378,10 @@ private fun GalleryContent(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                groups.forEach { (day, dayPhotos) ->
+                days.forEach { (day, dayPhotos) ->
                     item(key = "header_$day", span = { GridItemSpan(maxLineSpan) }) {
                         Text(
-                            day,
+                            dayLabel(day),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp)
@@ -393,10 +421,10 @@ private fun EmptyGallery(modifier: Modifier, onOpenCamera: () -> Unit, onVerify:
                 modifier = Modifier.size(56.dp)
             )
             Spacer(Modifier.height(16.dp))
-            Text("No photos yet", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(tr("No photos yet"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Photos you take appear here with their location stamp and proof.",
+                tr("Photos you take appear here with their location stamp and proof."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -405,12 +433,12 @@ private fun EmptyGallery(modifier: Modifier, onOpenCamera: () -> Unit, onVerify:
             androidx.compose.material3.Button(
                 onClick = onOpenCamera,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
-            ) { Text("Take a photo") }
+            ) { Text(tr("Take a photo")) }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onVerify,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
-            ) { Text("Verify a photo someone sent you") }
+            ) { Text(tr("Verify a photo someone sent you")) }
         }
     }
 }
@@ -426,6 +454,7 @@ private fun PhotoTile(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -433,22 +462,22 @@ private fun PhotoTile(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .combinedClickable(
                 onClick = onClick,
-                onClickLabel = if (!selecting) "Open" else if (isSelected) "Deselect" else "Select",
+                onClickLabel = if (!selecting) tr("Open") else if (isSelected) tr("Deselect") else tr("Select"),
                 onLongClick = onLongClick,
-                onLongClickLabel = "Select"
+                onLongClickLabel = tr("Select")
             )
             // TalkBack announces "selected" / "not selected" while choosing photos.
             .then(if (selecting) Modifier.semantics { selected = isSelected } else Modifier)
     ) {
         AsyncImage(
-            model = Uri.parse(photo.filePath),
-            contentDescription = photo.address ?: "Photo",
+            model = remember(photo.filePath) { thumbnailRequest(context, photo.filePath) },
+            contentDescription = photo.address ?: tr("Photo"),
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().padding(if (isSelected) 8.dp else 0.dp).clip(RoundedCornerShape(4.dp))
         )
         when (status) {
-            TileStatus.VERIFIED -> StatusBadge(Icons.Filled.Verified, ProofColors.verified, "Verified")
-            TileStatus.TAMPERED -> StatusBadge(Icons.Filled.ErrorOutline, MaterialTheme.colorScheme.error, "Edited since capture")
+            TileStatus.VERIFIED -> StatusBadge(Icons.Filled.Verified, ProofColors.verified, tr("Verified"))
+            TileStatus.TAMPERED -> StatusBadge(Icons.Filled.ErrorOutline, MaterialTheme.colorScheme.error, tr("Edited since capture"))
             else -> Unit
         }
         if (selecting) {
@@ -465,7 +494,7 @@ private fun PhotoTile(
                 if (isSelected) {
                     Icon(
                         Icons.Filled.CheckCircle,
-                        contentDescription = "Selected",
+                        contentDescription = tr("Selected"),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(22.dp)
                     )
@@ -497,13 +526,13 @@ private fun androidx.compose.foundation.layout.BoxScope.StatusBadge(
 private fun Set<Long>.toggle(id: Long): Set<Long> = if (id in this) this - id else this + id
 
 /** "Today", "Yesterday", or a date like "Mon, 12 Oct 2026". */
-private fun dayLabel(epochMs: Long): String {
-    val day = Calendar.getInstance().apply { timeInMillis = epochMs }
-    val today = Calendar.getInstance()
-    fun Calendar.sameDay(o: Calendar) = get(Calendar.YEAR) == o.get(Calendar.YEAR) && get(Calendar.DAY_OF_YEAR) == o.get(Calendar.DAY_OF_YEAR)
-    if (day.sameDay(today)) return "Today"
-    if (day.sameDay(today.apply { add(Calendar.DAY_OF_YEAR, -1) })) return "Yesterday"
-    return SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()).format(Date(epochMs))
+private fun dayLabel(day: LocalDate): String {
+    val today = LocalDate.now()
+    return when (day) {
+        today -> tr("Today")
+        today.minusDays(1) -> tr("Yesterday")
+        else -> day.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Lang.locale))
+    }
 }
 
 private fun shareMultiple(context: Context, uriStrings: List<String>) {
@@ -518,5 +547,9 @@ private fun shareMultiple(context: Context, uriStrings: List<String>) {
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uriStrings.map { Uri.parse(it) }))
         }
     }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(intent, "Share photos"))
+    // The chooser previews the photos: it needs the grant too, which travels with ClipData.
+    intent.clipData = ClipData.newRawUri(null, Uri.parse(uriStrings.first())).apply {
+        uriStrings.drop(1).forEach { addItem(ClipData.Item(Uri.parse(it))) }
+    }
+    context.startActivity(Intent.createChooser(intent, tr("Share photos")))
 }

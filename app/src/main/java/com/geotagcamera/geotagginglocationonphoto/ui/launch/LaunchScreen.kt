@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.launch
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -93,7 +94,7 @@ fun LaunchScreen(onNavigateToOnboarding: () -> Unit, onNavigateToCapture: () -> 
                 Text("GeoTag Camera", color = Ink, fontSize = 22.sp)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "No ads. No paywall. We know, it's suspicious.",
+                    tr("No ads. No paywall. We know, it's suspicious."),
                     color = Ink.copy(alpha = 0.55f),
                     fontSize = 12.5.sp,
                     textAlign = TextAlign.Center

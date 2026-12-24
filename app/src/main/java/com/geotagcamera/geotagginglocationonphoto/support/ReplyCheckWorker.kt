@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -75,8 +76,8 @@ class ReplyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
         }
 
         fun createChannel(context: Context) {
-            val channel = NotificationChannel(CHANNEL, "Answers to your reports", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When the developer answers a problem report or idea you sent"
+            val channel = NotificationChannel(CHANNEL, tr("Answers to your reports"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("When the developer answers a problem report or idea you sent")
             }
             context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
@@ -96,7 +97,7 @@ class ReplyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val latest = thread.messages.lastOrNull { it.fromDeveloper }?.text.orEmpty()
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_reply)
-                .setContentTitle("The developer answered your report")
+                .setContentTitle(tr("The developer answered your report"))
                 .setContentText(latest.ifBlank { thread.title })
                 .setStyle(NotificationCompat.BigTextStyle().bigText(latest.ifBlank { thread.title }))
                 .setContentIntent(pending)

@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.location
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -58,16 +59,16 @@ class WeatherRepository {
 
 /** WMO weather-interpretation code → short uppercase label for the stamp chip. */
 private fun describe(code: Int): String = when (code) {
-    0 -> "CLEAR"
-    1, 2 -> "PARTLY CLOUDY"
-    3 -> "OVERCAST"
-    45, 48 -> "FOG"
-    51, 53, 55, 56, 57 -> "DRIZZLE"
-    61, 63, 65, 66, 67 -> "RAIN"
-    71, 73, 75, 77 -> "SNOW"
-    80, 81, 82 -> "SHOWERS"
-    85, 86 -> "SNOW SHOWERS"
-    95 -> "THUNDERSTORM"
-    96, 99 -> "THUNDERSTORM"
+    0 -> tr("CLEAR")
+    1, 2 -> tr("PARTLY CLOUDY")
+    3 -> tr("OVERCAST")
+    45, 48 -> tr("FOG")
+    51, 53, 55, 56, 57 -> tr("DRIZZLE")
+    61, 63, 65, 66, 67 -> tr("RAIN")
+    71, 73, 75, 77 -> tr("SNOW")
+    80, 81, 82 -> tr("SHOWERS")
+    85, 86 -> tr("SNOW SHOWERS")
+    95 -> tr("THUNDERSTORM")
+    96, 99 -> tr("THUNDERSTORM")
     else -> "—"
 }

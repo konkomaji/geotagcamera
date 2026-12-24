@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.location.map
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.content.Context
 import com.geotagcamera.geotagginglocationonphoto.support.AppLog
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +87,7 @@ object OfflineMaps {
                 it.radiusKm == radiusKm && distanceKm(it.latitude, it.longitude, latitude, longitude) < 0.1
             }
             if (same != null) {
-                return@withContext if (same.complete) "This area is already saved." else "This area is already downloading."
+                return@withContext if (same.complete) tr("This area is already saved.") else tr("This area is already downloading.")
             }
             MapEngine.ensureInit(context)
             val bounds = boundsAround(latitude, longitude, radiusKm)
@@ -182,8 +183,8 @@ object OfflineMaps {
             }
             override fun onError(error: OfflineRegionError) {
                 val message = when (error.reason) {
-                    OfflineRegionError.REASON_CONNECTION -> "No connection. Download resumes when you're back online."
-                    OfflineRegionError.REASON_SERVER -> "Map server busy. Retrying."
+                    OfflineRegionError.REASON_CONNECTION -> tr("No connection. Download resumes when you're back online.")
+                    OfflineRegionError.REASON_SERVER -> tr("Map server busy. Retrying.")
                     else -> friendly(error.message)
                 }
                 // MapLibre's own wording stays in the log for reports; the user sees plain language.
@@ -192,7 +193,7 @@ object OfflineMaps {
             }
             override fun mapboxTileCountLimitExceeded(limit: Long) {
                 region.setDownloadState(OfflineRegion.STATE_INACTIVE)
-                patch(region.id) { it.copy(downloading = false, error = "Area too large ($limit tiles max). Pick a smaller radius.") }
+                patch(region.id) { it.copy(downloading = false, error = tr("Area too large ({0} tiles max). Pick a smaller radius.", limit)) }
             }
         })
     }
@@ -216,10 +217,10 @@ object OfflineMaps {
     private fun friendly(raw: String?): String {
         val r = raw.orEmpty().lowercase()
         return when {
-            "space" in r || "disk" in r || "full" in r || "sqlite" in r -> "Not enough storage space. Free some space and try again."
-            "connect" in r || "network" in r || "timeout" in r || "host" in r -> "No connection. Download resumes when you're back online."
-            "limit" in r -> "Area too large. Pick a smaller radius."
-            else -> "The download stopped unexpectedly. Tap Resume to try again."
+            "space" in r || "disk" in r || "full" in r || "sqlite" in r -> tr("Not enough storage space. Free some space and try again.")
+            "connect" in r || "network" in r || "timeout" in r || "host" in r -> tr("No connection. Download resumes when you're back online.")
+            "limit" in r -> tr("Area too large. Pick a smaller radius.")
+            else -> tr("The download stopped unexpectedly. Tap Resume to try again.")
         }
     }
 
@@ -240,7 +241,7 @@ object OfflineMaps {
         val json = JSONObject(String(region.metadata))
         OfflineArea(
             id = region.id,
-            name = json.optString("name", "Saved area"),
+            name = json.optString("name", tr("Saved area")),
             latitude = json.getDouble("lat"),
             longitude = json.getDouble("lon"),
             radiusKm = json.optInt("radiusKm", 5),

@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.detail
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import android.app.Application
 import android.net.Uri
@@ -8,7 +9,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.geotagcamera.geotagginglocationonphoto.data.AppDatabase
+import com.geotagcamera.geotagginglocationonphoto.data.MAX_LATER_NOTE_CHARS
 import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
+import com.geotagcamera.geotagginglocationonphoto.export.NoteCopy
 import com.geotagcamera.geotagginglocationonphoto.security.PhotoVerification
 import com.geotagcamera.geotagginglocationonphoto.security.VerificationOutcome
 import com.geotagcamera.geotagginglocationonphoto.storage.MediaStoreImageSaver
@@ -18,8 +21,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
+import java.io.File
 
 /**
  * State for one photo's detail. Metadata is read from the file's **live EXIF**
@@ -96,6 +101,41 @@ class PhotoDetailViewModel(
         }
     }
 
+    /** Saves the note added after capture; blank removes it. The photo file is not touched. */
+    fun setLaterNote(text: String) {
+        val photo = _state.value.photo ?: return
+        val note = text.trim().take(MAX_LATER_NOTE_CHARS).ifEmpty { null }
+        if (note == photo.laterNote) return
+        val at = note?.let { System.currentTimeMillis() }
+        viewModelScope.launchSafely(tag = "PhotoDetail", onError = { _message.value = tr("Couldn't save the note. Try again.") }) {
+            photoDao.setLaterNote(photo.id, note, at)
+            _state.update { s ->
+                if (s.photo?.id == photo.id) s.copy(photo = s.photo.copy(laterNote = note, laterNoteAtEpochMs = at)) else s
+            }
+        }
+    }
+
+    private val _noteCopy = MutableStateFlow<File?>(null)
+    /** A finished copy with the later note printed on it, for the screen to share. */
+    val noteCopy: StateFlow<File?> = _noteCopy.asStateFlow()
+    fun noteCopyShared() { _noteCopy.value = null }
+
+    private val _makingCopy = MutableStateFlow(false)
+    val makingCopy: StateFlow<Boolean> = _makingCopy.asStateFlow()
+
+    fun makeNoteCopy() {
+        val photo = _state.value.photo ?: return
+        if (photo.laterNote == null || _makingCopy.value) return
+        _makingCopy.value = true
+        viewModelScope.launchSafely(tag = "PhotoDetail", onError = { _message.value = tr("Couldn't make the copy. Try again.") }) {
+            try {
+                _noteCopy.value = withContext(Dispatchers.IO) { NoteCopy.create(getApplication(), photo) }
+            } finally {
+                _makingCopy.value = false
+            }
+        }
+    }
+
     private val _deleteConsent = MutableStateFlow<android.content.IntentSender?>(null)
     /** A system "allow deleting this photo" prompt the screen must launch. */
     val deleteConsent: StateFlow<android.content.IntentSender?> = _deleteConsent.asStateFlow()
@@ -126,7 +166,7 @@ class PhotoDetailViewModel(
                     _deleteConsent.value = outcome.consent
                 }
                 // Couldn't delete the file: keep the row so the photo isn't orphaned, and say so.
-                else -> _message.value = "Couldn't delete this photo. It may be in use or on removable storage."
+                else -> _message.value = tr("Couldn't delete this photo. It may be in use or on removable storage.")
             }
         }
     }

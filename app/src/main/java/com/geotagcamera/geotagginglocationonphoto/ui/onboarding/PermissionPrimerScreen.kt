@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.onboarding
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -122,9 +123,9 @@ fun PermissionPrimerScreen(onContinue: () -> Unit) {
 
 @Composable
 private fun ProfileStep(selected: UserProfile, onSelect: (UserProfile) -> Unit, onNext: () -> Unit) {
-    Text("How will you use it?", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+    Text(tr("How will you use it?"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(6.dp))
-    Text("This only sets defaults. You can change it any time in Settings.", color = Muted, fontSize = 13.sp)
+    Text(tr("This only sets defaults. You can change it any time in Settings."), color = Muted, fontSize = 13.sp)
     Spacer(Modifier.height(Spacing.XL))
     UserProfile.entries.forEach { profile ->
         ProfileOption(
@@ -136,7 +137,7 @@ private fun ProfileStep(selected: UserProfile, onSelect: (UserProfile) -> Unit, 
         Spacer(Modifier.height(Spacing.M))
     }
     Spacer(Modifier.height(Spacing.L))
-    Button(onClick = onNext, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Continue") }
+    Button(onClick = onNext, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(tr("Continue")) }
 }
 
 @Composable
@@ -153,11 +154,11 @@ private fun ProfileOption(profile: UserProfile, icon: ImageVector, selected: Boo
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(Spacing.M))
-            Text(profile.title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(tr(profile.title), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             RadioButton(selected = selected, onClick = null)
         }
         Spacer(Modifier.height(Spacing.XS))
-        Text(profile.summary, color = Muted, fontSize = 13.sp)
+        Text(tr(profile.summary), color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(Spacing.S))
         profile.details.forEach { line ->
             Row(Modifier.padding(top = Spacing.XXS)) {
@@ -171,19 +172,19 @@ private fun ProfileOption(profile: UserProfile, icon: ImageVector, selected: Boo
 
 @Composable
 private fun PermissionStep(onContinue: () -> Unit) {
-    Text("Before your first shot", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+    Text(tr("Before your first shot"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(6.dp))
-    Text("What each permission is for, and where it stops.", color = Muted, fontSize = 13.sp)
+    Text(tr("What each permission is for, and where it stops."), color = Muted, fontSize = 13.sp)
     Spacer(Modifier.height(Spacing.XL))
 
-    PermissionRow("Camera", "To take the photo. Nothing else.")
+    PermissionRow(tr("Camera"), tr("To take the photo. Nothing else."))
     PermissionRow(
-        "Location",
-        "To stamp where the photo was taken. Only while the camera is open, never in the background. Precise or approximate both work."
+        tr("Location"),
+        tr("To stamp where the photo was taken. Only while the camera is open, never in the background. Precise or approximate both work.")
     )
     PermissionRow(
-        "Network",
-        "For the small map on the stamp (OpenStreetMap, drawn on your phone and kept for offline use), the optional weather, and your phone's own address lookup. Taking, stamping and signing photos works offline."
+        tr("Network"),
+        tr("For the small map on the stamp (OpenStreetMap, drawn on your phone and kept for offline use), the optional weather, and your phone's own address lookup. Taking, stamping and signing photos works offline.")
     )
 
     Spacer(Modifier.height(20.dp))
@@ -191,18 +192,18 @@ private fun PermissionStep(onContinue: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text("No ads. No paywall. No accounts.", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(tr("No ads. No paywall. No accounts."), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Text(
             // The Play build has consent-gated usage statistics; never claim "no analytics" there.
             if (com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable)
-                "No ad SDK. Optional, anonymous usage statistics only if you agree. Your photos never leave the device unless you share them."
-            else "No analytics, no ad SDK. Your photos never leave the device unless you share them.",
+                tr("No ad SDK. Optional, anonymous usage statistics only if you agree. Your photos never leave the device unless you share them.")
+            else tr("No analytics, no ad SDK. Your photos never leave the device unless you share them."),
             color = Muted, fontSize = 12.sp
         )
     }
 
     Spacer(Modifier.height(28.dp))
-    Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Continue") }
+    Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(tr("Continue")) }
 }
 
 @Composable

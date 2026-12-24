@@ -69,6 +69,7 @@ class AboutLegalViewModel(application: Application) : AndroidViewModel(applicati
             capturePreferences.setFlashMode(0)
             stampPreferences.clearAll()
             onboardingPreferences.clearAll()
+            runCatching { com.geotagcamera.geotagginglocationonphoto.i18n.LangStore.removeAll(context) }.onFailure { ok = false }
             if (!runCatching { OfflineMaps.deleteAll(context) }.getOrDefault(false)) ok = false
             if (Analytics.isAvailable) {
                 // Collection off now; dropping the stored choice makes the next launch ask again.

@@ -1,7 +1,10 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.capture
 
+import androidx.compose.runtime.derivedStateOf
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -301,7 +304,8 @@ private fun CameraContent(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val locationChip by viewModel.locationChip.collectAsStateWithLifecycle()
-    val liveSpec by viewModel.liveSpec.collectAsStateWithLifecycle()
+    // Not read here: with the bearing on it changes at every degree, and reading it here redrew the whole camera screen.
+    val liveSpecState = viewModel.liveSpec.collectAsStateWithLifecycle()
     val lastCaptureUri by viewModel.lastCaptureUri.collectAsStateWithLifecycle()
     val autoDismiss by viewModel.autoDismissReview.collectAsStateWithLifecycle()
     val activeProject by viewModel.activeProject.collectAsStateWithLifecycle()
@@ -487,7 +491,7 @@ private fun CameraContent(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            snackbarHostState.showSnackbar("The camera isn't available right now.")
+            snackbarHostState.showSnackbar(tr("The camera isn't available right now."))
             return@LaunchedEffect
         }
         provider = p
@@ -554,7 +558,7 @@ private fun CameraContent(
             when {
                 cameraMode != ExtensionMode.NONE -> cameraMode = ExtensionMode.NONE
                 lensFacing != CameraSelector.DEFAULT_BACK_CAMERA -> lensFacing = CameraSelector.DEFAULT_BACK_CAMERA
-                else -> snackbarHostState.showSnackbar("Couldn't open the camera. Close other camera apps and try again.")
+                else -> snackbarHostState.showSnackbar(tr("Couldn't open the camera. Close other camera apps and try again."))
             }
         }
     }
@@ -633,6 +637,11 @@ private fun CameraContent(
     }
     val onShutter: () -> Unit = {
         when {
+            // Every photo needs its location: say so before the shot, not after it.
+            !hasLocation -> {
+                viewModel.notice(tr("Allow location first: the stamp needs it for every photo."))
+                onRequestLocation()
+            }
             countdown != null -> { countdownJob?.cancel(); countdown = null }
             timerSeconds == 0 -> takeShot()
             else -> countdownJob = scope.launch {
@@ -738,7 +747,7 @@ private fun CameraContent(
             gridOn = gridOn,
             reticle = reticle,
             flashAlpha = { shutterFlash.value },
-            liveSpec = liveSpec?.let { spec -> dragAnchor?.let { spec.copy(anchor = it) } ?: spec },
+            liveSpec = { liveSpecState.value?.let { spec -> dragAnchor?.let { spec.copy(anchor = it) } ?: spec } },
             dragging = dragAnchor != null,
             locationChip = locationChip,
             onLocationChipClick = onRequestLocation,
@@ -781,7 +790,7 @@ private fun CameraContent(
                     }
                 )
             },
-            onStampDrag = { anchor -> dragAnchor = snapForTemplate(anchor, liveSpec?.template) },
+            onStampDrag = { anchor -> dragAnchor = snapForTemplate(anchor, liveSpecState.value?.template) },
             onStampDrop = {
                 dragAnchor?.let { viewModel.updatePosition(it) }
                 dragAnchor = null
@@ -807,7 +816,7 @@ private fun CameraContent(
                         onSettings = onOpenSettings,
                         onPro = proButton
                     )
-                    GlassIconButton(Icons.Outlined.Folder, "Project and note: ${activeProject?.name ?: "none"}", { showContextSheet = true }, iconRotation)
+                    GlassIconButton(Icons.Outlined.Folder, tr("Project and note: {0}", activeProject?.name ?: tr("none")), { showContextSheet = true }, iconRotation)
                 }
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
@@ -967,12 +976,12 @@ private fun CameraContent(
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = {},
                 icon = { Icon(if (waiting.timedOut) Icons.Filled.LocationOff else Icons.Filled.MyLocation, contentDescription = null) },
-                title = { Text(if (waiting.timedOut) "Still no GPS fix" else "Waiting for GPS") },
+                title = { Text(if (waiting.timedOut) tr("Still no GPS fix") else tr("Waiting for GPS")) },
                 text = {
                     Column {
                         Text(
-                            if (waiting.timedOut) "The photo is kept. Move to open sky and keep waiting, or discard it."
-                            else "Your photo is safe. It will be stamped and saved as soon as your location is found."
+                            if (waiting.timedOut) tr("The photo is kept. Move to open sky and keep waiting, or discard it.")
+                            else tr("Your photo is safe. It will be stamped and saved as soon as your location is found.")
                         )
                         if (!waiting.timedOut) {
                             Spacer(Modifier.height(16.dp))
@@ -982,11 +991,11 @@ private fun CameraContent(
                 },
                 confirmButton = {
                     if (waiting.timedOut) {
-                        androidx.compose.material3.TextButton(onClick = { viewModel.keepWaitingForLocation() }) { Text("Keep waiting") }
+                        androidx.compose.material3.TextButton(onClick = { viewModel.keepWaitingForLocation() }) { Text(tr("Keep waiting")) }
                     }
                 },
                 dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { viewModel.discardHeldShot() }) { Text("Discard photo") }
+                    androidx.compose.material3.TextButton(onClick = { viewModel.discardHeldShot() }) { Text(tr("Discard photo")) }
                 }
             )
         }
@@ -1003,6 +1012,12 @@ private fun CameraContent(
     }
 }
 
+/** The only place that reads the live stamp, so a new heading or fix redraws this and nothing else. */
+@Composable
+private fun LiveStamp(spec: () -> com.geotagcamera.geotagginglocationonphoto.stamp.StampSpec?) {
+    spec()?.let { StampOverlay(it, Modifier.fillMaxSize()) }
+}
+
 @Composable
 private fun Viewfinder(
     previewView: PreviewView,
@@ -1013,7 +1028,7 @@ private fun Viewfinder(
     gridOn: Boolean,
     reticle: Offset?,
     flashAlpha: () -> Float,
-    liveSpec: com.geotagcamera.geotagginglocationonphoto.stamp.StampSpec?,
+    liveSpec: () -> com.geotagcamera.geotagginglocationonphoto.stamp.StampSpec?,
     dragging: Boolean,
     locationChip: LocationChipState,
     onLocationChipClick: () -> Unit,
@@ -1084,7 +1099,7 @@ private fun Viewfinder(
         if (showLevel) LevelIndicator(gravity)
         // In 16:9 and Full the bars float over the frame: the stamp preview stays in the part
         // left clear, or it would sit under the shutter. The saved photo keeps it at the true edge.
-        liveSpec?.let { spec -> RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) { StampOverlay(spec, Modifier.fillMaxSize()) } }
+        RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) { LiveStamp(liveSpec) }
         reticle?.let { FocusReticle(it) }
         exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(contentPadding).padding(end = 10.dp)) }
         countdown?.let {
@@ -1100,10 +1115,16 @@ private fun Viewfinder(
         // The chip always sits where the stamp isn't. Chip and status labels turn with the
         // stamp: the stamp's anchor is in photo space, so in landscape the two would overlap
         // (stamp along one long edge, chip still at the screen's top-left) if only the stamp turned.
-        val chipAlignment = when {
-            liveSpec?.template == StampTemplate.BAR && liveSpec.anchor.isTopRow() -> Alignment.BottomStart
-            liveSpec?.anchor == StampAnchor.TOP_LEFT -> Alignment.TopEnd
-            else -> Alignment.TopStart
+        val currentLiveSpec by rememberUpdatedState(liveSpec)
+        val chipAlignment by remember {
+            derivedStateOf {
+                val spec = currentLiveSpec()
+                when {
+                    spec?.template == StampTemplate.BAR && spec.anchor.isTopRow() -> Alignment.BottomStart
+                    spec?.anchor == StampAnchor.TOP_LEFT -> Alignment.TopEnd
+                    else -> Alignment.TopStart
+                }
+            }
         }
         RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) {
             Box(Modifier.fillMaxSize()) {
@@ -1120,7 +1141,7 @@ private fun Viewfinder(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (focusLocked) StatusLabel("AE/AF LOCK", AccentPending)
-                        if (lowLightActive) StatusLabel("LOW LIGHT", AccentVerified)
+                        if (lowLightActive) StatusLabel(tr("LOW LIGHT"), AccentVerified)
                         if (proActive) StatusLabel("PRO", Ink)
                     }
                 }
@@ -1170,17 +1191,17 @@ private fun ExposureSlider(ui: ExposureUi, modifier: Modifier = Modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(
                 Modifier.size(36.dp).clip(CircleShape).background(Glass)
-                    .clickable(role = Role.Button, onClickLabel = if (ui.locked) "Unlock focus and exposure" else "Lock focus and exposure", onClick = ui.onLock),
+                    .clickable(role = Role.Button, onClickLabel = if (ui.locked) tr("Unlock focus and exposure") else tr("Lock focus and exposure"), onClick = ui.onLock),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     if (ui.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                    contentDescription = if (ui.locked) "Unlock focus and exposure" else "Lock focus and exposure",
+                    contentDescription = if (ui.locked) tr("Unlock focus and exposure") else tr("Lock focus and exposure"),
                     tint = if (ui.locked) AccentPending else Ink,
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Icon(Icons.Outlined.WbSunny, contentDescription = "Exposure", tint = AccentPending, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.WbSunny, contentDescription = tr("Exposure"), tint = AccentPending, modifier = Modifier.size(18.dp))
             Box(
                 modifier = Modifier
                     .width(28.dp)
@@ -1246,9 +1267,9 @@ private fun SavingIndicator(shotProgress: Int?) {
         }
         Text(
             when {
-                shotProgress == null -> "Stamping and signing"
-                shotProgress >= 0 -> "Hold still · $shotProgress%"
-                else -> "Hold still"
+                shotProgress == null -> tr("Stamping and signing")
+                shotProgress >= 0 -> tr("Hold still · {0}%", shotProgress)
+                else -> tr("Hold still")
             },
             color = Ink, fontSize = 13.sp
         )
@@ -1281,20 +1302,20 @@ private fun ControlButtons(
     onPro: (() -> Unit)? = null
 ) {
     if (showFlash) GlassIconButton(flashIcon(flashMode), flashLabel(flashMode), onFlash, iconModifier)
-    GlassTextButton(aspectLabel(aspect), "Aspect ratio ${aspectLabel(aspect)}", onAspect, iconModifier)
+    GlassTextButton(aspectLabel(aspect), tr("Aspect ratio {0}", aspectLabel(aspect)), onAspect, iconModifier)
     GlassIconButton(
         when (gridMode) { GRID_OFF -> Icons.Filled.GridOff; GRID_LEVEL -> Icons.Filled.Straighten; else -> Icons.Filled.GridOn },
-        when (gridMode) { GRID_OFF -> "Grid off"; GRID_LEVEL -> "Grid and level on"; else -> "Grid on" },
+        when (gridMode) { GRID_OFF -> tr("Grid off"); GRID_LEVEL -> tr("Grid and level on"); else -> tr("Grid on") },
         onGrid, iconModifier
     )
     GlassIconButton(
         when (timerSeconds) { 3 -> Icons.Filled.Timer3; 10 -> Icons.Filled.Timer10; else -> Icons.Filled.TimerOff },
-        if (timerSeconds == 0) "Timer off" else "Timer $timerSeconds seconds",
+        if (timerSeconds == 0) tr("Timer off") else tr("Timer {0} seconds", timerSeconds),
         onTimer, iconModifier
     )
     beforeSettings()
-    onPro?.let { GlassIconButton(Icons.Filled.Tune, "Pro controls", it, iconModifier) }
-    GlassIconButton(Icons.Outlined.Settings, "Settings", onSettings, iconModifier)
+    onPro?.let { GlassIconButton(Icons.Filled.Tune, tr("Pro controls"), it, iconModifier) }
+    GlassIconButton(Icons.Outlined.Settings, tr("Settings"), onSettings, iconModifier)
 }
 
 @Composable
@@ -1337,11 +1358,11 @@ private fun GlassTextButton(text: String, description: String, onClick: () -> Un
 @Composable
 private fun LocationChip(state: LocationChipState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (dot, label) = when (state) {
-        is LocationChipState.Locating -> AccentPending to "Locating…"
+        is LocationChipState.Locating -> AccentPending to tr("Locating…")
         is LocationChipState.Locked -> AccentVerified to
-            ("Location locked" + (state.accuracyMeters?.let { " · ±${it.toInt()} m" } ?: ""))
-        is LocationChipState.Unavailable -> AccentTamper to "No GPS fix"
-        is LocationChipState.PermissionDenied -> AccentTamper to "Location off · Tap to allow"
+            (tr("Location locked") + (state.accuracyMeters?.let { " · ±${it.toInt()} m" } ?: ""))
+        is LocationChipState.Unavailable -> AccentTamper to tr("No GPS fix")
+        is LocationChipState.PermissionDenied -> AccentTamper to tr("Location off · Tap to allow")
     }
     val clickable = state is LocationChipState.PermissionDenied
     Row(
@@ -1420,7 +1441,7 @@ private fun ZoomPresets(ratio: Float, min: Float, max: Float, vertical: Boolean,
                     .clip(CircleShape)
                     .background(fill)
                     .border(BorderStroke(1.dp, GlassBorder), CircleShape)
-                    .clickable(press, ripple(), role = Role.Button, onClickLabel = "Zoom ${formatZoom(preset)}") { onZoom(preset) }
+                    .clickable(press, ripple(), role = Role.Button, onClickLabel = tr("Zoom {0}", formatZoom(preset))) { onZoom(preset) }
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1493,12 +1514,12 @@ private val NATIVE_MODES = listOf(
 )
 
 private fun modeLabel(mode: Int): String = when (mode) {
-    ExtensionMode.AUTO -> "AUTO"
-    ExtensionMode.NIGHT -> "NIGHT"
+    ExtensionMode.AUTO -> tr("AUTO")
+    ExtensionMode.NIGHT -> tr("NIGHT")
     ExtensionMode.HDR -> "HDR"
-    ExtensionMode.BOKEH -> "PORTRAIT"
-    ExtensionMode.FACE_RETOUCH -> "RETOUCH"
-    else -> "PHOTO"
+    ExtensionMode.BOKEH -> tr("PORTRAIT")
+    ExtensionMode.FACE_RETOUCH -> tr("RETOUCH")
+    else -> tr("PHOTO")
 }
 
 @Composable
@@ -1512,18 +1533,18 @@ private fun ThumbnailControl(lastCaptureUri: String?, onClick: () -> Unit, rotat
             .clip(RoundedCornerShape(12.dp))
             .background(ChromeTokens.Pill)
             .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.3f)), RoundedCornerShape(12.dp))
-            .clickable(press, ripple(), role = Role.Button, onClickLabel = "Open gallery", onClick = onClick),
+            .clickable(press, ripple(), role = Role.Button, onClickLabel = tr("Open gallery"), onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         if (lastCaptureUri != null) {
             AsyncImage(
                 model = lastCaptureUri,
-                contentDescription = "Last photo",
+                contentDescription = tr("Last photo"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            Icon(Icons.Outlined.PhotoLibrary, contentDescription = "Gallery", tint = InkMuted, modifier = Modifier.size(22.dp))
+            Icon(Icons.Outlined.PhotoLibrary, contentDescription = tr("Gallery"), tint = InkMuted, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -1534,7 +1555,7 @@ private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -
         modifier = Modifier
             // Fixed touch target: a tight parent must never shrink the shutter.
             .requiredSize(76.dp)
-            .semantics { contentDescription = "Shutter" }
+            .semantics { contentDescription = tr("Shutter") }
             .graphicsLayer {
                 val s = scale()
                 scaleX = s; scaleY = s
@@ -1555,7 +1576,7 @@ private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
-                onClickLabel = "Take photo",
+                onClickLabel = tr("Take photo"),
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onShutter
@@ -1582,10 +1603,10 @@ private fun SwitchControl(visible: Boolean, onSwitch: () -> Unit, contentModifie
             .clip(CircleShape)
             .background(Glass)
             .border(BorderStroke(1.dp, GlassBorder), CircleShape)
-            .clickable(press, ripple(), role = Role.Button, onClickLabel = "Switch camera", onClick = onSwitch),
+            .clickable(press, ripple(), role = Role.Button, onClickLabel = tr("Switch camera"), onClick = onSwitch),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Filled.Cameraswitch, contentDescription = "Switch camera", tint = Ink, modifier = contentModifier.size(24.dp))
+        Icon(Icons.Filled.Cameraswitch, contentDescription = tr("Switch camera"), tint = Ink, modifier = contentModifier.size(24.dp))
     }
 }
 
@@ -1607,11 +1628,11 @@ private fun CameraPermissionScreen(
         Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Outlined.NoPhotography, contentDescription = null, tint = InkMuted, modifier = Modifier.size(48.dp))
             Spacer(Modifier.height(20.dp))
-            Text("Camera access needed", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Camera access needed"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
-                if (blocked) "Camera access was turned off for GeoTag Camera. Turn it on in Settings to take photos."
-                else "GeoTag Camera uses the camera only to take the photo you stamp. Nothing else.",
+                if (blocked) tr("Camera access was turned off for GeoTag Camera. Turn it on in Settings to take photos.")
+                else tr("GeoTag Camera uses the camera only to take the photo you stamp. Nothing else."),
                 color = InkMuted,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
@@ -1621,13 +1642,13 @@ private fun CameraPermissionScreen(
                 onClick = if (blocked) onOpenSettings else onRequest,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = ChromeBase)
-            ) { Text(if (blocked) "Open settings" else "Allow camera", fontWeight = FontWeight.Medium) }
+            ) { Text(if (blocked) tr("Open settings") else tr("Allow camera"), fontWeight = FontWeight.Medium) }
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onOpenGallery,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 border = BorderStroke(1.dp, GlassBorder)
-            ) { Text("Go to gallery", color = Ink) }
+            ) { Text(tr("Go to gallery"), color = Ink) }
         }
     }
 }
@@ -1812,10 +1833,10 @@ private fun flashIcon(mode: Int): ImageVector = when (mode) {
 }
 
 private fun flashLabel(mode: Int): String = when (mode) {
-    ImageCapture.FLASH_MODE_ON -> "Flash on"
-    FLASH_TORCH -> "Torch on"
-    ImageCapture.FLASH_MODE_OFF -> "Flash off"
-    else -> "Flash auto"
+    ImageCapture.FLASH_MODE_ON -> tr("Flash on")
+    FLASH_TORCH -> tr("Torch on")
+    ImageCapture.FLASH_MODE_OFF -> tr("Flash off")
+    else -> tr("Flash auto")
 }
 
 private fun nextAspect(a: CaptureAspect): CaptureAspect = when (a) {
@@ -1829,7 +1850,7 @@ private fun aspectLabel(a: CaptureAspect): String = when (a) {
     CaptureAspect.RATIO_4_3 -> "4:3"
     CaptureAspect.RATIO_16_9 -> "16:9"
     CaptureAspect.RATIO_1_1 -> "1:1"
-    CaptureAspect.FULL -> "Full"
+    CaptureAspect.FULL -> tr("Full")
 }
 
 /** What this screen currently has bound (use cases or an extension session), so it can unbind exactly that. */
@@ -1951,12 +1972,14 @@ private fun photoAnchor(fx: Float, fy: Float, angle: Float): StampAnchor = when 
 }
 
 private fun shareImage(context: Context, uriString: String) {
+    val uri = Uri.parse(uriString)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "image/jpeg"
-        putExtra(Intent.EXTRA_STREAM, Uri.parse(uriString))
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Share photo"))
+    context.startActivity(Intent.createChooser(intent, tr("Share photo")))
 }
 
 /**

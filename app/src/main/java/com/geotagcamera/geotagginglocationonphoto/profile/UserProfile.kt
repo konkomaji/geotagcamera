@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.profile
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
 import com.geotagcamera.geotagginglocationonphoto.stamp.StampFields
 
 /**
@@ -9,21 +10,21 @@ import com.geotagcamera.geotagginglocationonphoto.stamp.StampFields
  */
 enum class UserProfile(val title: String, val summary: String, val details: List<String>) {
     FIELD(
-        title = "Field",
-        summary = "Students, NGO and field staff. Quick, simple, light on the phone.",
+        title = trKey("Field"),
+        summary = trKey("Students, NGO and field staff. Quick, simple, light on the phone."),
         details = listOf(
-            "Point and shoot: place, address, coordinates and time on every photo",
-            "Fewer settings to think about",
-            "Signing happens quietly in the background"
+            trKey("Point and shoot: place, address, coordinates and time on every photo"),
+            trKey("Fewer settings to think about"),
+            trKey("Signing happens quietly in the background")
         )
     ),
     PROFESSIONAL(
-        title = "Professional",
-        summary = "Surveyors, inspectors, engineers. Every detail, signed and reportable.",
+        title = trKey("Professional"),
+        summary = trKey("Surveyors, inspectors, engineers. Every detail, signed and reportable."),
         details = listOf(
-            "Altitude, accuracy and bearing on the stamp",
-            "Field worker signature before each photo is saved",
-            "All stamp and capture settings visible"
+            trKey("Altitude, accuracy and bearing on the stamp"),
+            trKey("Field worker signature before each photo is saved"),
+            trKey("All stamp and capture settings visible")
         )
     );
 

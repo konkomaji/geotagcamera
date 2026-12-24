@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.settings
 
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import com.geotagcamera.geotagginglocationonphoto.util.safeStateIn
 import android.app.Application
@@ -119,7 +120,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     .onFailure { AppLog.w("Settings", "takePersistableUriPermission failed", it) }
                     .isSuccess
                 if (!taken) {
-                    _messages.send("Couldn't get lasting access to that folder. Pick another folder.")
+                    _messages.send(tr("Couldn't get lasting access to that folder. Pick another folder."))
                     return@launchSafely
                 }
             }
@@ -159,7 +160,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 bitmap.recycle()
                 if (ok) file.absolutePath else { file.delete(); null }
             } ?: run {
-                _messages.send("Couldn't read that image. Pick a PNG or JPEG logo.")
+                _messages.send(tr("Couldn't read that image. Pick a PNG or JPEG logo."))
                 return@launchSafely
             }
             stampPreferences.edit { it.copy(orgLogoUri = path, showOrgLogo = true) }
