@@ -74,30 +74,26 @@ Most geotagging camera apps make you sit through ads before the camera opens, lo
 
 ## Screenshots
 
-<table>
+<table align="center">
   <tr>
-    <td align="center" width="25%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Camera with the live location stamp" width="180"></td>
-    <td align="center" width="25%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Review screen after a capture, signed with SHA-256" width="180"></td>
-    <td align="center" width="25%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Photo details with verification result" width="180"></td>
-    <td align="center" width="25%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="First launch: choose Field or Professional" width="180"></td>
+    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Camera with the live location stamp" width="220"></td>
+    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Review screen after a capture, signed with SHA-256" width="220"></td>
+    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Photo details with verification result" width="220"></td>
   </tr>
   <tr>
     <td align="center"><sub>Camera with live stamp</sub></td>
     <td align="center"><sub>Signed right after capture</sub></td>
     <td align="center"><sub>Photo details and verification</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="First launch: choose Field or Professional" width="220"></td>
+    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Gallery grouped by day" width="220"></td>
+    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" alt="Settings with live stamp preview" width="220"></td>
+  </tr>
+  <tr>
     <td align="center"><sub>Field or Professional setup</sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="25%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Gallery grouped by day" width="180"></td>
-    <td align="center" width="25%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" alt="Settings with live stamp preview" width="180"></td>
-    <td align="center" width="25%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="About and legal screen" width="180"></td>
-    <td align="center" width="25%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" alt="Report a problem" width="180"></td>
-  </tr>
-  <tr>
     <td align="center"><sub>Gallery grouped by day</sub></td>
     <td align="center"><sub>Settings with stamp preview</sub></td>
-    <td align="center"><sub>Plain-language legal pages</sub></td>
-    <td align="center"><sub>Report a problem</sub></td>
   </tr>
 </table>
 
