@@ -55,7 +55,8 @@ foreach ($_SERVER as $h => $v) {
 if (!$valid) {
     // Header names only, so a misconfiguration can be diagnosed without storing the payload.
     $names = array_values(array_filter(array_keys($_SERVER), fn($k) => str_starts_with($k, 'HTTP_')));
-    @file_put_contents("$data/bmc-webhook-rejected.log",
+    // Anyone can post here: cap the log so junk requests can't fill the disk.
+    if (@filesize("$data/bmc-webhook-rejected.log") < 262144) @file_put_contents("$data/bmc-webhook-rejected.log",
         date(DATE_ATOM) . ' ' . ($secret === '' ? 'no webhook_secret in bmc.ini' : ($sig === '' ? 'no signature header' : 'signature mismatch'))
         . ' headers=' . implode(',', $names) . "\n", FILE_APPEND | LOCK_EX);
     done($secret === '' ? 503 : 401, 'not verified');
@@ -110,5 +111,7 @@ if ($isNew) {
 ftruncate($fh, 0); rewind($fh);
 fwrite($fh, json_encode($all, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 flock($fh, LOCK_UN); fclose($fh);
-@unlink("$data/stats-cache.json"); // show it on the site right away
+// Show it on the site right away. Marked old, not deleted: the numbers survive if GitHub is down.
+$stats = json_decode((string)@file_get_contents("$data/stats-cache.json"), true);
+if (is_array($stats)) @file_put_contents("$data/stats-cache.json", json_encode(['updated' => 0] + $stats, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
 done(200, 'stored');

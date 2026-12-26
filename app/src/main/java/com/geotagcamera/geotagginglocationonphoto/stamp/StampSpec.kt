@@ -49,7 +49,6 @@ data class StampSpec(
     /** Capture note and/or the fixed custom text, as one line. */
     val noteLine: String? = null
 ) {
-    val hasFooterRow: Boolean get() = orgLabel != null || orgLogo != null || showSignedMark || showBrandMark
 }
 
 /**
@@ -70,7 +69,7 @@ fun buildStampSpec(
     signature: Bitmap? = null,
     note: String? = null
 ): StampSpec {
-    val countryCode = if (fields.showCountry) {
+    val countryCode = if (fields.showCountry && fields.showPlace) { // the chip sits beside the place
         addressParts?.countryCode?.let { code ->
             runCatching { Locale.Builder().setRegion(code).build().isO3Country.uppercase(Locale.US) }.getOrNull()
                 ?: code.uppercase(Locale.US)
@@ -108,7 +107,7 @@ fun buildStampSpec(
         if (fields.showWeather) weatherChipText?.takeIf { it.isNotBlank() }?.let { add(StampChip(it)) }
     }
 
-    val placeName = if (addressParts != null) addressParts.place else null
+    val placeName = if (fields.showPlace) addressParts?.place else null
 
     return StampSpec(
         template = fields.template,
@@ -140,7 +139,11 @@ fun buildStampSpec(
  * dd/MM/yyyy hh:mm a pattern read wrong outside English locales (F-Droid
  * review of 1.4.1).
  */
-internal fun stampDateTimePattern(locale: Locale, order: StampDateFormat = StampDateFormat.PHONE): String {
+internal fun stampDateTimePattern(locale: Locale, order: StampDateFormat = StampDateFormat.PHONE): String =
+    // "B" (in the morning, at noon: Chinese in Taiwan and Hong Kong) crashes SimpleDateFormat; "a" is AM/PM.
+    localizedPattern(locale, order).replace(Regex("B+"), "a")
+
+private fun localizedPattern(locale: Locale, order: StampDateFormat): String {
     val fixedDate = when (order) {
         StampDateFormat.PHONE -> null
         StampDateFormat.DMY -> "dd/MM/yyyy"

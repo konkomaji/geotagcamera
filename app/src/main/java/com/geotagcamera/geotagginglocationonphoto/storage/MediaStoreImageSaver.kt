@@ -104,8 +104,10 @@ object MediaStoreImageSaver {
         val failed = mutableListOf<Uri>()
         for (uri in uris) {
             try {
-                // 0 rows means it was already gone: as good as deleted.
-                resolver.delete(uri, null, null)
+                // Imported photos belong to another app or folder: only the entry in this app goes, the file stays.
+                // For the app's own photos, 0 rows means it was already gone: as good as deleted.
+                if (uri.authority == MediaStore.AUTHORITY || uri.scheme == "file") resolver.delete(uri, null, null)
+                else runCatching { resolver.releasePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 deleted += uri
             } catch (e: SecurityException) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) blocked += uri else failed += uri

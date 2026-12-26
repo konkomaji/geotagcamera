@@ -6,7 +6,9 @@ import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
 import com.geotagcamera.geotagginglocationonphoto.ui.detail.PhotoPager
 import com.geotagcamera.geotagginglocationonphoto.ui.gallery.GalleryViewModel
 import com.geotagcamera.geotagginglocationonphoto.ui.gallery.PhotoMapScreen
+import com.geotagcamera.geotagginglocationonphoto.i18n.LangStore
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import androidx.lifecycle.Lifecycle
 import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -149,7 +151,7 @@ fun GeoTagCameraApp(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
             title = { androidx.compose.material3.Text(tr("GeoTag Camera closed or froze unexpectedly")) },
-            text = { androidx.compose.material3.Text(tr("Send the crash details to the developer? You'll see the email before anything is sent. Your photos and locations are not included.")) },
+            text = { androidx.compose.material3.Text(tr("Send the crash details to the developer? You'll see the report before anything is sent. Your photos and locations are not included.")) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = { crashOffer = false; navController.navigate(Routes.report(crash = true)) }) {
                     androidx.compose.material3.Text(tr("Write report"))
@@ -171,6 +173,10 @@ fun GeoTagCameraApp(
     // Tabs share one back stack rooted at Capture. Launch is popped on the way
     // in, so it can't be the popUpTo target (navigation would silently push a
     // second Capture on every round trip, each with its own camera binding).
+    // A second tap while a page is sliding out would close the page below it too, down to an empty screen.
+    val back: () -> Unit = {
+        if (navController.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) navController.popBackStack()
+    }
     fun goToTab(route: String) = navController.navigate(route) {
         popUpTo(Tab.Capture.route) { saveState = true }
         launchSingleTop = true
@@ -316,17 +322,19 @@ fun GeoTagCameraApp(
                     pendingVerifyUri = uriStr
                     navController.navigate(Routes.verify())
                 }
+                // Not `back`: that one ignores calls while a system prompt is in front, and this comes only once.
+                val onDeleted: () -> Unit = { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() }
                 if (list != null) {
-                    PhotoPager(list, photoId, onBack = { navController.popBackStack() }, onVerify = openVerify)
+                    PhotoPager(list, photoId, onBack = back, onDeleted = onDeleted, onVerify = openVerify)
                 } else if (gallery == null || shown != null) {
-                    PhotoDetailScreen(photoId = photoId, onBack = { navController.popBackStack() }, onVerify = openVerify)
+                    PhotoDetailScreen(photoId = photoId, onBack = back, onDeleted = onDeleted, onVerify = openVerify)
                 }
             }
             composable(Routes.PHOTO_MAP) { entry ->
                 val gallery = remember(entry) { navController.getBackStackEntry(Tab.Gallery.route) }
                 PhotoMapScreen(
                     viewModel = viewModel(gallery),
-                    onBack = { navController.popBackStack() },
+                    onBack = back,
                     onOpenPhoto = { id -> navController.navigate(Routes.photoDetail(id)) }
                 )
             }
@@ -343,11 +351,11 @@ fun GeoTagCameraApp(
                 val uri = remember(entry) {
                     entry.arguments?.getString("uri") ?: pendingVerifyUri.also { pendingVerifyUri = null }
                 }
-                VerifyScreen(uri = uri, onBack = { navController.popBackStack() })
+                VerifyScreen(uri = uri, onBack = back)
             }
             composable(Routes.ABOUT_LEGAL) {
                 AboutLegalScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = back,
                     onOpenDoc = { navController.navigate(Routes.legal(it)) },
                     onReport = { navController.navigate(Routes.report()) }
                 )
@@ -355,14 +363,14 @@ fun GeoTagCameraApp(
             composable(Routes.LEGAL_DOC) { entry ->
                 val doc = com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDoc.fromName(entry.arguments?.getString("doc"))
                     ?: com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDoc.PRIVACY
-                com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDocScreen(doc, onBack = { navController.popBackStack() })
+                com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDocScreen(doc, onBack = back)
             }
             composable(
                 route = Routes.REPORT,
                 arguments = listOf(androidx.navigation.navArgument("crash") { type = androidx.navigation.NavType.BoolType; defaultValue = false })
             ) { entry ->
                 com.geotagcamera.geotagginglocationonphoto.support.ReportProblemScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = back,
                     fromCrash = entry.arguments?.getBoolean("crash") == true,
                     onOpenThread = { id ->
                         navController.navigate(Routes.reportThread(id)) { popUpTo(Routes.REPORT) { inclusive = true } }
@@ -371,7 +379,7 @@ fun GeoTagCameraApp(
             }
             composable(Routes.MY_REPORTS) {
                 com.geotagcamera.geotagginglocationonphoto.support.MyReportsScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = back,
                     onOpen = { id -> navController.navigate(Routes.reportThread(id)) },
                     onNewReport = { navController.navigate(Routes.report()) }
                 )
@@ -382,14 +390,14 @@ fun GeoTagCameraApp(
             ) { entry ->
                 com.geotagcamera.geotagginglocationonphoto.support.ReportThreadScreen(
                     id = entry.arguments?.getString("id").orEmpty(),
-                    onBack = { navController.popBackStack() }
+                    onBack = back
                 )
             }
-            composable(Routes.LANGUAGE) {
-                com.geotagcamera.geotagginglocationonphoto.ui.language.LanguageScreen(onBack = { navController.popBackStack() })
+            if (LangStore.ENABLED) composable(Routes.LANGUAGE) {
+                com.geotagcamera.geotagginglocationonphoto.ui.language.LanguageScreen(onBack = back)
             }
             composable(Routes.OFFLINE_MAPS) {
-                com.geotagcamera.geotagginglocationonphoto.ui.maps.OfflineMapsScreen(onBack = { navController.popBackStack() })
+                com.geotagcamera.geotagginglocationonphoto.ui.maps.OfflineMapsScreen(onBack = back)
             }
         }
     }

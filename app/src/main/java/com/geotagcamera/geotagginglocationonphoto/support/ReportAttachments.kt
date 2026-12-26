@@ -73,7 +73,7 @@ object ReportAttachments {
         }
     }
 
-    /** Removes everything prepared for reports (after sending, or leaving the screen). */
+    /** Removes everything prepared for reports. At app start only: an open report still needs its files later. */
     fun clear(context: Context) {
         File(context.cacheDir, "report-attachments").deleteRecursively()
     }

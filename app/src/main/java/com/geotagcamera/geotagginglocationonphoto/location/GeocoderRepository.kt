@@ -20,14 +20,13 @@ import kotlin.coroutines.resume
  * than the one joined string this repository used to produce. A live
  * geocode has all of it; a cache hit (the old `GeoCacheEntity` schema is
  * unchanged, still just one address string) degrades gracefully to
- * `place == addressLine` and `countryName/countryCode == null` — the stamp
+ * `place == addressLine` and `countryCode == null` — the stamp
  * layer already has to reflow around any field being absent, so this is no
  * special case, just another field that isn't always there.
  */
 data class AddressParts(
     val place: String,
     val addressLine: String,
-    val countryName: String?,
     val countryCode: String?,
     val fromCache: Boolean
 )
@@ -64,7 +63,6 @@ class GeocoderRepository(
             AddressParts(
                 place = it.address,
                 addressLine = it.address,
-                countryName = null,
                 countryCode = null,
                 fromCache = true
             )
@@ -126,7 +124,6 @@ class GeocoderRepository(
         return AddressParts(
             place = place,
             addressLine = addressLine,
-            countryName = address.countryName,
             countryCode = address.countryCode,
             fromCache = false
         )

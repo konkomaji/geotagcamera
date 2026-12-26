@@ -37,9 +37,6 @@ import kotlin.math.sin
 class CompassHeading(context: Context) {
     private val sensors = context.applicationContext.getSystemService(SensorManager::class.java)
 
-    /** True when the phone has a sensor this class can use. */
-    val isAvailable: Boolean get() = pickSensor() != null
-
     // Rotation vector fuses gyro, accelerometer and magnetometer. The
     // geomagnetic one has no gyro (cheaper phones) but still points north.
     private fun pickSensor(): Sensor? = sensors?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)

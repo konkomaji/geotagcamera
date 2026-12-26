@@ -3,7 +3,7 @@ package com.geotagcamera.geotagginglocationonphoto.ui.legal
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
+import com.geotagcamera.geotagginglocationonphoto.GeoTagCameraApp
 import com.geotagcamera.geotagginglocationonphoto.analytics.Analytics
 import com.geotagcamera.geotagginglocationonphoto.data.AppDatabase
 import com.geotagcamera.geotagginglocationonphoto.data.CapturePreferences
@@ -37,7 +37,8 @@ class AboutLegalViewModel(application: Application) : AndroidViewModel(applicati
      * (the rest is still cleared).
      */
     fun deleteAllData(onDone: (Boolean) -> Unit) {
-        viewModelScope.launchSafely(tag = "AboutLegal", onError = { onDone(false) }) {
+        // Not this screen's own scope: leaving the page must not stop the delete halfway.
+        getApplication<GeoTagCameraApp>().appScope.launchSafely(tag = "AboutLegal", onError = { onDone(false) }) {
             val context = getApplication<Application>()
             var ok = true
             withContext(Dispatchers.IO) {
@@ -63,10 +64,7 @@ class AboutLegalViewModel(application: Application) : AndroidViewModel(applicati
                 runCatching { CrashCatcher.clear(context) }
                 runCatching { AppLog.clear() }
             }
-            capturePreferences.setCopyFolder(null)
-            capturePreferences.setActiveProject(null)
-            capturePreferences.setNote("")
-            capturePreferences.setFlashMode(0)
+            capturePreferences.clearAll()
             stampPreferences.clearAll()
             onboardingPreferences.clearAll()
             runCatching { com.geotagcamera.geotagginglocationonphoto.i18n.LangStore.removeAll(context) }.onFailure { ok = false }
@@ -74,7 +72,7 @@ class AboutLegalViewModel(application: Application) : AndroidViewModel(applicati
             if (Analytics.isAvailable) {
                 // Collection off now; dropping the stored choice makes the next launch ask again.
                 Analytics.setConsent(context, usage = false, demographics = false)
-                withContext(Dispatchers.IO) { context.deleteSharedPreferences("analytics_consent") }
+                withContext(Dispatchers.IO) { context.getSharedPreferences("analytics_consent", android.content.Context.MODE_PRIVATE).edit().clear().commit() }
             }
             onDone(ok)
         }

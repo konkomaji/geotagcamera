@@ -19,21 +19,23 @@ import java.time.OffsetDateTime
  */
 class PhotoImporter(private val context: Context) {
 
-    data class Result(val added: Int, val alreadyThere: Int, val noProof: Int, val unreadable: Int) {
+    data class Result(val added: Int, val alreadyThere: Int, val noProof: Int, val unreadable: Int, val overLimit: Int = 0) {
         fun summary(): String = buildList {
             add(trn(added, "{0} photo added", "{0} photos added"))
             if (alreadyThere > 0) add(tr("{0} already in the list", alreadyThere))
             if (noProof > 0) add(tr("{0} not from GeoTag Camera", noProof))
             if (unreadable > 0) add(tr("{0} couldn't be read", unreadable))
+            if (overLimit > 0) add(tr("{0} not added: Android lets the app keep access to {1} imported files", overLimit, MAX_GRANTS))
         }.joinToString(", ")
     }
 
     suspend fun import(uris: List<Uri>, projectId: Long?): Result {
         val dao = AppDatabase.get(context).photoDao()
         var added = 0; var dup = 0; var noProof = 0; var bad = 0
-        for (uri in uris) {
-            // Keep read access across restarts for document-picker URIs.
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val resolver = context.contentResolver
+        for ((i, uri) in uris.withIndex()) {
+            // Past Android's limit it silently drops the oldest access: earlier imports, or the copy folder.
+            if (resolver.persistedUriPermissions.size >= MAX_GRANTS) return Result(added, dup, noProof, bad, overLimit = uris.size - i)
             val bytes = OriginalBytes.read(context, uri)
             if (bytes == null) { bad++; continue }
             val payload = ProofReader.read(bytes)
@@ -45,11 +47,13 @@ class PhotoImporter(private val context: Context) {
             val claims = payload.claims
             val lat = claims?.latitude ?: latLong?.getOrNull(0)
             val lon = claims?.longitude ?: latLong?.getOrNull(1)
-            if (lat == null || lon == null) { noProof++; continue }
+            if (lat == null || lon == null || lat !in -90.0..90.0 || lon !in -180.0..180.0) { noProof++; continue }
             val time = claims?.epochMs
                 ?: runCatching { OffsetDateTime.parse(payload.timestampIso).toInstant().toEpochMilli() }.getOrNull()
                 ?: System.currentTimeMillis()
 
+            // Keep read access across restarts. Only for photos that are added: the grants are limited.
+            runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             dao.insert(
                 PhotoEntity(
                     filePath = uri.toString(),
@@ -72,5 +76,10 @@ class PhotoImporter(private val context: Context) {
             added++
         }
         return Result(added, dup, noProof, bad)
+    }
+
+    private companion object {
+        /** Android keeps 128 file grants per app on version 10 and 512 from 11; a few stay free for the copy folder. */
+        val MAX_GRANTS = if (android.os.Build.VERSION.SDK_INT >= 30) 500 else 120
     }
 }

@@ -37,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,10 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.geotagcamera.geotagginglocationonphoto.security.PhotoIntegrity
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
 import com.geotagcamera.geotagginglocationonphoto.ui.common.ProofCard
-import com.geotagcamera.geotagginglocationonphoto.ui.common.rememberPhotoPicker
 
 /**
  * Verify a photo from any source — a share-target file, a gallery pick — with
@@ -65,10 +62,11 @@ fun VerifyScreen(
     viewModel: VerifyViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val deviceKey = remember { PhotoIntegrity.devicePublicKeyBase64OrNull() }
+    val deviceKey = com.geotagcamera.geotagginglocationonphoto.ui.common.rememberDeviceKey()
 
     LaunchedEffect(uri) {
-        if (!uri.isNullOrBlank()) viewModel.verify(Uri.parse(uri))
+        // Not again after a rotation: the user may have picked another photo since.
+        if (!uri.isNullOrBlank() && viewModel.state.value is VerifyUiState.Empty) viewModel.verify(Uri.parse(uri))
     }
 
     // Android hides the GPS of photos this app didn't save. Ask for it only when a check needs it, once per visit.

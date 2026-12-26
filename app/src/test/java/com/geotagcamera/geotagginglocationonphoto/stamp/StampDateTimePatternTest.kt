@@ -36,6 +36,11 @@ class StampDateTimePatternTest {
         }
     }
 
+    /** Taiwan and Hong Kong patterns can hold "B" (in the morning), which SimpleDateFormat refuses: every photo would fail. */
+    @Test fun everyLocaleGivesAUsablePattern() {
+        for (l in Locale.getAvailableLocales()) for (o in StampDateFormat.entries) SimpleDateFormat(stampDateTimePattern(l, o), l).format(t)
+    }
+
     @Test fun weekdayComesFirst() {
         assertEquals("EEEE, ", stampDateTimePattern(Locale.US).take(6))
     }

@@ -35,6 +35,7 @@ class StampPreferences(private val context: Context) {
         val POSITION = stringPreferencesKey("position")
         // v2 (1.3): the map became keyless and default-on; the old key held "off" for everyone.
         val MAP = booleanPreferencesKey("show_map_v2")
+        val PLACE = booleanPreferencesKey("show_place")
         val COUNTRY = booleanPreferencesKey("show_country")
         val COORDINATES = booleanPreferencesKey("show_coordinates")
         val ADDRESS = booleanPreferencesKey("show_address")
@@ -67,6 +68,7 @@ class StampPreferences(private val context: Context) {
             position = prefs[Keys.POSITION]?.let { runCatching { StampAnchor.valueOf(it) }.getOrNull() }
                 ?: StampAnchor.BOTTOM_LEFT,
             showMap = prefs[Keys.MAP] ?: true,
+            showPlace = prefs[Keys.PLACE] ?: true,
             showCountry = prefs[Keys.COUNTRY] ?: true,
             showAddress = prefs[Keys.ADDRESS] ?: true,
             showCoordinates = prefs[Keys.COORDINATES] ?: true,
@@ -118,15 +120,12 @@ class StampPreferences(private val context: Context) {
         context.stampDataStore.edit { prefs -> prefs.write(transform(prefs.toFields())) }
     }
 
-    suspend fun update(fields: StampFields) {
-        context.stampDataStore.edit { prefs -> prefs.write(fields) }
-    }
-
     private fun MutablePreferences.write(fields: StampFields) {
         val prefs = this
         prefs[Keys.TEMPLATE] = fields.template.name
         prefs[Keys.POSITION] = fields.position.name
         prefs[Keys.MAP] = fields.showMap
+        prefs[Keys.PLACE] = fields.showPlace
         prefs[Keys.COUNTRY] = fields.showCountry
         prefs[Keys.COORDINATES] = fields.showCoordinates
         prefs[Keys.ADDRESS] = fields.showAddress

@@ -27,6 +27,9 @@ data class LanguageInfo(val code: String, val name: String, val englishName: Str
  * on the website shows up here without an app update.
  */
 object LangStore {
+    /** Off until 1.4.7: English only, no Language page, nothing fetched. The engine and tr() stay in use. */
+    const val ENABLED = false
+
     private const val BASE = "https://konkomaji.com/geotagcamera/lang/"
     /** Public half of the key site/tools/lang.py signs the list with. */
     private const val PUBLIC_KEY =
@@ -40,6 +43,7 @@ object LangStore {
 
     /** Read before the first screen draws, so nothing flashes in English. No network. */
     fun init(context: Context) {
+        if (!ENABLED) return
         val code = prefs(context).getString("code", null) ?: return
         runCatching { Lang.pack = Pack.parse(code, file(context, code).readText()) }
             .onFailure { AppLog.w("Lang", "language file unreadable, using English", it) }
@@ -47,7 +51,7 @@ object LangStore {
 
     /** True when the app was updated since the language file was fetched: the new version may have new text. */
     fun needsRefresh(context: Context): Boolean =
-        prefs(context).let { it.contains("code") && it.getLong("app", 0) != AppVersion.code(context) }
+        ENABLED && prefs(context).let { it.contains("code") && it.getLong("app", 0) != AppVersion.code(context) }
 
     suspend fun refresh(context: Context) {
         val code = prefs(context).getString("code", null) ?: return

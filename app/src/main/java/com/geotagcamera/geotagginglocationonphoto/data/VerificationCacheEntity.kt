@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 
 /**
@@ -35,9 +36,16 @@ interface VerificationCacheDao {
     suspend fun upsert(rows: List<VerificationCacheEntity>)
 
     @Query("DELETE FROM verification_cache WHERE photoId IN (:ids)")
-    suspend fun deleteByIds(ids: List<Long>)
+    suspend fun deleteChunk(ids: List<Long>)
+
+    @Transaction
+    suspend fun deleteByIds(ids: List<Long>) = ids.chunked(MAX_SQL_IDS).forEach { deleteChunk(it) }
 
     /** Rows whose photo left the index by any route (deleted, cleared, imported over). */
     @Query("DELETE FROM verification_cache WHERE photoId NOT IN (SELECT id FROM photos)")
     suspend fun pruneOrphans()
+
+    /** Up to 1.4.5 "verified" was also kept for photos signed with another phone's key; those are checked again. */
+    @Query("DELETE FROM verification_cache WHERE status = 'VERIFIED' AND photoId IN (SELECT id FROM photos WHERE signingKeyAlias = 'imported')")
+    suspend fun forgetImported()
 }

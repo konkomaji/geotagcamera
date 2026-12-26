@@ -16,7 +16,6 @@ import com.geotagcamera.geotagginglocationonphoto.support.AppLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 /** Where "Save this area" will centre, once a fix is in. */
 sealed interface HereState {
@@ -81,8 +80,8 @@ class OfflineMapsViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun pause(id: Long) = viewModelScope.launchSafely(tag = "OfflineMaps") { runCatching { OfflineMaps.pause(id) } }
-    fun resume(id: Long) = viewModelScope.launchSafely(tag = "OfflineMaps") { runCatching { OfflineMaps.resume(id) } }
+    fun pause(id: Long) = viewModelScope.launchSafely(tag = "OfflineMaps") { runCatching { OfflineMaps.pause(getApplication(), id) } }
+    fun resume(id: Long) = viewModelScope.launchSafely(tag = "OfflineMaps") { runCatching { OfflineMaps.resume(getApplication(), id) } }
 
     fun delete(id: Long) = viewModelScope.launchSafely(tag = "OfflineMaps") {
         val ok = runCatching { OfflineMaps.delete(id) }.getOrDefault(false)

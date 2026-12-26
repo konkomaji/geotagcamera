@@ -5,10 +5,12 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.geotagcamera.geotagginglocationonphoto.exif.JpegCanonical
 import java.io.File
+import java.security.InvalidKeyException
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
+import java.security.UnrecoverableKeyException
 import java.util.Base64
 
 data class IntegrityResult(
@@ -45,20 +47,22 @@ object PhotoIntegrity {
     private const val KEYSTORE = "AndroidKeyStore"
 
     /**
-     * Signs [file]. If the Keystore key is unusable (invalidated after a
-     * security update or lock-screen change, or a broken Keystore), it is
-     * replaced once and signing retried. Photos signed earlier still verify:
-     * their proof carries the public key they were signed with. Throws only
-     * when the Keystore can't sign at all; the caller then saves the photo
-     * unsigned rather than losing it.
+     * Signs [file]. A failure is retried once with the same key, because a busy
+     * Keystore recovers by itself. The key is replaced only when Android says the
+     * key itself is unusable (invalidated or corrupt): a new key means older
+     * photos stop showing "Signed on this device" and the fingerprint the user
+     * may have shared changes. Older photos still verify, their proof carries
+     * its own public key. Throws when the Keystore can't sign; the caller then
+     * saves the photo unsigned rather than losing it.
      */
     fun sign(file: File, claims: ProofClaims): IntegrityResult {
         val hash = JpegCanonical.canonicalDigest(file.readBytes())
         val hashHex = hash.joinToString("") { "%02x".format(it) }
         val signatureBytes = try {
-            signWith(getOrCreateKeyPair(), claims, hashHex)
+            runCatching { signWith(getOrCreateKeyPair(), claims, hashHex) }
+                .getOrElse { signWith(getOrCreateKeyPair(), claims, hashHex) }
         } catch (e: Exception) {
-            if (e is java.io.IOException) throw e
+            if (e !is InvalidKeyException && e !is UnrecoverableKeyException) throw e
             AppLog.w("Integrity", "signing key unusable, replacing it", e)
             runCatching { KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(KEY_ALIAS) }
             signWith(getOrCreateKeyPair(), claims, hashHex)

@@ -77,7 +77,6 @@ import androidx.compose.ui.unit.dp
 import com.geotagcamera.geotagginglocationonphoto.data.ProjectWithCount
 import com.geotagcamera.geotagginglocationonphoto.export.ExportFormat
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.Spacing
-import kotlinx.coroutines.launch
 
 /** Finds photos by place, address, note, organisation or project. */
 @Composable

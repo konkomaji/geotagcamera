@@ -10,9 +10,6 @@ interface GeoCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: GeoCacheEntity)
 
-    @Query("SELECT * FROM geo_cache WHERE latGridKey = :latKey AND lngGridKey = :lngKey LIMIT 1")
-    suspend fun get(latKey: Long, lngKey: Long): GeoCacheEntity?
-
     /** Nearest cached cell within a small search box, for when the exact cell was never visited before. */
     @Query(
         """
@@ -24,7 +21,4 @@ interface GeoCacheDao {
         """
     )
     suspend fun getNearby(latKey: Long, lngKey: Long, radius: Long): GeoCacheEntity?
-
-    @Query("DELETE FROM geo_cache")
-    suspend fun deleteAll()
 }

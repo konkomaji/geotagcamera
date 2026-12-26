@@ -37,7 +37,6 @@ data class PhotoDetailState(
     val loading: Boolean = true,
     val photo: PhotoEntity? = null,
     val outcome: VerificationOutcome? = null,
-    val exifDateTime: String? = null,
     val exifLat: Double? = null,
     val exifLng: Double? = null,
     /** The index row exists but its file was deleted outside the app. */
@@ -80,11 +79,8 @@ class PhotoDetailViewModel(
 
                 val exif = runCatching { ExifInterface(ByteArrayInputStream(bytes)) }.getOrNull()
                 val latLng = exif?.latLong
-                val dateTime = exif?.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
-                    ?: exif?.getAttribute(ExifInterface.TAG_DATETIME)
                 DetailRead(
                     outcome = PhotoVerification.verify(bytes),
-                    dateTime = dateTime,
                     lat = latLng?.getOrNull(0),
                     lng = latLng?.getOrNull(1)
                 )
@@ -93,7 +89,6 @@ class PhotoDetailViewModel(
                 loading = false,
                 photo = photo,
                 outcome = read?.outcome ?: VerificationOutcome.Unreadable,
-                exifDateTime = read?.dateTime,
                 exifLat = read?.lat,
                 exifLng = read?.lng,
                 projectName = projectName
@@ -195,7 +190,6 @@ class PhotoDetailViewModel(
 
     private data class DetailRead(
         val outcome: VerificationOutcome,
-        val dateTime: String?,
         val lat: Double?,
         val lng: Double?
     )

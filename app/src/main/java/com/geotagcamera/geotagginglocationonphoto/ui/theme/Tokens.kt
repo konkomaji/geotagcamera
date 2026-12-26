@@ -82,8 +82,6 @@ object Radii {
 object Motion {
     const val QUICK = 120
     const val STANDARD = 220
-    const val FRAME = 280
-    const val EMPHASIZED = 400
 }
 
 val GeoTagShapes = Shapes(

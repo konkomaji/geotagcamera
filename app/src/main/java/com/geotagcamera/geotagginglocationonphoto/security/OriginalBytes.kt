@@ -33,7 +33,7 @@ object OriginalBytes {
     private const val MAX_BYTES = 64 * 1024 * 1024
 
     private fun java.io.InputStream.readCapped(): ByteArray? {
-        val out = java.io.ByteArrayOutputStream()
+        val out = java.io.ByteArrayOutputStream(available().coerceIn(64 * 1024, MAX_BYTES))
         val buf = ByteArray(64 * 1024)
         while (true) {
             val n = read(buf)

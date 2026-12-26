@@ -60,7 +60,6 @@ import com.geotagcamera.geotagginglocationonphoto.data.ProjectEntity
 import com.geotagcamera.geotagginglocationonphoto.data.ProjectWithCount
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.ChromeTokens
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.Spacing
-import kotlinx.coroutines.launch
 
 /**
  * The "what is this shot for" row under the viewfinder: active project and

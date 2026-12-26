@@ -36,6 +36,10 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             shareUri = extractSharedImageUri(intent)
             openThread = extractThread(intent)
+        } else {
+            // Not opened yet when the phone was turned (during the first-run pages).
+            shareUri = savedInstanceState.getString("shareUri")
+            openThread = savedInstanceState.getString("openThread")
         }
         setContent {
             GeoTagCameraTheme {
@@ -47,6 +51,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("shareUri", shareUri)
+        outState.putString("openThread", openThread)
     }
 
     /** Volume and camera keys act as the shutter while the camera screen is in front (ui/capture/HardwareShutter.kt). */

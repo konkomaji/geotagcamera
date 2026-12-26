@@ -16,7 +16,6 @@ import android.net.Uri
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.core.content.ContextCompat
-import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.geotagcamera.geotagginglocationonphoto.data.AppDatabase
@@ -46,6 +45,7 @@ import com.geotagcamera.geotagginglocationonphoto.stamp.buildStampSpec
 import com.geotagcamera.geotagginglocationonphoto.storage.MediaStoreImageSaver
 import com.geotagcamera.geotagginglocationonphoto.ui.review.ReviewFilename
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -62,18 +62,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 
 sealed interface CaptureUiState {
     data object Idle : CaptureUiState
     data object Processing : CaptureUiState
-    /** [required]: the user turned on "Require signature", so the sheet offers no Skip. */
-    data class AwaitingSignature(val required: Boolean) : CaptureUiState
+    /** "Require signature" is on: the photo waits for the field worker's signature. */
+    data object AwaitingSignature : CaptureUiState
     /** Post-capture review takeover: the saved, signed photo plus its quotable name/size. */
     /** [signed]: false when the photo was saved without a proof (mock location, key store failure). */
     data class Review(val photoId: Long, val uri: String, val filename: String, val sizeBytes: Long, val signed: Boolean = true) : CaptureUiState
@@ -89,7 +90,7 @@ sealed interface CaptureUiState {
 /** Drives the viewfinder's location chip. */
 sealed interface LocationChipState {
     data object Locating : LocationChipState
-    data class Locked(val accuracyMeters: Float?) : LocationChipState
+    data class Locked(val accuracyMeters: Int?) : LocationChipState
     data object Unavailable : LocationChipState
     /** No location permission: photos can't be geotagged until it's granted. */
     data object PermissionDenied : LocationChipState
@@ -113,7 +114,9 @@ data class LiveStampData(
     val geocode: AddressParts?,
     val mapTile: Bitmap?,
     val weather: WeatherReading?,
-    val resolvedAtEpochMs: Long
+    val resolvedAtEpochMs: Long,
+    /** The map was asked for here and answered, with a tile or without: a photo need not wait for it. */
+    val mapTried: Boolean = false
 )
 
 /**
@@ -251,7 +254,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
      */
     val liveSpec: StateFlow<StampSpec?> =
         combine(combine(stampFields, captureNote) { f, n -> f to n }, _liveData, combine(_latestFix, _heading) { f, h -> f to h }, orgLogo, minuteTicker) { (fields, note), data, (latest, heading), logo, now ->
-            val fix = (latest ?: data?.fix)?.withHeading(heading) ?: return@combine null
+            // An old position is not shown as the current one; the shutter would not use it either.
+            val fix = (latest ?: data?.fix)?.takeIf { it.ageMs() <= MAX_FIX_AGE_MS }?.withHeading(heading) ?: return@combine null
             val near = data?.takeIf { distanceMeters(it.fix, fix) <= REUSE_RESOLVE_WITHIN_M }
             runCatching { buildStampSpec(
                 fix = fix,
@@ -264,9 +268,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 weatherChipText = near?.weather?.chipText,
                 note = note
             ) }.getOrNull()
-        }.safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        }.flowOn(Dispatchers.Default).safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private var resolveJob: Job? = null
+    private var resolvingFor: LocationFix? = null
     private var pending: PendingCapture? = null
 
     /** [note] and [projectId] are read at the shutter press, like the capture time. */
@@ -278,6 +283,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val projectId: Long? = null,
         /** Magnetic camera heading at the shutter press, like the capture time. */
         val headingDegrees: Float? = null,
+        /** Where the phone was at the shutter press; null when no recent fix existed then. */
+        val fix: LocationFix? = null,
+        val shutterElapsedNanos: Long = android.os.SystemClock.elapsedRealtimeNanos(),
         /** How the phone was held at the shutter press (level indicator), recorded in XMP. */
         val tilt: Tilt? = null
     )
@@ -311,6 +319,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             // No usable fix after a while: say so instead of "Locating…" forever.
             val noFixTimeout = launch {
                 delay(NO_FIX_TIMEOUT_MS)
+                // Satellites alone need longer than this from a cold start.
+                if (locationServicesOn()) delay(COLD_START_EXTRA_MS)
                 if (!hasRecentFix()) _locationChip.value = LocationChipState.Unavailable
             }
             // "Locked" must never outlive the fix it describes (GPS lost, location switched off).
@@ -336,7 +346,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             locationProvider.updates().collect { fix ->
                 noFixTimeout.cancel()
                 _latestFix.value = fix
-                _locationChip.value = LocationChipState.Locked(fix.accuracyMeters)
+                _locationChip.value = LocationChipState.Locked(fix.accuracyMeters?.toInt())
                 resolve(fix, force = false)
             }
         }
@@ -354,22 +364,22 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     /** Re-resolves address/tile/weather when the user has moved or the data is old. */
     private fun resolve(fix: LocationFix, force: Boolean) {
         val current = _liveData.value
-        // A failed lookup (offline start) is retried on the next fix, not in 5 minutes.
-        val fresh = current != null && current.geocode != null &&
-            distanceMeters(current.fix, fix) <= RERESOLVE_AFTER_M &&
-            System.currentTimeMillis() - current.resolvedAtEpochMs <= RERESOLVE_AFTER_MS &&
-            // A map that failed (offline, slow network) is retried after a short wait.
-            (!stampFields.value.showMap || current.mapTile != null ||
-                System.currentTimeMillis() - current.resolvedAtEpochMs <= MAP_RETRY_AFTER_MS)
+        val age = System.currentTimeMillis() - (current?.resolvedAtEpochMs ?: 0L)
+        val complete = current?.geocode != null && (!stampFields.value.showMap || current.mapTile != null)
+        // A failed address or map (offline, slow network, no geocoder on the phone) is retried
+        // after a short wait. Not on every fix: that rendered the map without a pause.
+        val fresh = current != null && distanceMeters(current.fix, fix) <= RERESOLVE_AFTER_M &&
+            age <= (if (complete) RERESOLVE_AFTER_MS else RETRY_AFTER_MS)
         if (!force && (fresh || resolveJob?.isActive == true)) return
 
         resolveJob?.cancel()
+        resolvingFor = fix
         resolveJob = viewModelScope.launchSafely(tag = "Capture") {
             val fields = stampFields.value
             val geocode = runCatching { geocoderRepository.reverseGeocode(fix.latitude, fix.longitude) }.getOrNull()
             // Publish the address first; tile and weather follow when they land.
             val sameSpot = current?.takeIf { distanceMeters(it.fix, fix) <= REUSE_RESOLVE_WITHIN_M }
-            _liveData.value = LiveStampData(fix, geocode, sameSpot?.mapTile, sameSpot?.weather, System.currentTimeMillis())
+            _liveData.value = LiveStampData(fix, geocode, sameSpot?.mapTile, sameSpot?.weather, System.currentTimeMillis(), mapTried = sameSpot?.mapTried == true)
 
             val (tile, weather) = coroutineScope {
                 val t = async {
@@ -378,14 +388,14 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 }
                 val w = async {
                     val reusable = sameSpot?.weather?.takeIf {
-                        System.currentTimeMillis() - sameSpot.resolvedAtEpochMs <= WEATHER_REUSE_MS
+                        System.currentTimeMillis() - it.fetchedAtEpochMs <= WEATHER_REUSE_MS
                     }
                     if (!fields.showWeather) null
                     else reusable ?: runCatching { weatherRepository.current(fix.latitude, fix.longitude) }.getOrNull()
                 }
                 t.await() to w.await()
             }
-            _liveData.value = LiveStampData(fix, geocode, tile, weather, System.currentTimeMillis())
+            _liveData.value = LiveStampData(fix, geocode, tile, weather, System.currentTimeMillis(), mapTried = fields.showMap)
         }
     }
 
@@ -419,6 +429,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             note = captureNote.value.trim().ifEmpty { null },
             projectId = activeProject.value?.id,
             headingDegrees = _heading.value,
+            fix = _latestFix.value?.takeIf { it.ageMs() <= MAX_FIX_AGE_MS },
             tilt = tilt
         )
 
@@ -441,7 +452,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                         val fields = stampFields.value
                         if (fields.requireSignature) {
                             pending = capture
-                            _uiState.value = CaptureUiState.AwaitingSignature(required = true)
+                            _uiState.value = CaptureUiState.AwaitingSignature
                         } else {
                             processCapturedPhoto(capture, signature = null)
                         }
@@ -468,7 +479,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun submitSignature(signature: Bitmap?) {
+    fun submitSignature(signature: Bitmap) {
         val capture = pending ?: return
         pending = null
         _uiState.value = CaptureUiState.Processing
@@ -516,13 +527,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         _uiState.value = CaptureUiState.AwaitingLocation(timedOut = false)
         waitJob?.cancel()
         waitJob = viewModelScope.launchSafely(tag = "Capture") {
-            val deadline = capture.capturedAtEpochMs + LATE_FIX_WINDOW_MS
-            val remaining = (deadline - System.currentTimeMillis()).coerceAtLeast(10_000L)
-            val fix = kotlinx.coroutines.withTimeoutOrNull(remaining) {
-                // Streamed fixes, plus an active one-shot request in case streaming stalled.
-                launch { runCatching { locationProvider.getFreshFix() }.getOrNull()?.let { _latestFix.value = it } }
-                _latestFix.first { it != null && it.ageMs(capture.capturedAtEpochMs) <= MAX_FIX_AGE_MS && it.timestampEpochMs <= deadline }
-            }
+            val remaining = (capture.capturedAtEpochMs + LATE_FIX_WINDOW_MS - System.currentTimeMillis()).coerceAtLeast(10_000L)
+            // Streamed fixes, plus an active one-shot request in case streaming stalled.
+            launch { runCatching { locationProvider.getFreshFix() }.getOrNull()?.let { _latestFix.value = it } }
+            val fix = withTimeoutOrNull(remaining) { _latestFix.first { it != null && it.ageMs() <= MAX_FIX_AGE_MS } }
             if (fix != null) {
                 pending = null
                 val sig = heldSignature.also { heldSignature = null }
@@ -534,14 +542,15 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** "Keep waiting" after the window passed: accepts the next fix, whenever it comes. */
+    /** "Keep waiting" after the window passed: accepts the next fix, whenever it comes.
+     * A fix long after the shutter may be another place, so that photo is saved unsigned. */
     fun keepWaitingForLocation() {
         val capture = pending ?: return
         waitJob?.cancel()
         _uiState.value = CaptureUiState.AwaitingLocation(timedOut = false)
         waitJob = viewModelScope.launchSafely(tag = "Capture") {
             launch { runCatching { locationProvider.getFreshFix() }.getOrNull()?.let { _latestFix.value = it } }
-            val fix = kotlinx.coroutines.withTimeoutOrNull(LATE_FIX_WINDOW_MS) {
+            val fix = withTimeoutOrNull(LATE_FIX_WINDOW_MS) {
                 _latestFix.first { it != null && it.ageMs() <= MAX_FIX_AGE_MS }
             }
             if (fix != null) {
@@ -569,10 +578,11 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val context = getApplication<Application>()
         val file = capture.file
         val capturedAtEpochMs = capture.capturedAtEpochMs
-        viewModelScope.launchSafely(tag = "Capture") {
+        // Leaving the app must not throw away a photo that is being saved.
+        viewModelScope.launchSafely(tag = "Capture") { withContext(NonCancellable) {
             var held = false
             try {
-                val fix = (knownFix ?: pickFix(capturedAtEpochMs))?.withHeading(capture.headingDegrees)
+                val fix = (knownFix ?: pickFix(capture))?.withHeading(capture.headingDegrees)
                 if (fix == null) {
                     if (_locationChip.value == LocationChipState.PermissionDenied) {
                         _uiState.value = CaptureUiState.Error(tr("Location is off. Allow location to geotag photos."))
@@ -581,11 +591,18 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                         held = true
                         holdForLocation(capture, signature)
                     }
-                    return@launchSafely
+                    return@withContext
+                }
+                // The first photo at a place waits a moment for its map and address.
+                val showMap = stampPreferences.fields.first().showMap
+                if (showMap && nearData(fix)?.let { it.mapTile != null || it.mapTried } != true) {
+                    // A lookup still running for another place is of no use here.
+                    resolve(fix, force = resolvingFor?.let { distanceMeters(it, fix) > REUSE_RESOLVE_WITHIN_M } == true)
+                    withTimeoutOrNull(MAP_WAIT_MS) { resolveJob?.join() }
                 }
                 // Reuse what the viewfinder showed only if it was resolved for
                 // this spot; otherwise geocode the actual capture position.
-                val near = _liveData.value?.takeIf { distanceMeters(it.fix, fix) <= REUSE_RESOLVE_WITHIN_M }
+                val near = nearData(fix)
                 val geocode = near?.geocode
                     ?: runCatching { geocoderRepository.reverseGeocode(fix.latitude, fix.longitude) }.getOrNull()
                 val fields = stampPreferences.fields.first()
@@ -597,13 +614,13 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                         // Never lose the shot to memory: try again at half size.
                         AppLog.w("Capture", "out of memory stamping, retrying at half size")
                         System.gc()
-                        saveStampedPhoto(file, capture, fix, geocode, near, fields, signature?.takeUnless { it.isRecycled }, capturedAtEpochMs, sampleSize = 2)
+                        saveStampedPhoto(file, capture, fix, geocode, near, fields, signature, capturedAtEpochMs, sampleSize = 2)
                             ?.also { _notices.tryEmit(tr("Saved at reduced resolution: the phone was low on memory.")) }
                     }
                 }
                 if (saved == null) {
                     _uiState.value = CaptureUiState.Error(tr("Couldn't save the photo to your gallery."))
-                    return@launchSafely
+                    return@withContext
                 }
                 _uiState.value = saved
             } catch (e: CancellationException) {
@@ -616,16 +633,27 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 AppLog.e("Capture", "processing failed", e)
                 _uiState.value = CaptureUiState.Error(tr("Couldn't process the photo. Try again."))
             } finally {
-                if (!held) withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { file.delete() }
+                if (!held) {
+                    signature?.recycle()
+                    withContext(Dispatchers.IO) { file.delete() }
+                }
             }
-        }
+        } }
     }
 
-    /** The newest streamed fix if it is recent enough, else a fresh one-shot request. */
-    private suspend fun pickFix(capturedAtEpochMs: Long): LocationFix? {
+    /** What the viewfinder resolved, if it was resolved for this spot. */
+    private fun nearData(fix: LocationFix): LiveStampData? =
+        _liveData.value?.takeIf { distanceMeters(it.fix, fix) <= REUSE_RESOLVE_WITHIN_M }
+
+    /**
+     * Where the phone was at the shutter press. Without one: the newest streamed fix if it is
+     * recent, else a fresh one-shot request.
+     */
+    private suspend fun pickFix(capture: PendingCapture): LocationFix? {
+        capture.fix?.let { return it }
         if (_locationChip.value == LocationChipState.PermissionDenied) return null
         val latest = _latestFix.value
-        if (latest != null && latest.ageMs(capturedAtEpochMs) <= MAX_FIX_AGE_MS) return latest
+        if (latest != null && latest.ageMs() <= MAX_FIX_AGE_MS) return latest
         return locationProvider.getFreshFix()
     }
 
@@ -663,10 +691,35 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             signature = signature,
             note = capture.note
         ).also { if (it !== image) image.recycle() }
-        signature?.recycle()
 
-        FileOutputStream(file).use { out -> image.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out) }
-        image.recycle()
+        // A second file: until the photo is in the gallery the camera's original stays whole,
+        // for the half-size retry above.
+        val stamped = File(file.path + ".stamped")
+        try {
+            val complete = FileOutputStream(stamped).use { out -> image.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out) }
+            image.recycle()
+            // A full disk leaves half a picture: never sign or save that.
+            if (!complete) throw java.io.IOException("the stamped photo was not written completely")
+            return signAndSave(stamped, capture, fix, geocode, fields, signature != null, cameraTags)
+        } finally {
+            stamped.delete()
+        }
+    }
+
+    private suspend fun signAndSave(
+        file: File,
+        capture: PendingCapture,
+        fix: LocationFix,
+        geocode: AddressParts?,
+        fields: StampFields,
+        workerSigned: Boolean,
+        cameraTags: Map<String, String>
+    ): CaptureUiState.Review? {
+        val context = getApplication<Application>()
+        val capturedAtEpochMs = capture.capturedAtEpochMs
+        val lateMs = fix.elapsedRealtimeNanos?.let { (it - capture.shutterElapsedNanos) / 1_000_000L }
+            ?: (fix.timestampEpochMs - capturedAtEpochMs)
+        val tooLate = lateMs > MAX_SIGNED_LATE_MS
 
         // Sign the canonical image first — the hash is blind to metadata (see
         // JpegCanonical), so embedding the proof below can't invalidate it —
@@ -677,6 +730,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val integrity = if (fix.isMock) {
             // A signature would vouch for a location a mock-location app made up.
             _notices.tryEmit(tr("Saved without a signature: the location comes from a mock-location app."))
+            null
+        } else if (tooLate) {
+            // The proof says "here, at this time"; a fix from minutes later can be another place.
+            _notices.tryEmit(tr("Saved without a signature: the location was found long after the photo was taken."))
             null
         } else try {
             PhotoIntegrity.sign(file, ProofClaims(fix.latitude, fix.longitude, capturedAtEpochMs))
@@ -689,9 +746,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val proof = integrity?.let { UserCommentCodec.encode(it, capturedAtEpochMs) }
         ExifWriter.write(file, fix, capturedAtEpochMs, proof, cameraTags)
         if (proof != null || capture.tilt != null) XmpWriter.write(file, proof, capture.tilt?.let { XmpWriter.Level(it.rollDegrees, it.pitchDegrees) })
-        if (proof == null && !fix.isMock) _notices.tryEmit(tr("Saved without a signature: this phone's secure key store isn't working. The photo can't be verified later."))
+        if (proof == null && !fix.isMock && !tooLate) _notices.tryEmit(tr("Saved without a signature: this phone's secure key store isn't working. The photo can't be verified later."))
 
-        val filename = ReviewFilename.generate(geocode?.place, capturedAtEpochMs)
+        val filename = ReviewFilename.generate(geocode?.place.takeIf { fields.showPlace }, capturedAtEpochMs)
         val sizeBytes = file.length()
         val uri = MediaStoreImageSaver.save(context, file, filename) ?: return null
         capturePreferences.copyFolder.first()?.let { folder ->
@@ -713,7 +770,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 sha256Hash = integrity?.sha256Hex ?: PhotoIntegrity.hashOnly(file),
                 signatureBase64 = integrity?.signatureBase64.orEmpty(),
                 signingKeyAlias = integrity?.keyAlias.orEmpty(),
-                fieldWorkerSignature = signature != null,
+                fieldWorkerSignature = workerSigned,
                 projectId = capture.projectId,
                 note = capture.note,
                 placeName = geocode?.place
@@ -723,7 +780,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             "photo_captured",
             mapOf(
                 "template" to fields.template.name, "map" to fields.showMap, "weather" to fields.showWeather,
-                "bearing" to fields.showBearing, "signed" to (integrity != null), "worker_signature" to (signature != null),
+                "bearing" to fields.showBearing, "signed" to (integrity != null), "worker_signature" to workerSigned,
                 "in_project" to (capture.projectId != null)
             )
         )
@@ -743,9 +800,14 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         const val NO_FIX_TIMEOUT_MS = 15_000L
         /** A fix this soon after the shutter still describes where the photo was taken. */
         const val LATE_FIX_WINDOW_MS = 60_000L
+        /** The window above, plus the short extra wait it always grants. */
+        const val MAX_SIGNED_LATE_MS = 75_000L
+        const val COLD_START_EXTRA_MS = 30_000L
+        /** How long a photo waits for the map of a place that has none yet. */
+        const val MAP_WAIT_MS = 6_000L
         const val RERESOLVE_AFTER_M = 30f
         const val RERESOLVE_AFTER_MS = 5 * 60_000L
-        const val MAP_RETRY_AFTER_MS = 20_000L
+        const val RETRY_AFTER_MS = 20_000L
         val STORAGE_FULL get() = tr("Phone storage is almost full. Free up some space to keep shooting.")
         /** Room for the full-size working copy, the stamped JPEG and the gallery copy. */
         private const val MIN_FREE_BYTES = 60L * 1024 * 1024

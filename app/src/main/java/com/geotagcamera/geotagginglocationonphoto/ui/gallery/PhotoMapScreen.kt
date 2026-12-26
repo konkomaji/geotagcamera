@@ -49,6 +49,8 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
@@ -159,11 +161,12 @@ private fun PhotoMap(photos: List<PhotoEntity>, onTap: (List<Long>) -> Unit, onF
         }
     }
     LaunchedEffect(style, photos) {
-        style?.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(
+        val points = withContext(Dispatchers.Default) {
             FeatureCollection.fromFeatures(photos.map { p ->
                 Feature.fromGeometry(Point.fromLngLat(p.longitude, p.latitude)).apply { addNumberProperty(ID, p.id) }
             })
-        )
+        }
+        style?.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(points)
     }
     AndroidView(factory = { mapView }, modifier = modifier)
 }

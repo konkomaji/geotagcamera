@@ -31,6 +31,7 @@ class GeoTagCameraApp : Application() {
         // still has GPS in it and is never coming back, so remove it.
         appScope.launch(Dispatchers.IO) {
             runCatching {
+                com.geotagcamera.geotagginglocationonphoto.support.ReportAttachments.clear(this@GeoTagCameraApp)
                 val cutoff = System.currentTimeMillis() - 60 * 60 * 1000L
                 cacheDir.listFiles { f -> f.name.startsWith("capture_") && f.lastModified() < cutoff }?.forEach { it.delete() }
             }
@@ -48,7 +49,7 @@ class GeoTagCameraApp : Application() {
         // loads the native map library on the main thread, which must not hold up the first screen.
         appScope.launch {
             delay(MAP_START_DELAY_MS)
-            runCatching { OfflineMaps.load(this@GeoTagCameraApp) }
+            if (OfflineMaps.hasDatabase(this@GeoTagCameraApp)) runCatching { OfflineMaps.load(this@GeoTagCameraApp) }
         }
     }
 

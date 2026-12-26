@@ -46,16 +46,14 @@ import com.geotagcamera.geotagginglocationonphoto.ui.theme.Radii
 /**
  * Field-worker sign-off as a bottom sheet over the dimmed-but-visible
  * viewfinder (design system section 03/06), not a modal that hides the frame.
- * Split is 2:1 — "Attach & save" is the primary, twice the width of "Skip"
+ * Split is 2:1 — "Attach & save" is the primary, twice the width of "Discard"
  * — and the "Stored on this device only" line answers the obvious privacy
  * question inline. The drawing/gesture logic ([SignaturePadState]) is unchanged.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SignatureCaptureDialog(
-    required: Boolean,
-    onConfirm: (Bitmap?) -> Unit,
-    onSkip: () -> Unit,
+    onConfirm: (Bitmap) -> Unit,
     onDiscard: () -> Unit
 ) {
     val padState = remember { SignaturePadState() }
@@ -64,10 +62,10 @@ fun SignatureCaptureDialog(
     // photo. Back or a tap outside discards the shot instead.
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
-        confirmValueChange = { target -> !required || target != SheetValue.Hidden }
+        confirmValueChange = { target -> target != SheetValue.Hidden }
     )
 
-    ModalBottomSheet(onDismissRequest = if (required) onDiscard else onSkip, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDiscard, sheetState = sheetState) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(
                 tr("Field worker signature"),
@@ -76,8 +74,7 @@ fun SignatureCaptureDialog(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                if (required) tr("A signature is required before this photo is saved.")
-                else tr("Sign below to confirm you captured this photo."),
+                tr("A signature is required before this photo is saved."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -127,11 +124,11 @@ fun SignatureCaptureDialog(
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
-                    onClick = if (required) onDiscard else onSkip,
+                    onClick = onDiscard,
                     modifier = Modifier.weight(1f).height(52.dp)
-                ) { Text(if (required) tr("Discard") else tr("Skip")) }
+                ) { Text(tr("Discard")) }
                 Button(
-                    onClick = { onConfirm(padState.renderToBitmap(canvasSize.width, canvasSize.height)) },
+                    onClick = { padState.renderToBitmap(canvasSize.width, canvasSize.height)?.let(onConfirm) },
                     enabled = !padState.isEmpty,
                     modifier = Modifier.weight(2f).height(52.dp)
                 ) { Text(tr("Attach & save")) }

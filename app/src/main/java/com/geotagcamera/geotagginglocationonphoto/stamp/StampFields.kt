@@ -52,6 +52,8 @@ data class StampFields(
     val template: StampTemplate = StampTemplate.BAR,
     val position: StampAnchor = StampAnchor.BOTTOM_LEFT,
     val showMap: Boolean = true,
+    /** The top line: town, district and state from the address lookup. */
+    val showPlace: Boolean = true,
     val showCountry: Boolean = true,
     val showAddress: Boolean = true,
     val showCoordinates: Boolean = true,

@@ -64,6 +64,10 @@ class CapturePreferences(private val context: Context) {
         context.captureDataStore.edit { it[Keys.FLASH] = mode }
     }
 
+    suspend fun clearAll() {
+        context.captureDataStore.edit { it.clear() }
+    }
+
     suspend fun setActiveProject(id: Long?) {
         context.captureDataStore.edit { if (id == null) it.remove(Keys.ACTIVE_PROJECT) else it[Keys.ACTIVE_PROJECT] = id }
     }

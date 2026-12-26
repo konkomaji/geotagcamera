@@ -11,7 +11,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** One current-weather reading, ready to become a stamp chip like "31°C CLEAR". */
-data class WeatherReading(val temperatureC: Double, val weatherCode: Int) {
+data class WeatherReading(val temperatureC: Double, val weatherCode: Int, val fetchedAtEpochMs: Long = System.currentTimeMillis()) {
     val chipText: String
         get() = if (temperatureC.isFinite()) "${temperatureC.roundToInt()}°C ${describe(weatherCode)}" else describe(weatherCode)
 }

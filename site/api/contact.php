@@ -86,7 +86,7 @@ function hit(string $file, int $window, int $limit): bool {
     return $ok;
 }
 $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) $ip = implode(':', array_slice(explode(':', inet_ntop(inet_pton($ip))), 0, 4)) . '::/64';
+if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) $ip = bin2hex(str_starts_with($b = inet_pton($ip), str_repeat("\0", 10) . "\xff\xff") ? $b : substr($b, 0, 8));
 $ipHash = substr(hash('sha256', $salt . $ip), 0, 24);
 if (!hit("$data/rate/web-$ipHash-h", 3600, PER_IP_HOUR) || !hit("$data/rate/web-$ipHash-d", 86400, PER_IP_DAY)) {
     finish(false, 'Too many messages from your connection. Please try again later, or email ' . FROM_EMAIL . '.', $kind, $wantsJson);
@@ -113,7 +113,8 @@ if ($kind === 'tester') {
         fwrite($fh, json_encode($list, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
     flock($fh, LOCK_UN); fclose($fh);
-    if ($already) finish(true, "You're already on the list. We'll email you when the test opens.", $kind, $wantsJson);
+    // Same answer as a new signup: the form must not tell strangers who is on the list.
+    if ($already) finish(true, "You're on the list. We'll email you an invitation when the Google Play test opens.", $kind, $wantsJson);
     $n = count($list);
     send_plain($smtp, FROM_EMAIL, $to, "[GeoTag Camera] New Play Store tester ($n)",
         "New tester signup for the Google Play closed test.\n\nEmail: $email\nName: " . ($name ?: '-') . "\nPhone: " . ($device ?: '-') .

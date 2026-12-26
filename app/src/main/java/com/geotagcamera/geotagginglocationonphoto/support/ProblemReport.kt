@@ -52,10 +52,12 @@ object ProblemReport {
         // Only our own lines and crash traces: library logs may name map tiles, which reveal a rough location.
         val lines = process.inputStream.bufferedReader().readLines()
             .filter { it.contains("GeoTag/") || it.contains("AndroidRuntime") }
-            .filterNot { it.contains("openfreemap", ignoreCase = true) || it.contains(".pbf") }
-        val own = AppLog.read()?.let { "--- App log (this phone only) ---\n$it\n\n--- System log ---\n" }.orEmpty()
+            .filterNot(::namesMapTile)
+        val own = AppLog.read()?.lineSequence()?.filterNot(::namesMapTile)?.joinToString("\n")?.let { "--- App log (this phone only) ---\n$it\n\n--- System log ---\n" }.orEmpty()
         ExportFiles.newFile(context, "geotag-app-log", "txt").apply { writeText(own + lines.joinToString("\n")) }
     }.getOrNull()
+
+    private fun namesMapTile(line: String) = line.contains("openfreemap", ignoreCase = true) || line.contains(".pbf")
 
     /** Opens an email app. Returns false when the phone has none. */
     fun send(context: Context, subject: String, body: String, attachment: File?): Boolean {

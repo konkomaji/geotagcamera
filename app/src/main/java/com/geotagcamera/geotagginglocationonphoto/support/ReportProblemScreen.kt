@@ -1,6 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.ui.theme.MonoDataStyle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
+import com.geotagcamera.geotagginglocationonphoto.ui.common.tellNoPicker
+import com.geotagcamera.geotagginglocationonphoto.ui.common.tryLaunch
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -126,7 +129,7 @@ fun ReportProblemScreen(
         ) {
             Column(Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
                 Text(
-                    tr("Goes straight to the developer, through the app's website (konkomaji.com). You see everything that is included, and nothing is sent until you press Send."),
+                    tr("Goes straight to the developer, through the app's website (konkomaji.com). You choose what is included, and nothing is sent until you press Send."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -163,6 +166,12 @@ fun ReportProblemScreen(
                 Check(tr("Include device details"), ProblemReport.deviceInfo(context).replace("\n", " · "), includeDevice) { includeDevice = it }
                 Check(tr("Attach app log"), tr("Recent messages from this app only. Map tile addresses are removed."), includeLog) { includeLog = it }
                 if (crash != null) Check(tr("Include crash details"), tr("From the last time the app closed unexpectedly."), includeCrash) { includeCrash = it }
+                if (crash != null && includeCrash) Text(
+                    crash.orEmpty(),
+                    style = MonoDataStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState())
+                )
                 Spacer(Modifier.size(Spacing.S))
                 attachments.forEach { a ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -178,7 +187,9 @@ fun ReportProblemScreen(
                     }
                 }
                 OutlinedButton(
-                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                    onClick = {
+                        if (!picker.tryLaunch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))) tellNoPicker(context)
+                    },
                     enabled = sentId == null && attachments.size < ReportAttachments.MAX_IMAGES + ReportAttachments.MAX_VIDEOS,
                     modifier = Modifier.fillMaxWidth()
                 ) {

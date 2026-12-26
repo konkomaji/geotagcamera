@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,9 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.geotagcamera.geotagginglocationonphoto.exif.SignedPayload
 import com.geotagcamera.geotagginglocationonphoto.security.KeyFingerprint
+import com.geotagcamera.geotagginglocationonphoto.security.PhotoIntegrity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.geotagcamera.geotagginglocationonphoto.security.VerificationOutcome
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.RobotoMono
-import java.time.OffsetDateTime
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -76,6 +80,11 @@ fun ProofCard(outcome: VerificationOutcome, deviceKeyBase64: String?, modifier: 
     }
 }
 
+/** This phone's public key, read off the main thread: the key store can be slow to answer. Null until then. */
+@Composable
+fun rememberDeviceKey(): String? =
+    produceState<String?>(null) { value = withContext(Dispatchers.IO) { PhotoIntegrity.devicePublicKeyBase64OrNull() } }.value
+
 private data class ProofContent(
     val icon: ImageVector,
     val accent: Color,
@@ -96,11 +105,12 @@ private fun describe(outcome: VerificationOutcome, deviceKey: String?): ProofCon
                 // foreign key proves the file is consistent, not who made it.
                 return ProofContent(
                     Icons.Outlined.Info, muted, tr("Matches its signature"),
-                    tr("Signed with the key below {0}, and unchanged since. Anyone can create a signing key, so this proves who took the photo only if you know this key belongs to them: compare the fingerprint with the one shown in their app under Verify.", formatSigned(p)),
+                    (signedOn(p)?.let { tr("Signed with the key below on {0}, and unchanged since.", it) } ?: tr("Signed with the key below, and unchanged since.")) + " " +
+                        tr("Anyone can create a signing key, so this proves who took the photo only if you know this key belongs to them: compare the fingerprint with the one shown in their app under Verify."),
                     KeyFingerprint.of(p.publicKeyBase64)
                 )
             }
-            val origin = tr("Signed on this device {0}.", formatSigned(p))
+            val origin = signedOn(p)?.let { tr("Signed on this device on {0}.", it) } ?: tr("Signed on this device.")
             ProofContent(
                 Icons.Filled.Verified, ProofColors.verified, tr("Unaltered since signing"),
                 "$origin " + if (p.claims != null) {
@@ -134,7 +144,8 @@ private fun describe(outcome: VerificationOutcome, deviceKey: String?): ProofCon
     }
 }
 
-private fun formatSigned(payload: SignedPayload): String = runCatching {
-    val time = OffsetDateTime.parse(payload.timestampIso).atZoneSameInstant(ZoneId.systemDefault())
-    tr("on {0}", time.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(Lang.locale)))
-}.getOrElse { tr("at {0}", payload.timestampIso) }
+/** The signed time only. The proof's "t" text is not covered by the signature, so it is never shown (v1 proofs have no signed time). */
+private fun signedOn(payload: SignedPayload): String? = payload.claims?.let {
+    Instant.ofEpochMilli(it.epochMs).atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(Lang.locale))
+}

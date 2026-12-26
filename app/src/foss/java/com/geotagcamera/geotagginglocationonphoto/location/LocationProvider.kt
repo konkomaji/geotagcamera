@@ -5,41 +5,40 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
-import android.os.CancellationSignal
 import android.os.Looper
-import androidx.core.content.ContextCompat
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 
 /**
  * Location for the stamp, "foss" flavor: Android's own LocationManager, no
  * Google Play services (what F-Droid and other FOSS stores require). Same API
  * as the "play" flavor.
  *
- * Uses the platform "fused" provider where the phone has one (Android 12+),
- * otherwise GPS and network together, keeping whichever fix is better.
+ * Uses GPS together with the platform "fused" provider where the phone has one
+ * (Android 12+), otherwise with the network, keeping whichever fix is better.
  * Last-known fixes older than [MAX_LAST_KNOWN_AGE_MS] are never used.
  */
 class LocationProvider(context: Context) {
     private val appContext = context.applicationContext
     private val manager = context.applicationContext.getSystemService(LocationManager::class.java)
-    private val executor = ContextCompat.getMainExecutor(context.applicationContext)
 
+    /**
+     * Android's "fused" provider (12+) plus satellites themselves: some phones' fused provider
+     * is slow or answers from the network only. Providers that are switched off count too; they
+     * start answering when the user turns location on.
+     */
     private fun providers(): List<String> {
-        val lm = manager ?: return emptyList()
-        val enabled = runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && LocationManager.FUSED_PROVIDER in enabled) {
-            return listOf(LocationManager.FUSED_PROVIDER)
-        }
-        return listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { it in enabled }
+        val all = runCatching { manager?.allProviders }.getOrNull().orEmpty()
+        val fused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && LocationManager.FUSED_PROVIDER in all
+        return listOf(if (fused) LocationManager.FUSED_PROVIDER else LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .filter { it in all }
     }
 
     /** Fixes every couple of seconds until the collector stops. Needs a location permission. */
@@ -67,25 +66,12 @@ class LocationProvider(context: Context) {
 
     @SuppressLint("MissingPermission")
     suspend fun getFreshFix(freshFixTimeoutMs: Long = 8_000L): LocationFix? {
-        val fresh = withTimeoutOrNull(freshFixTimeoutMs) { requestCurrentLocation() }
+        // Switched off: no fix will come, so say so now instead of after the wait.
+        if (manager == null || !LocationManagerCompat.isLocationEnabled(manager)) return null
+        // All providers at once: with one alone, a satellite-only answer indoors never comes.
+        val fresh = withTimeoutOrNull(freshFixTimeoutMs) { updates().firstOrNull { it.ageMs() <= MAX_LAST_KNOWN_AGE_MS } }
         if (fresh != null) return fresh
         return getLastKnownFix()?.takeIf { it.ageMs() <= MAX_LAST_KNOWN_AGE_MS }
-    }
-
-    @SuppressLint("MissingPermission")
-    private suspend fun requestCurrentLocation(): LocationFix? {
-        val lm = manager ?: return null
-        val provider = providers().firstOrNull() ?: return null
-        val location = suspendCancellableCoroutine<Location?> { cont ->
-            val signal = CancellationSignal()
-            cont.invokeOnCancellation { signal.cancel() }
-            runCatching {
-                LocationManagerCompat.getCurrentLocation(lm, provider, signal, executor) { location ->
-                    if (cont.isActive) cont.resume(location)
-                }
-            }.onFailure { if (cont.isActive) cont.resume(null) }
-        }
-        return location?.toLocationFix(appContext)
     }
 
     @SuppressLint("MissingPermission")

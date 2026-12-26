@@ -21,19 +21,19 @@ jobs:
       HAS_SIGNING_KEY: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.KEYSTORE_PASSWORD != '' && secrets.KEY_ALIAS != '' && secrets.KEY_PASSWORD != '' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v6
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           # Don't let a release build write to the shared Gradle cache.
           cache-read-only: true
@@ -98,20 +98,12 @@ jobs:
             cp "$apk" "dist/geotagcamera-${TAG}-${abi}.apk"
           done
 
-      - name: Build debug APK (signing secrets not configured)
+      # A debug-signed APK can't update an installed copy, so never publish one.
+      - name: Stop when signing secrets are missing
         if: env.HAS_SIGNING_KEY != 'true'
         run: |
-          echo "::warning::Signing secrets are not set, publishing a debug-signed APK instead"
-          ./gradlew assembleFossDebug --no-daemon --stacktrace
-          mkdir -p dist
-          for apk in app/build/outputs/apk/foss/debug/*.apk; do
-            abi=$(basename "$apk" .apk | sed -e 's/^app-foss-//' -e 's/-debug$//')
-            cp "$apk" "dist/geotagcamera-${TAG}-${abi}-debug.apk"
-          done
-          {
-            echo
-            echo "> **Note:** this APK is signed with a debug key because release signing was not configured for this build. It can't be installed over a release-signed copy of the app."
-          } >> "$RUNNER_TEMP/notes.md"
+          echo "::error::Signing secrets are not set, nothing was published"
+          exit 1
 
       - name: Remove keystore
         if: always()

@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.support
 
+import com.geotagcamera.geotagginglocationonphoto.GeoTagCameraApp
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.app.Application
 import android.net.Uri
@@ -19,7 +20,7 @@ import kotlinx.coroutines.withContext
 /**
  * Holds what must survive a rotation on the report screen: the prepared
  * attachment files, the send in flight and its result. The send runs in
- * [viewModelScope], so turning the phone mid-upload neither cancels it nor
+ * the app's own scope, so neither turning the phone nor leaving cancels it or
  * deletes the files it is reading. Attachment files are removed only when
  * the user removes one, after a successful send, or when the screen is left
  * for good ([onCleared]).
@@ -86,8 +87,9 @@ class ReportProblemViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         if (_state.value.sending || _state.value.sentId != null) return
         _state.update { it.copy(sending = true) }
-        val context = getApplication<Application>()
-        viewModelScope.launch {
+        val context = getApplication<GeoTagCameraApp>()
+        // Outlives the screen: a report the server accepted must still be remembered, or its answer never arrives.
+        context.appScope.launch {
             val attachments = _state.value.attachments
             val log = if (includeLog) withContext(Dispatchers.IO) { ProblemReport.captureLog(context) } else null
             val result = ReportSender.send(context, kind, message, includeDevice, crash, log, contact, attachments, System.currentTimeMillis() - openedAt)
@@ -97,7 +99,8 @@ class ReportProblemViewModel(app: Application) : AndroidViewModel(app) {
                     if (token != null) ReportThreads.add(context, result.id, token, kind, message)
                     Analytics.event("report_sent", mapOf("kind" to kind.name.lowercase(), "attachments" to attachments.size))
                     if (clearCrash) CrashCatcher.clear(context)
-                    ReportAttachments.clear(context)
+                    // Only this report's own files: another report may be open already.
+                    attachments.forEach { it.file.delete() }
                     _state.update { it.copy(sending = false, sentId = result.id, sentHasThread = token != null, attachments = emptyList()) }
                     if (token != null) _events.send(Event.AskNotifications)
                     _events.send(Event.Message(tr("Report sent. Thank you.")))
@@ -116,6 +119,7 @@ class ReportProblemViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         // The screen is gone for good (not a rotation): nothing left will send these.
-        ReportAttachments.clear(getApplication())
+        // One still being sent is cleaned up by send() itself; the next app start clears the rest.
+        if (!_state.value.sending) _state.value.attachments.forEach { it.file.delete() }
     }
 }

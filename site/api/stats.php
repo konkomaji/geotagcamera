@@ -1,7 +1,8 @@
 <?php
 /**
  * Live numbers for the website, cached on this server:
- *  - total APK downloads, the latest version and its date, and the star count
+ *  - total APK downloads and the count of each release, the latest version and
+ *    its date, and the star count
  *    (GitHub's public API, no token needed)
  *  - Buy Me a Coffee supporters for the shout-out wall, from the store that
  *    api/bmc-webhook.php keeps current (or, failing that, BMC's API with a
@@ -23,12 +24,12 @@ ini_set('display_errors', '0');
 
 const REPO          = 'konkomaji/geotagcamera';
 const BMC_API       = 'https://developers.buymeacoffee.com/api/v1/supporters';
-const CACHE_SECONDS = 1800;
+const CACHE_SECONDS = 300;
 const MAX_SHOWN     = 24;
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: public, max-age=600');
+header('Cache-Control: public, max-age=60');
 
 $data = dirname(__DIR__, 3) . '/geotag-report-data';
 if (!is_dir($data)) @mkdir($data, 0700, true);
@@ -36,6 +37,13 @@ $cacheFile = "$data/stats-cache.json";
 
 $cached = is_file($cacheFile) ? json_decode((string)@file_get_contents($cacheFile), true) : null;
 if (is_array($cached) && ($cached['updated'] ?? 0) > time() - CACHE_SECONDS) {
+    echo json_encode($cached, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// One visitor refreshes; the others get the old numbers meanwhile.
+$lock = @fopen("$data/stats-cache.lock", 'c');
+if ($lock && !flock($lock, LOCK_EX | LOCK_NB) && is_array($cached)) {
     echo json_encode($cached, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -65,14 +73,19 @@ $out = is_array($cached) ? $cached : ['downloads' => null, 'version' => null, 'r
 $releases = get_json('https://api.github.com/repos/' . REPO . '/releases?per_page=100');
 if ($releases !== null) {
     $downloads = 0;
+    $perRelease = [];
     foreach ($releases as $r) {
+        $n = 0;
         foreach ($r['assets'] ?? [] as $a) {
-            if (str_ends_with((string)($a['name'] ?? ''), '.apk')) $downloads += (int)($a['download_count'] ?? 0);
+            if (str_ends_with((string)($a['name'] ?? ''), '.apk')) $n += (int)($a['download_count'] ?? 0);
         }
+        $downloads += $n;
+        if (empty($r['draft'])) $perRelease[] = ['version' => ltrim((string)$r['tag_name'], 'v'), 'date' => substr((string)$r['published_at'], 0, 10), 'downloads' => $n];
     }
     $latest = null;
     foreach ($releases as $r) if (empty($r['draft']) && empty($r['prerelease'])) { $latest = $r; break; }
     $out['downloads'] = $downloads;
+    $out['releases'] = $perRelease;
     if ($latest) {
         $out['version'] = ltrim((string)$latest['tag_name'], 'v');
         $out['released'] = substr((string)$latest['published_at'], 0, 10);
@@ -123,5 +136,6 @@ if (is_array($hook)) {
 }
 
 $out['updated'] = time();
-@file_put_contents($cacheFile, json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+// Written aside and renamed, so a reader never sees half a file.
+if (@file_put_contents("$cacheFile.tmp", json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX) !== false) @rename("$cacheFile.tmp", $cacheFile);
 echo json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

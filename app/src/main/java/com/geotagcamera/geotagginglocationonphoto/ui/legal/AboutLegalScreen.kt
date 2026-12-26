@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 
@@ -95,11 +94,11 @@ fun AboutLegalScreen(
             }
 
             Section(tr("Location & photos")) {
-                Body(tr("Location is used only while the camera is open, to stamp where a photo was taken. Never in the background. Street addresses come from your phone's built-in geocoding service, which on most phones asks Google Play services. Photos are saved to your own gallery under Pictures/GeoTagCamera."))
+                Body(tr("Location is used while the app is open: by the camera, to stamp where a photo was taken, and by Offline maps, to save the area around you. Never in the background. Street addresses come from your phone's built-in geocoding service, which on most phones asks Google Play services. Photos are saved to your own gallery under Pictures/GeoTagCamera."))
             }
 
             Section(tr("Optional network features")) {
-                Body(tr("Stamp map: OpenStreetMap vector tiles from OpenFreeMap, drawn on the phone and kept for offline use. Requests name the map tile around your position. Turn the map off in Settings to stop them. Weather (off by default): Open-Meteo, sent your position rounded to about 1 km. Neither ever blocks a photo when you're offline."))
+                Body(tr("Stamp map: OpenStreetMap vector tiles from OpenFreeMap, drawn on the phone and kept for offline use. Requests name the map tile around your position. Turn the map off in Settings to stop them; Photo map, Offline maps and the overview map in PDF reports still load tiles when you use them. Weather (off by default): Open-Meteo, sent your position rounded to about 1 km. Neither ever blocks a photo when you're offline."))
             }
 
             Section(tr("Licenses")) {
@@ -114,13 +113,12 @@ fun AboutLegalScreen(
             }
 
             Section(tr("Documents")) {
-                LegalDoc.entries.take(4).forEach { doc -> DocRow(tr(doc.title)) { onOpenDoc(doc) } }
-                DocRow(tr("Other licences")) { onOpenDoc(LegalDoc.APACHE) }
+                LegalDoc.entries.forEach { doc -> DocRow(tr(doc.title)) { onOpenDoc(doc) } }
             }
 
             Section(tr("Help")) {
                 DocRow(tr("Report a problem")) { onReport() }
-                Body(tr("Opens your email app, addressed to {0}. Nothing is sent unless you send it.", com.geotagcamera.geotagginglocationonphoto.support.ProblemReport.EMAIL))
+                Body(tr("Goes to the developer through the app's website. Nothing is sent until you press Send. Email: {0}.", com.geotagcamera.geotagginglocationonphoto.support.ProblemReport.EMAIL))
             }
 
             Section(tr("Links")) {

@@ -4,6 +4,8 @@ import coil.request.ImageRequest
 import com.geotagcamera.geotagginglocationonphoto.ui.common.thumbnailKey
 import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.ui.common.rememberDeviceKey
+import com.geotagcamera.geotagginglocationonphoto.util.AppErrors
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
@@ -83,7 +85,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.geotagcamera.geotagginglocationonphoto.data.MAX_LATER_NOTE_CHARS
 import com.geotagcamera.geotagginglocationonphoto.export.ExportFiles
-import com.geotagcamera.geotagginglocationonphoto.security.PhotoIntegrity
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
 import com.geotagcamera.geotagginglocationonphoto.ui.common.ProofCard
 import java.text.DateFormat
@@ -94,6 +95,8 @@ import java.util.Locale
 fun PhotoDetailScreen(
     photoId: Long,
     onBack: () -> Unit,
+    /** The photo is gone: close the page, also while a system prompt is still in front. */
+    onDeleted: () -> Unit,
     onVerify: (String) -> Unit = {},
     onFullScreen: () -> Unit = {},
     viewModel: PhotoDetailViewModel = viewModel()
@@ -111,14 +114,15 @@ fun PhotoDetailScreen(
     var noteDraft by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); viewModel.messageShown() } }
-    val deviceKey = remember { PhotoIntegrity.devicePublicKeyBase64OrNull() }
+    val deviceKey = rememberDeviceKey()
 
     LaunchedEffect(photoId) { viewModel.load(photoId) }
-    LaunchedEffect(deleted) { if (deleted) onBack() }
+    LaunchedEffect(deleted) { if (deleted) onDeleted() }
     LaunchedEffect(noteCopy) {
         noteCopy?.let {
             viewModel.noteCopyShared()
-            ExportFiles.share(context, it, "image/jpeg", tr("Share copy with note"))
+            runCatching { ExportFiles.share(context, it, "image/jpeg", tr("Share copy with note")) }
+                .onFailure { AppErrors.report(tr("Couldn't open sharing. Try again.")) }
         }
     }
     val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -266,7 +270,12 @@ fun PhotoDetailScreen(
             onDismissRequest = { confirmDelete = false },
             icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
             title = { Text(tr("Delete this photo?")) },
-            text = { Text(tr("It will be removed from this device's gallery as well. This can't be undone.")) },
+            text = {
+                Text(
+                    if (photo?.signingKeyAlias == "imported") tr("This photo was imported: it only leaves this list, the file stays.")
+                    else tr("It will be removed from this device's gallery as well. This can't be undone.")
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -384,5 +393,6 @@ private fun shareImage(context: Context, uriString: String) {
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, tr("Share photo")))
+    runCatching { context.startActivity(Intent.createChooser(intent, tr("Share photo"))) }
+        .onFailure { AppErrors.report(tr("Couldn't open sharing. Try again.")) }
 }

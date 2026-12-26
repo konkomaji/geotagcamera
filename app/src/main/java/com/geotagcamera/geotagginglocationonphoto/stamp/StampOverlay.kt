@@ -31,7 +31,7 @@ fun StampOverlay(spec: StampSpec, modifier: Modifier = Modifier) {
         val density = Density(density = shortSide / StampRenderer.REFERENCE_SHORT_SIDE_DP, fontScale = 1f)
         val key = shortSide.toInt()
         val measurer = measurerHolder[0]?.takeIf { it.first == key }?.second
-            ?: TextMeasurer(fontFamilyResolver, density, LayoutDirection.Ltr, cacheSize = 24)
+            ?: TextMeasurer(fontFamilyResolver, density, LayoutDirection.Ltr, cacheSize = 64)
                 .also { measurerHolder[0] = key to it }
         drawScope.draw(density, LayoutDirection.Ltr, drawContext.canvas, size) {
             StampPainter.draw(this, spec, measurer)

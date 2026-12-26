@@ -113,15 +113,6 @@ val GeoTagCameraTypography = Typography(
     )
 )
 
-/** The stamp's one 700-weight anchor line, "the one thing readable from arm's length." */
-val StampAnchorStyle = TextStyle(
-    fontFamily = Poppins,
-    fontWeight = FontWeight.Bold,
-    fontSize = 17.sp,
-    lineHeight = 21.25.sp,
-    letterSpacing = (-0.01).em(17)
-)
-
 /** Coordinates, hashes, accuracy, bearing: anything transcribed into a report. Tabular figures.
  * The only place Roboto Mono enters the UI; M3 label slots stay Poppins. */
 val MonoDataStyle = TextStyle(

@@ -1,6 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.data
 
 import androidx.room.RawQuery
+import androidx.room.Transaction
 import androidx.sqlite.db.SupportSQLiteQuery
 import androidx.room.Dao
 import androidx.room.Insert
@@ -29,16 +30,10 @@ interface PhotoDao {
     suspend fun delete(id: Long)
 
     @Query("DELETE FROM photos WHERE id IN (:ids)")
-    suspend fun deleteByIds(ids: List<Long>)
+    suspend fun deleteChunk(ids: List<Long>)
 
-    @Query("DELETE FROM photos")
-    suspend fun deleteAll()
-
-    @Query("SELECT * FROM photos WHERE projectId = :projectId ORDER BY capturedAtEpochMs ASC")
-    suspend fun getForProject(projectId: Long): List<PhotoEntity>
-
-    @Query("SELECT * FROM photos WHERE id IN (:ids) ORDER BY capturedAtEpochMs ASC")
-    suspend fun getByIds(ids: List<Long>): List<PhotoEntity>
+    @Transaction
+    suspend fun deleteByIds(ids: List<Long>) = ids.chunked(MAX_SQL_IDS).forEach { deleteChunk(it) }
 
     @Query("SELECT COUNT(*) FROM photos WHERE sha256Hash = :hash")
     suspend fun countBySha(hash: String): Int
@@ -47,5 +42,11 @@ interface PhotoDao {
     suspend fun setLaterNote(id: Long, note: String?, atEpochMs: Long?)
 
     @Query("UPDATE photos SET projectId = :projectId WHERE id IN (:ids)")
-    suspend fun moveToProject(ids: List<Long>, projectId: Long?)
+    suspend fun moveChunk(ids: List<Long>, projectId: Long?)
+
+    @Transaction
+    suspend fun moveToProject(ids: List<Long>, projectId: Long?) = ids.chunked(MAX_SQL_IDS).forEach { moveChunk(it, projectId) }
 }
+
+/** SQLite on Android 10 and 11 refuses more than 999 values in one statement. */
+internal const val MAX_SQL_IDS = 900

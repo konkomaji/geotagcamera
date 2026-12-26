@@ -21,6 +21,8 @@ import com.geotagcamera.geotagginglocationonphoto.BuildConfig
 import com.geotagcamera.geotagginglocationonphoto.R
 import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
 import com.geotagcamera.geotagginglocationonphoto.location.map.MapEngine
+import com.geotagcamera.geotagginglocationonphoto.security.KeyFingerprint
+import com.geotagcamera.geotagginglocationonphoto.security.PhotoIntegrity
 import com.geotagcamera.geotagginglocationonphoto.security.PhotoVerification
 import com.geotagcamera.geotagginglocationonphoto.security.VerificationOutcome
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +62,6 @@ class ProjectReport(private val context: Context) {
                 val totalPages = 1 + (photos.size + PER_PAGE - 1) / PER_PAGE
                 var pageNo = 1
                 doc.page(pageNo) { c -> drawCover(c, input, photos, overview); footer(c, pageNo, totalPages) }
-                overview?.recycle()
 
                 photos.chunked(PER_PAGE).forEachIndexed { chunkIndex, chunk ->
                     coroutineContext.ensureActive()
@@ -70,7 +71,7 @@ class ProjectReport(private val context: Context) {
                         chunk.forEachIndexed { i, photo ->
                             val number = chunkIndex * PER_PAGE + i + 1
                             val top = (MARGIN + i * ((PAGE_H - MARGIN * 2 - FOOTER) / PER_PAGE)).toFloat()
-                            drawPhotoBlock(c, photo, number, top)
+                            drawPhotoBlock(c, photo, number, top, lean = photos.size > LEAN_ABOVE)
                             onProgress(number, photos.size)
                         }
                         footer(c, page, totalPages)
@@ -131,13 +132,13 @@ class ProjectReport(private val context: Context) {
 
     // ---- One photo block (half a page) ----
 
-    private fun drawPhotoBlock(c: Canvas, p: PhotoEntity, number: Int, top: Float) {
+    private fun drawPhotoBlock(c: Canvas, p: PhotoEntity, number: Int, top: Float, lean: Boolean) {
         val blockH = (PAGE_H - MARGIN * 2 - FOOTER) / PER_PAGE - 14f
         val imageW = CONTENT_W * 0.58f
         val imageH = blockH
         var missingReason = tr("Photo file not found on this phone")
         val bmp = try {
-            loadScaled(Uri.parse(p.filePath), (imageW * 2).toInt(), (imageH * 2).toInt())
+            loadScaled(Uri.parse(p.filePath), (imageW * 2).toInt(), (imageH * 2).toInt(), lean)
         } catch (e: java.io.FileNotFoundException) {
             null
         } catch (e: SecurityException) {
@@ -155,7 +156,6 @@ class ProjectReport(private val context: Context) {
             val dst = RectF(left, top, left + w, top + h)
             c.drawBitmap(bmp, null, dst, bitmapPaint)
             c.drawRect(dst, hairline)
-            bmp.recycle()
         } else {
             val dst = RectF(left, top, left + imageW, top + imageH * 0.6f)
             c.drawRect(dst, placeholder)
@@ -178,7 +178,7 @@ class ProjectReport(private val context: Context) {
         )
         if (extras.isNotEmpty()) y = fact(c, tr("GPS"), extras.joinToString("  ·  "), x, y, w)
         if (p.fieldWorkerSignature) y = fact(c, tr("Signature"), tr("Field worker signed"), x, y, w)
-        p.laterNote?.let { y = fact(c, tr("Added after capture"), it, x, y, w) }
+        p.laterNote?.let { y = fact(c, tr("Added after capture"), it, x, y, w, maxLines = 12) }
 
         val (status, color) = verificationLine(p)
         y += 4
@@ -188,18 +188,25 @@ class ProjectReport(private val context: Context) {
         text(c, "SHA-256 ${p.sha256Hash.take(16)}…", x, y, w, mono, 1)
     }
 
+    private val deviceKey by lazy { PhotoIntegrity.devicePublicKeyBase64OrNull() }
+
     private fun verificationLine(p: PhotoEntity): Pair<String, Int> =
         when (val outcome = runCatching { PhotoVerification.verifyUri(context, Uri.parse(p.filePath)) }.getOrDefault(VerificationOutcome.Unreadable)) {
-            is VerificationOutcome.Untampered -> tr("Verified: unchanged since capture") to GREEN
+            is VerificationOutcome.Untampered -> when {
+                // Anyone can sign with a key of their own: consistent, but not vouched for by this phone.
+                outcome.payload.publicKeyBase64.trim() != deviceKey?.trim() -> tr("Matches its signature, made with another key: {0}", KeyFingerprint.of(outcome.payload.publicKeyBase64)) to GREY
+                outcome.payload.claims == null -> tr("Image unchanged since capture; location and time not covered") to AMBER
+                else -> tr("Verified: unchanged since capture") to GREEN
+            }
             is VerificationOutcome.MetadataUnavailable -> tr("Image intact; location metadata missing, not checked") to AMBER
             is VerificationOutcome.Edited -> tr("Changed since capture: does not match its signature") to RED
             VerificationOutcome.NoProof -> tr("No GeoTag proof in this file") to GREY
             VerificationOutcome.Unreadable -> tr("File missing or unreadable, not verified") to GREY
         }
 
-    private fun fact(c: Canvas, label: String, value: String, x: Float, y: Float, w: Float): Float {
+    private fun fact(c: Canvas, label: String, value: String, x: Float, y: Float, w: Float, maxLines: Int = 3): Float {
         val ny = text(c, label.uppercase(Lang.locale), x, y, w, this.label, 1)
-        return text(c, value, x, ny, w, small, 3) + 4
+        return text(c, value, x, ny, w, small, maxLines) + 4
     }
 
     private fun footer(c: Canvas, page: Int, total: Int) {
@@ -227,14 +234,23 @@ class ProjectReport(private val context: Context) {
     }
 
     /** Null when the file is gone or not an image; throws for the other reasons, so the page can say which. */
-    private fun loadScaled(uri: Uri, maxW: Int, maxH: Int): Bitmap? {
+    internal fun loadScaled(uri: Uri, maxW: Int, maxH: Int, lean: Boolean): Bitmap? {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        // decodeStream always returns null here (bounds only), so "?: return" belongs to the stream, not to its result.
+        (resolver.openInputStream(uri) ?: return null).use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0) return null
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= maxW && bounds.outHeight / (sample * 2) >= maxH) sample *= 2
-        return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+        val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply {
+            inSampleSize = sample
+            if (lean) inPreferredConfig = Bitmap.Config.RGB_565
+        }) } ?: return null
+        // Every page keeps its photos in memory until the PDF is written, so none is bigger than it is drawn.
+        val scale = minOf(maxW / decoded.width.toFloat(), maxH / decoded.height.toFloat())
+        if (scale >= 1f) return decoded
+        return Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt().coerceAtLeast(1), (decoded.height * scale).toInt().coerceAtLeast(1), true)
+            .also { if (it !== decoded) decoded.recycle() }
     }
 
     private fun coords(p: PhotoEntity) = "%.6f, %.6f".format(Locale.US, p.latitude, p.longitude)
@@ -270,6 +286,8 @@ class ProjectReport(private val context: Context) {
         const val FOOTER = 24
         const val CONTENT_W = PAGE_W - MARGIN * 2
         const val PER_PAGE = 2
+        /** Reports with more photos than this use half the memory per photo, at slightly coarser colours. */
+        const val LEAN_ABOVE = 100
         const val MAP_W_PX = 1030
         const val MAP_H_PX = 620
         val INK = Color.rgb(0x16, 0x18, 0x1A)

@@ -57,6 +57,7 @@ const POW_BITS        = 20;                        // about 1M hashes on average
 const POW_MAX_AGE     = 900;                       // seconds
 const KEEP_DAYS       = 30;
 const STORE_CAP       = 1024 * 1024 * 1024;        // 1 GB of stored reports
+const TEXT_RESERVE    = 100 * 1024 * 1024;         // reports without attachments still fit in this
 const SPAM_QUARANTINE = 5;
 const SPAM_FLAG       = 3;
 
@@ -162,10 +163,14 @@ if (!is_file($sweep) || filemtime($sweep) < time() - 3600) {
     foreach (['reports', 'spam'] as $d) {
         foreach (glob("$data/$d/*", GLOB_ONLYDIR) ?: [] as $r) if (filemtime($r) < time() - report_keep_days($r, KEEP_DAYS) * 86400) rm_tree($r);
     }
+    // Website messages held back as spam (contact.php) are single files, not folders.
+    foreach (glob("$data/spam/web-*.json") ?: [] as $f) if (filemtime($f) < time() - KEEP_DAYS * 86400) @unlink($f);
     foreach (glob("$data/rate/*") ?: [] as $f) if (filemtime($f) < time() - 86400) @unlink($f);
     foreach (glob("$data/seen/*") ?: [] as $f) if (filemtime($f) < time() - 86400) @unlink($f);
 }
-if (dir_size("$data/reports") + dir_size("$data/spam") > STORE_CAP) {
+$used = dir_size("$data/reports") + dir_size("$data/spam");
+$full = $used > STORE_CAP;
+if ($used > STORE_CAP + TEXT_RESERVE) {
     reply(503, ['ok' => false, 'error' => 'Report service is full right now. Please email ' . FROM_EMAIL]);
 }
 
@@ -173,7 +178,7 @@ if (dir_size("$data/reports") + dir_size("$data/spam") > STORE_CAP) {
 $ip = $_SERVER['REMOTE_ADDR'] ?? '';
 if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
     // One person can rotate through a whole /64; count it as one address.
-    $ip = implode(':', array_slice(explode(':', inet_ntop(inet_pton($ip))), 0, 4)) . '::/64';
+    $ip = bin2hex(str_starts_with($b = inet_pton($ip), str_repeat("\0", 10) . "\xff\xff") ? $b : substr($b, 0, 8));
 }
 $ipHash = substr(hash('sha256', $salt . $ip), 0, 24);
 if (!hit("$data/rate/$ipHash-h", 3600, PER_IP_HOUR)) reply(429, ['ok' => false, 'error' => 'Too many reports, try again in an hour']);
@@ -211,11 +216,11 @@ $id = gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3));
 $quarantine = $score >= SPAM_QUARANTINE;
 $dir = "$data/" . ($quarantine ? 'spam' : 'reports') . "/$id";
 @mkdir($dir, 0700, true);
-@file_put_contents($seenFile, $id);
 
 // ---- attachments -------------------------------------------------------------------
-$images = []; $videos = []; $skipped = [];
-if (isset($_FILES['attachment']) && is_array($_FILES['attachment']['tmp_name'] ?? null)) {
+$images = []; $videos = []; $skipped = $full && !$quarantine ? ['attachments: the report store is full'] : [];
+// Quarantined spam keeps its text only, and a full store still takes a report's text.
+if (!$quarantine && !$full && isset($_FILES['attachment']) && is_array($_FILES['attachment']['tmp_name'] ?? null)) {
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     foreach ($_FILES['attachment']['tmp_name'] as $i => $tmp) {
         $err = $_FILES['attachment']['error'][$i] ?? UPLOAD_ERR_NO_FILE;
@@ -256,6 +261,8 @@ $saved = @file_put_contents("$dir/report.json", json_encode(
      'images' => array_map(fn($f) => $f[0], $images), 'videos' => $videos, 'skipped' => $skipped],
     JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 )) !== false;
+// Only now: marked earlier, a crash in between would answer a resend with "received" and nothing stored.
+if ($saved) @file_put_contents($seenFile, $id);
 
 // Quarantined: never emailed. The sender sees the same success as anyone else
 // (a token too, so the answer looks the same, but no thread exists for it).

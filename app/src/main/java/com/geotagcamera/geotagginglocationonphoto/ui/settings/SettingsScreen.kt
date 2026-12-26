@@ -1,6 +1,7 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.settings
 
 import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
+import com.geotagcamera.geotagginglocationonphoto.i18n.LangStore
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
 import com.geotagcamera.geotagginglocationonphoto.i18n.trn
@@ -31,9 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Delete
@@ -91,6 +90,8 @@ import com.geotagcamera.geotagginglocationonphoto.stamp.buildStampSpec
 import com.geotagcamera.geotagginglocationonphoto.stamp.stampDateTimePattern
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
 import com.geotagcamera.geotagginglocationonphoto.ui.common.rememberPhotoPicker
+import com.geotagcamera.geotagginglocationonphoto.ui.common.tellNoPicker
+import com.geotagcamera.geotagginglocationonphoto.ui.common.tryLaunch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,8 +105,9 @@ private data class StampToggle(
     val apply: (StampFields, Boolean) -> StampFields
 )
 
-// The four most-changed fields; the rest sit behind "More fields".
+// The most-changed fields; the rest sit behind "More fields".
 private val SURFACED = listOf(
+    StampToggle(trKey("Place name"), trKey("Town, district and state, as the top line"), { it.showPlace }, { f, v -> f.copy(showPlace = v) }),
     StampToggle(trKey("Address"), trKey("Reverse-geocoded address and Plus Code"), { it.showAddress }, { f, v -> f.copy(showAddress = v) }),
     StampToggle(trKey("Coordinates"), trKey("Latitude and longitude"), { it.showCoordinates }, { f, v -> f.copy(showCoordinates = v) }),
     StampToggle(trKey("Date & time"), trKey("When the photo was taken"), { it.showTimestamp }, { f, v -> f.copy(showTimestamp = v) }),
@@ -134,7 +136,7 @@ private val SAMPLE_FIX = LocationFix(
 private val SAMPLE_ADDRESS = AddressParts(
     place = tr("Kolkata, West Bengal"),
     addressLine = tr("BBD Bagh, Kolkata, West Bengal, 700001"),
-    countryName = tr("India"), countryCode = tr("IN"), fromCache = false
+    countryCode = tr("IN"), fromCache = false
 )
 
 @Composable
@@ -297,7 +299,7 @@ private fun SettingsContent(
                     .format(java.util.Date())
             }
             Text(
-                tr("Today: {0}", sample) + (if (fields.dateFormat == StampDateFormat.PHONE) "\n" + tr("Follows the language in use. Pick DD/MM if the day should come first.") else ""),
+                tr("Today: {0}", sample) + (if (fields.dateFormat == StampDateFormat.PHONE) "\n" + tr("Follows the phone language. Pick DD/MM if the day should come first.") else ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
@@ -415,6 +417,7 @@ private fun SettingsContent(
                 onChange = { viewModel.setLowLightBoost(it) }
             )
             val copyFolder by viewModel.copyFolder.collectAsStateWithLifecycle()
+            val context = androidx.compose.ui.platform.LocalContext.current
             val pickFolder = androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()
             ) { uri -> uri?.let { viewModel.setCopyFolder(it) } }
@@ -423,7 +426,7 @@ private fun SettingsContent(
                 Icons.Outlined.Folder,
                 tr("Also copy photos to a folder"),
                 copyFolder?.let { folderLabel(it) } ?: tr("Off. Pick a folder, for example on your SD card"),
-                onClick = { pickFolder.launch(null) }
+                onClick = { if (!pickFolder.tryLaunch(null)) tellNoPicker(context) }
             )
             if (copyFolder != null) {
                 TextButton(onClick = { viewModel.setCopyFolder(null) }, modifier = Modifier.padding(start = 8.dp)) {
@@ -435,15 +438,17 @@ private fun SettingsContent(
 
         item {
         SettingsCard(tr("More")) {
-            NavRow(Icons.Outlined.Translate, if (Lang.code == Lang.ENGLISH) "Language" else tr("Language") + " / Language", tr("Download a language and switch the app to it"), onOpenLanguage)
-            HorizontalDivider(Modifier.padding(start = 56.dp))
+            if (LangStore.ENABLED) {
+                NavRow(Icons.Outlined.Translate, if (Lang.code == Lang.ENGLISH) "Language" else tr("Language") + " / Language", tr("Download a language and switch the app to it"), onOpenLanguage)
+                HorizontalDivider(Modifier.padding(start = 56.dp))
+            }
             NavRow(Icons.Outlined.Map, tr("Offline maps"), tr("Save areas so the stamp map works without signal"), onOpenOfflineMaps)
             HorizontalDivider(Modifier.padding(start = 56.dp))
             NavRow(Icons.Outlined.VerifiedUser, tr("Verify a photo"), tr("Check any image's proof, even one you didn't take"), onOpenVerify)
             HorizontalDivider(Modifier.padding(start = 56.dp))
             NavRow(Icons.Outlined.Info, tr("About & legal"), tr("Privacy, terms, licences, delete app data"), onOpenAboutLegal)
             HorizontalDivider(Modifier.padding(start = 56.dp))
-            NavRow(Icons.Outlined.BugReport, tr("Report a problem"), tr("Email the developer, with device details if you like"), onOpenReport)
+            NavRow(Icons.Outlined.BugReport, tr("Report a problem"), tr("Write to the developer, with device details if you like"), onOpenReport)
             HorizontalDivider(Modifier.padding(start = 56.dp))
             val myThreads by com.geotagcamera.geotagginglocationonphoto.support.ReportThreads.threads.collectAsStateWithLifecycle()
             val unread = myThreads.count { it.unread }

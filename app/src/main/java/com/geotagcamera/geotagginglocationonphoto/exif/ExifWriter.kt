@@ -70,7 +70,7 @@ object ExifWriter {
         // rotation before stamping), so say so explicitly: 0 is not a valid value.
         exif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
         // Local time offset, so DateTimeOriginal isn't ambiguous across time zones.
-        val offset = SimpleDateFormat("XXX", Locale.US).format(capturedAtEpochMs)
+        val offset = SimpleDateFormat("XXX", Locale.US).format(capturedAtEpochMs).replace("Z", "+00:00") // EXIF has no "Z" for UTC
         exif.setAttribute(ExifInterface.TAG_OFFSET_TIME, offset)
         exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, offset)
         // Horizontal accuracy, and the compass direction the camera faced (true north).

@@ -42,16 +42,17 @@ class MapEngine(context: Context) {
      */
     suspend fun thumbnail(latitude: Double, longitude: Double, sizePx: Int = 512, zoom: Double = 16.0): Bitmap? =
         withTimeoutOrNull(SNAPSHOT_TIMEOUT_MS) {
-            val raw = withContext(Dispatchers.Main) { snapshot(latitude, longitude, sizePx, zoom) } ?: return@withTimeoutOrNull null
+            val savedStyle = runCatching { OfflineMaps.savedStyle(appContext, latitude, longitude) }.getOrNull()
+            val raw = withContext(Dispatchers.Main) { snapshot(latitude, longitude, sizePx, zoom, savedStyle) } ?: return@withTimeoutOrNull null
             withContext(Dispatchers.Default) {
                 // Inside a downloaded area the tiles are known to be there; sparse
                 // farmland can look "blank" to the heuristic, so trust the area.
-                if (!OfflineMaps.covers(latitude, longitude) && looksBlank(raw)) { android.util.Log.i(TAG, "snapshot blank (no tiles cached)"); raw.recycle(); null }
+                if (savedStyle == null && looksBlank(raw)) { android.util.Log.i(TAG, "snapshot blank (no tiles cached)"); raw.recycle(); null }
                 else decorate(raw)
             }
         }
 
-    private suspend fun snapshot(lat: Double, lon: Double, sizePx: Int, zoom: Double): Bitmap? {
+    private suspend fun snapshot(lat: Double, lon: Double, sizePx: Int, zoom: Double, savedStyle: String?): Bitmap? {
         ensureInit(appContext)
         // The snapshotter works in dp at a pixel ratio. A small dp canvas drawn at a
         // high ratio keeps the area tight and makes road names and place labels
@@ -59,7 +60,7 @@ class MapEngine(context: Context) {
         val sideDp = THUMB_SIDE_DP
         val ratio = (sizePx / sideDp.toFloat()).coerceAtLeast(1f)
         val options = MapSnapshotter.Options(sideDp, sideDp)
-            .withStyleBuilder(Style.Builder().fromUri(STYLE_URL))
+            .withStyleBuilder(if (savedStyle != null) Style.Builder().fromJson(savedStyle) else Style.Builder().fromUri(STYLE_URL))
             .withPixelRatio(ratio)
             .withCameraPosition(CameraPosition.Builder().target(LatLng(lat, lon)).zoom(zoom).build())
             .withLogo(false)

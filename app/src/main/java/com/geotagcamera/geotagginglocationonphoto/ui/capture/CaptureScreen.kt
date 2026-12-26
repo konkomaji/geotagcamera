@@ -2,6 +2,8 @@ package com.geotagcamera.geotagginglocationonphoto.ui.capture
 
 import androidx.compose.runtime.derivedStateOf
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.ui.common.thumbnailRequest
+import com.geotagcamera.geotagginglocationonphoto.util.AppErrors
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
@@ -472,6 +474,8 @@ private fun CameraContent(
     // Exactly the use cases this screen bound, so rebinding and leaving only
     // ever touch our own (never another Capture entry's).
     val bound = remember { BoundUseCases() }
+    var boundKey by remember { mutableStateOf<List<Any>?>(null) }
+    var modesLens by remember { mutableStateOf<CameraSelector?>(null) }
     val latestFrame by rememberUpdatedState(frameSize)
     // Rebind on a meaningful frame-shape change only, not on every pixel of layout.
     val frameShape = if (frameSize.height > 0) ((frameSize.width * 100f) / frameSize.height).roundToInt() else 0
@@ -497,19 +501,34 @@ private fun CameraContent(
         provider = p
         hasFrontCamera = runCatching { p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false)
 
-        // The phone maker's modes: offered only if this camera stack provides them.
-        val ext = extensionsManager ?: try {
-            context.getExtensionsManager(p).also { extensionsManager = it }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
+        // The layout can settle a second time in the same shape (the mode row appearing); that needs no new binding.
+        val bindKey = listOf(lensFacing, imageCapture, cameraMode, frameShape, displayRotation)
+        val alreadyBound = camera != null && bindKey == boundKey
+
+        /** The phone maker's modes: offered only if this camera stack provides them. */
+        suspend fun loadModes(): ExtensionsManager? {
+            val manager = extensionsManager ?: try {
+                context.getExtensionsManager(p).also { extensionsManager = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            ensureActive()
+            availableModes = listOf(ExtensionMode.NONE) + NATIVE_MODES.filter { mode ->
+                manager != null && runCatching { manager.isExtensionAvailable(lensFacing, mode) }.getOrDefault(false)
+            }
+            modesLens = lensFacing
+            return manager
         }
-        ensureActive()
-        availableModes = listOf(ExtensionMode.NONE) + NATIVE_MODES.filter { mode ->
-            ext != null && runCatching { ext.isExtensionAvailable(lensFacing, mode) }.getOrDefault(false)
+        if (alreadyBound) {
+            // The settling may have interrupted the mode check of the first binding.
+            if (modesLens != lensFacing) loadModes()
+            return@LaunchedEffect
         }
-        if (cameraMode !in availableModes) {
+        // Plain photo mode opens the camera first and asks for the modes after, so the picture comes sooner.
+        val ext = if (cameraMode == ExtensionMode.NONE) null else loadModes()
+        if (cameraMode != ExtensionMode.NONE && cameraMode !in availableModes) {
             cameraMode = ExtensionMode.NONE
             return@LaunchedEffect
         }
@@ -545,6 +564,7 @@ private fun CameraContent(
         }
         result.onSuccess { cam ->
             camera = cam
+            boundKey = bindKey
             hasFlash = cam.cameraInfo.hasFlashUnit()
             exposureIndex = cam.cameraInfo.exposureState.exposureCompensationIndex
             val zs = cam.cameraInfo.zoomState.value
@@ -561,6 +581,7 @@ private fun CameraContent(
                 else -> snackbarHostState.showSnackbar(tr("Couldn't open the camera. Close other camera apps and try again."))
             }
         }
+        if (result.isSuccess && cameraMode == ExtensionMode.NONE) loadModes()
     }
     DisposableEffect(Unit) {
         onDispose { provider?.let { bound.unbindFrom(it) } }
@@ -580,8 +601,9 @@ private fun CameraContent(
     LaunchedEffect(uiState) {
         val state = uiState
         if (state is CaptureUiState.Error) {
+            // Shown by the notices collector: acknowledging restarts this effect, which would close a snackbar opened here.
+            viewModel.notice(state.message)
             viewModel.acknowledgeMessage()
-            snackbarHostState.showSnackbar(state.message)
         }
     }
 
@@ -961,12 +983,9 @@ private fun CameraContent(
             )
         }
 
-        val awaiting = uiState as? CaptureUiState.AwaitingSignature
-        if (awaiting != null) {
+        if (uiState == CaptureUiState.AwaitingSignature) {
             SignatureCaptureDialog(
-                required = awaiting.required,
                 onConfirm = { bitmap -> viewModel.submitSignature(bitmap) },
-                onSkip = { viewModel.submitSignature(null) },
                 onDiscard = { viewModel.cancelSignature() }
             )
         }
@@ -980,7 +999,7 @@ private fun CameraContent(
                 text = {
                     Column {
                         Text(
-                            if (waiting.timedOut) tr("The photo is kept. Move to open sky and keep waiting, or discard it.")
+                            if (waiting.timedOut) tr("The photo is kept. Move to open sky and keep waiting, or discard it. If the location comes this late, the photo is saved without a signature.")
                             else tr("Your photo is safe. It will be stamped and saved as soon as your location is found.")
                         )
                         if (!waiting.timedOut) {
@@ -1355,12 +1374,19 @@ private fun GlassTextButton(text: String, description: String, onClick: () -> Un
     }
 }
 
+/** Less accurate than this, the location chip warns instead of saying "locked". */
+private const val ROUGH_LOCATION_M = 100
+
 @Composable
 private fun LocationChip(state: LocationChipState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (dot, label) = when (state) {
         is LocationChipState.Locating -> AccentPending to tr("Locating…")
-        is LocationChipState.Locked -> AccentVerified to
-            (tr("Location locked") + (state.accuracyMeters?.let { " · ±${it.toInt()} m" } ?: ""))
+        is LocationChipState.Locked -> {
+            // Wi-Fi, cell towers or approximate permission: kilometres off is possible, so don't call it locked.
+            val rough = (state.accuracyMeters ?: 0) > ROUGH_LOCATION_M
+            (if (rough) AccentPending else AccentVerified) to
+                ((if (rough) tr("Rough location") else tr("Location locked")) + (state.accuracyMeters?.let { " · ±$it m" } ?: ""))
+        }
         is LocationChipState.Unavailable -> AccentTamper to tr("No GPS fix")
         is LocationChipState.PermissionDenied -> AccentTamper to tr("Location off · Tap to allow")
     }
@@ -1524,6 +1550,7 @@ private fun modeLabel(mode: Int): String = when (mode) {
 
 @Composable
 private fun ThumbnailControl(lastCaptureUri: String?, onClick: () -> Unit, rotation: Modifier = Modifier) {
+    val context = LocalContext.current
     val press = remember { MutableInteractionSource() }
     val pressScale = rememberPressScale(press)
     Box(
@@ -1538,7 +1565,7 @@ private fun ThumbnailControl(lastCaptureUri: String?, onClick: () -> Unit, rotat
     ) {
         if (lastCaptureUri != null) {
             AsyncImage(
-                model = lastCaptureUri,
+                model = remember(lastCaptureUri) { thumbnailRequest(context, lastCaptureUri) },
                 contentDescription = tr("Last photo"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -1979,7 +2006,8 @@ private fun shareImage(context: Context, uriString: String) {
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, tr("Share photo")))
+    runCatching { context.startActivity(Intent.createChooser(intent, tr("Share photo"))) }
+        .onFailure { AppErrors.report(tr("Couldn't open sharing. Try again.")) }
 }
 
 /**

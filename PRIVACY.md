@@ -37,7 +37,7 @@ Nothing is sent to the developer unless you send a problem report. The only netw
 
 The map on the stamp is drawn on your phone from OpenStreetMap vector tiles downloaded from **OpenFreeMap** (no account, no API key). Each request names a tile by its x, y and zoom numbers. Those correspond to an area a few kilometres across around your location, so OpenFreeMap can work out roughly where you are, and it also sees your IP address. See [openfreemap.org](https://openfreemap.org/).
 
-Tiles are cached on your phone (up to about 150 MB), so the same place isn't downloaded twice. Areas you save under Settings, Offline maps are downloaded in one go and kept until you delete them. Turn the map off in Settings, Stamp fields to stop all map requests.
+Tiles are cached on your phone (up to about 150 MB), so the same place isn't downloaded twice. Areas you save under Settings, Offline maps are downloaded in one go and kept until you delete them. Turn the map off in Settings, Stamp fields to stop the requests for the stamp. Photo map, Offline maps and the overview map in PDF reports also load tiles, only when you use them.
 
 ### Weather (off by default)
 
@@ -49,7 +49,7 @@ To turn coordinates into an address, the app uses the geocoder built into your p
 
 ### Location
 
-The GitHub and F-Droid version gets your location from Android's own location services (GPS, and the phone's network location or fused provider where available) and does not use Google Play services. The Google Play version uses the fused location provider in Google Play services, which Google runs under its own privacy policy. Depending on your phone's location settings, the system may use Wi-Fi and mobile network information to improve accuracy. That is controlled by your phone's settings, not by this app. GeoTag Camera only receives location updates while the camera screen is open and visible. It stops as soon as you leave the camera screen or the app, and it never uses location in the background.
+The GitHub and F-Droid version gets your location from Android's own location services (GPS, and the phone's network location or fused provider where available) and does not use Google Play services. The Google Play version uses the fused location provider in Google Play services, which Google runs under its own privacy policy. Depending on your phone's location settings, the system may use Wi-Fi and mobile network information to improve accuracy. That is controlled by your phone's settings, not by this app. GeoTag Camera receives location updates while the camera screen is open and visible, and stops as soon as you leave it. It also asks for your position once while the app starts, so the first photo is ready sooner, and once when you open Offline maps, to offer the area around you. It never uses location in the background.
 
 ### When you share a photo
 
@@ -108,15 +108,15 @@ The GitHub and F-Droid versions contain no analytics code at all.
 - No automatic crash reporting. Crash details are only sent if you choose to send them.
 - No account or sign-in.
 - No selling of data, and nothing is shared for advertising.
-- No background location. Location is only used while the camera screen is visible.
+- No background location. Location is only used while the app is open (see Location above).
 
 ## Permissions
 
 - **Camera:** to take photos.
-- **Location:** to stamp and tag photos with where they were taken, only while the camera screen is visible.
+- **Location:** to stamp and tag photos with where they were taken, and to offer the area around you in Offline maps. Only while the app is open.
 - **Internet and network state:** for the stamp map, offline map downloads, the optional weather feature and problem reports you send (and the Android geocoder, which may use it on its own). In the Google Play version also for usage statistics, if you agreed. Network state is used to warn you before a large download on mobile data.
 - **Advertising ID (Google Play version only):** used only if you turn on approximate demographics, so Google can estimate them. Never used for ads.
-- **Photo location:** so Verify can read the GPS data inside a photo you pick and check it against the signature. Without it Android hides that data from the app.
+- **Photo location:** so Verify and Import photos can read the GPS data inside a photo you pick and check it against the signature. Without it Android hides that data from the app.
 - **Notifications (Android 13 and newer):** only to tell you the developer answered a report you sent. Asked only after you send one.
 - **Run in the background and after a restart:** added by Android's WorkManager library, used only for the answer check described under Problem reports, and only while a conversation is open.
 - **Folder access (optional):** if you choose a folder in Settings to copy photos to, Android gives the app access to that one folder only.

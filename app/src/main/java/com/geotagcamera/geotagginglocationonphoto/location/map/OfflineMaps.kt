@@ -2,14 +2,19 @@ package com.geotagcamera.geotagginglocationonphoto.location.map
 
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import com.geotagcamera.geotagginglocationonphoto.support.AppLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -18,6 +23,9 @@ import org.maplibre.android.offline.OfflineRegion
 import org.maplibre.android.offline.OfflineRegionError
 import org.maplibre.android.offline.OfflineRegionStatus
 import org.maplibre.android.offline.OfflineTilePyramidRegionDefinition
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.InflaterInputStream
 import kotlin.coroutines.resume
 import kotlin.math.cos
 import kotlin.math.pow
@@ -60,21 +68,34 @@ object OfflineMaps {
 
     private val regions = mutableMapOf<Long, OfflineRegion>()
     private var loaded = false
+    private val loading = Mutex()
+    /** Map styles tied to the tiles an area really holds, by area id (see [savedStyle]). */
+    private val styles = ConcurrentHashMap<Long, String>()
+
+    /** False until this phone has loaded any map: then there are no saved areas either. */
+    fun hasDatabase(context: Context): Boolean = database(context).exists()
+    private fun database(context: Context) = File(context.filesDir, "mbgl-offline.db")
+
+    /** Areas the user paused: they stay paused after a restart. */
+    private fun paused(context: Context) = context.getSharedPreferences("offline_maps", Context.MODE_PRIVATE)
 
     /** Loads the saved list once and resumes any download that was cut off. */
-    suspend fun load(context: Context) = withContext(Dispatchers.Main) {
-        if (loaded) return@withContext
+    suspend fun load(context: Context) = withContext(Dispatchers.Main) { loading.withLock {
+        if (loaded) return@withLock
         MapEngine.ensureInit(context)
         val list = suspendCancellableCoroutine<Array<OfflineRegion>?> { cont ->
             OfflineManager.getInstance(context).listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
                 override fun onList(offlineRegions: Array<OfflineRegion>?) { if (cont.isActive) cont.resume(offlineRegions ?: emptyArray()) }
                 override fun onError(error: String) { if (cont.isActive) cont.resume(null) }
             })
-        } ?: return@withContext
-        loaded = true
-        _areas.value = list.mapNotNull { region -> parse(region)?.also { regions[region.id] = region } }
-        list.forEach { region -> observe(region); refreshStatus(region) }
-    }
+        } ?: return@withLock
+        // A caller that gives up halfway must not leave the areas half known until the next start.
+        withContext(NonCancellable) {
+            loaded = true
+            _areas.value = list.mapNotNull { region -> parse(region)?.also { regions[region.id] = region } }
+            list.forEach { region -> observe(region); refreshStatus(context, region) }
+        }
+    } }
 
     /**
      * Starts downloading a circle around the point. Returns an error message, or null on success.
@@ -116,12 +137,14 @@ object OfflineMaps {
             null
         }
 
-    suspend fun pause(id: Long) = withContext(Dispatchers.Main) {
+    suspend fun pause(context: Context, id: Long) = withContext(Dispatchers.Main) {
+        paused(context).edit().putBoolean("paused_$id", true).apply()
         regions[id]?.setDownloadState(OfflineRegion.STATE_INACTIVE)
         patch(id) { it.copy(downloading = false) }
     }
 
-    suspend fun resume(id: Long) = withContext(Dispatchers.Main) {
+    suspend fun resume(context: Context, id: Long) = withContext(Dispatchers.Main) {
+        paused(context).edit().remove("paused_$id").apply()
         regions[id]?.setDownloadState(OfflineRegion.STATE_ACTIVE)
         patch(id) { it.copy(downloading = true, error = null) }
     }
@@ -138,6 +161,7 @@ object OfflineMaps {
         }
         if (ok) {
             regions.remove(id)
+            styles.remove(id)
             _areas.update { list -> list.filterNot { it.id == id } }
         }
         ok
@@ -145,18 +169,74 @@ object OfflineMaps {
 
     /**
      * Deletes every saved area ("Delete all app data"). Loads the list first, so
-     * areas from earlier sessions go too. True when all of them were removed.
+     * areas from earlier sessions go too, then the map tiles kept from normal use:
+     * they show where the phone has been. True when all of it was removed.
      */
     suspend fun deleteAll(context: Context): Boolean {
+        if (!hasDatabase(context)) return true
         runCatching { load(context) }
-        var ok = true
+        var ok = loaded
         for (id in _areas.value.map { it.id }) if (!delete(id)) ok = false
-        return ok
+        paused(context).edit().clear().apply()
+        val cleared = withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine<Boolean> { cont ->
+                OfflineManager.getInstance(context).clearAmbientCache(object : OfflineManager.FileSourceCallback {
+                    override fun onSuccess() { if (cont.isActive) cont.resume(true) }
+                    override fun onError(message: String) { if (cont.isActive) cont.resume(false) }
+                })
+            }
+        }
+        return ok && cleared
     }
 
-    /** True when a saved, fully downloaded area covers the point. */
-    fun covers(latitude: Double, longitude: Double): Boolean = _areas.value.any { area ->
-        area.complete && distanceKm(area.latitude, area.longitude, latitude, longitude) <= area.radiusKm
+    /**
+     * The map style for a point inside a fully downloaded area, or null.
+     *
+     * The map server puts its release date in every tile address. After a new release the normal
+     * style asks for the new addresses, and a saved area, stored under the old ones, is never
+     * found again. This style names the addresses the area was saved with, so it always matches.
+     */
+    suspend fun savedStyle(context: Context, latitude: Double, longitude: Double): String? {
+        if (!hasDatabase(context)) return null
+        load(context)
+        val area = _areas.value.firstOrNull {
+            it.complete && distanceKm(it.latitude, it.longitude, latitude, longitude) <= it.radiusKm
+        } ?: return null
+        styles[area.id]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            runCatching { readSavedStyle(database(context), area.id) }
+                .onFailure { AppLog.w(TAG, "saved area style unreadable: ${it.javaClass.simpleName}") }
+                .getOrNull()
+        }?.also { styles[area.id] = it }
+    }
+
+    /** Reads MapLibre's own database (its schema 6). Read-only, and never "repaired": Android's default handler deletes a damaged file. */
+    private fun readSavedStyle(file: File, regionId: Long): String? =
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS) { }.use { db ->
+            val template = db.rawQuery(
+                "SELECT t.url_template FROM region_tiles r JOIN tiles t ON t.id = r.tile_id " +
+                    "WHERE r.region_id = ? AND t.url_template LIKE '%.pbf%' GROUP BY t.url_template ORDER BY COUNT(*) DESC LIMIT 1",
+                arrayOf(regionId.toString())
+            ).use { if (it.moveToFirst()) it.getString(0) else null } ?: return null
+            val style = db.rawQuery("SELECT data, compressed FROM resources WHERE url = ?", arrayOf(MapEngine.STYLE_URL)).use {
+                if (!it.moveToFirst() || it.isNull(0)) return null
+                val data = it.getBlob(0)
+                if (it.getInt(1) != 0) InflaterInputStream(data.inputStream()).use { s -> s.readBytes() } else data
+            }
+            pinStyle(String(style, Charsets.UTF_8), template)
+        }
+
+    /** [style] with its vector map taken from [template] instead of the server's current release. */
+    internal fun pinStyle(style: String, template: String): String {
+        val root = JSONObject(style)
+        val sources = root.getJSONObject("sources")
+        for (name in sources.keys().asSequence().toList()) {
+            val source = sources.getJSONObject(name)
+            if (source.optString("type") != "vector") continue
+            source.remove("url")
+            source.put("tiles", JSONArray().put(template)).put("minzoom", 0).put("maxzoom", MAX_ZOOM.toInt())
+        }
+        return root.toString()
     }
 
     /**
@@ -198,19 +278,19 @@ object OfflineMaps {
         })
     }
 
-    private fun refreshStatus(region: OfflineRegion) {
-        region.getStatus(object : OfflineRegion.OfflineRegionStatusCallback {
-            override fun onStatus(status: OfflineRegionStatus?) {
-                if (status == null) return
-                patch(region.id) { apply(it, status) }
-                // Resume an interrupted download (app was closed mid-way).
-                if (!status.isComplete && status.completedResourceCount > 0) {
-                    region.setDownloadState(OfflineRegion.STATE_ACTIVE)
-                    patch(region.id) { it.copy(downloading = true) }
-                }
-            }
-            override fun onError(error: String?) = Unit
-        })
+    private suspend fun refreshStatus(context: Context, region: OfflineRegion) {
+        val status = suspendCancellableCoroutine<OfflineRegionStatus?> { cont ->
+            region.getStatus(object : OfflineRegion.OfflineRegionStatusCallback {
+                override fun onStatus(status: OfflineRegionStatus?) { if (cont.isActive) cont.resume(status) }
+                override fun onError(error: String?) { if (cont.isActive) cont.resume(null) }
+            })
+        } ?: return
+        patch(region.id) { apply(it, status) }
+        // Resume an interrupted download (app was closed mid-way), but not one the user paused.
+        if (!status.isComplete && status.completedResourceCount > 0 && !paused(context).getBoolean("paused_${region.id}", false)) {
+            region.setDownloadState(OfflineRegion.STATE_ACTIVE)
+            patch(region.id) { it.copy(downloading = true) }
+        }
     }
 
     /** MapLibre's raw error strings mean nothing to a user; the raw text goes to [AppLog]. */

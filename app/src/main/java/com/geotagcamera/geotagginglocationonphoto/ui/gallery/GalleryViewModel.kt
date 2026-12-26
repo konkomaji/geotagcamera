@@ -21,6 +21,7 @@ import com.geotagcamera.geotagginglocationonphoto.data.AppDatabase
 import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
 import com.geotagcamera.geotagginglocationonphoto.data.ProjectWithCount
 import com.geotagcamera.geotagginglocationonphoto.data.VerificationCacheEntity
+import com.geotagcamera.geotagginglocationonphoto.security.PhotoIntegrity
 import com.geotagcamera.geotagginglocationonphoto.security.PhotoVerification
 import com.geotagcamera.geotagginglocationonphoto.security.VerificationOutcome
 import com.geotagcamera.geotagginglocationonphoto.storage.MediaStoreImageSaver
@@ -29,6 +30,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -37,7 +39,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,7 +106,7 @@ class GalleryViewModel(
                     file.writeText(text, Charsets.UTF_8)
                     ExportState.Ready(file, format.mimeType, "$title (${format.label})")
                 }
-            }.getOrElse { ExportState.Failed(tr("Couldn't write the export. Check free storage and try again.")) }
+            }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; ExportState.Failed(tr("Couldn't write the export. Check free storage and try again.")) }
         }
     }
 
@@ -122,7 +123,7 @@ class GalleryViewModel(
                         title = title, subtitle = tr("Site photo report"), organisation = organisation, photos = photos
                     ),
                     file
-                ) { done, total -> _export.value = ExportState.Working(tr("Building report"), done, total) }
+                ) { done, total -> ensureActive(); _export.value = ExportState.Working(tr("Building report"), done, total) }
                 ExportState.Ready(file, "application/pdf", tr("{0} (PDF report)", title))
             }.getOrElse { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -164,7 +165,10 @@ class GalleryViewModel(
 
     fun renameProject(id: Long, name: String) {
         val clean = name.trim().take(80)
-        if (clean.isNotEmpty()) viewModelScope.launchSafely(tag = "Gallery") { projectDao.rename(id, clean) }
+        if (clean.isNotEmpty()) viewModelScope.launchSafely(tag = "Gallery") {
+            if (projectDao.countWithName(clean, exceptId = id) > 0) _message.value = tr("A project with that name already exists.")
+            else projectDao.rename(id, clean)
+        }
     }
 
     fun setArchived(id: Long, archived: Boolean) { viewModelScope.launchSafely(tag = "Gallery") { projectDao.setArchived(id, archived) } }
@@ -235,6 +239,7 @@ class GalleryViewModel(
         // Last known statuses first, in one update, so badges show without touching a file.
         viewModelScope.launchSafely(tag = "Gallery") {
             cacheDao.pruneOrphans()
+            cacheDao.forgetImported()
             val cached = cacheDao.getAll().mapNotNull { row ->
                 runCatching { TileStatus.valueOf(row.status) }.getOrNull()?.let { row.photoId to it }
             }.toMap()
@@ -258,6 +263,10 @@ class GalleryViewModel(
             visibleIds.debounce(150).collectLatest { ids -> checkAround(ids) }
         }
     }
+
+    /** Asked again while null: the key is only made when the first photo is signed. */
+    @Volatile private var deviceKey: String? = null
+        get() = field ?: PhotoIntegrity.devicePublicKeyBase64OrNull().also { field = it }
 
     private suspend fun checkAround(ids: List<Long>) {
         val list = shown.value?.photos ?: return
@@ -286,10 +295,9 @@ class GalleryViewModel(
         val uri = Uri.parse(photo.filePath)
         val probe = PhotoFileProbe.probe(context, uri)
         if (probe == FileProbe.Missing) {
-            // Deleted from the system gallery: drop the stale index row.
+            // Deleted elsewhere, or only out of reach: an SD card taken out, a cloud file while offline.
+            // The entry holds the project and notes, so only the user removes it (photo page, "Remove from gallery").
             checked += photo.id
-            photoDao.deleteByIds(listOf(photo.id))
-            cacheDao.deleteByIds(listOf(photo.id))
             results.send(photo.id to null)
             return@withContext
         }
@@ -306,15 +314,17 @@ class GalleryViewModel(
         }
         val outcome = PhotoVerification.verifyUri(context, uri)
         val status = when (outcome) {
-            is VerificationOutcome.Untampered -> TileStatus.VERIFIED
+            // The badge means "signed by this phone"; another key proves nothing on its own (the photo page explains).
+            is VerificationOutcome.Untampered ->
+                if (outcome.payload.publicKeyBase64.trim() == deviceKey?.trim()) TileStatus.VERIFIED else TileStatus.UNKNOWN
             is VerificationOutcome.Edited -> TileStatus.TAMPERED
             is VerificationOutcome.MetadataUnavailable -> TileStatus.UNKNOWN
             is VerificationOutcome.NoProof -> TileStatus.UNSIGNED
             is VerificationOutcome.Unreadable -> TileStatus.UNKNOWN
         }
         checked += photo.id
-        // An unreadable file may be a transient error, and hidden GPS may become readable; don't remember those.
-        if (stamp != null && outcome !is VerificationOutcome.Unreadable && outcome !is VerificationOutcome.MetadataUnavailable) {
+        // Unknown can change (a transient error, GPS that becomes readable, a key store that answers): don't remember it.
+        if (stamp != null && status != TileStatus.UNKNOWN) {
             cacheDao.upsert(listOf(VerificationCacheEntity(photo.id, stamp.size, stamp.lastModified, status.name, System.currentTimeMillis())))
         }
         results.send(photo.id to status)

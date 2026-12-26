@@ -69,7 +69,7 @@ function data_salt(string $data): string {
 function client_key(string $salt): string {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
     if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-        $ip = implode(':', array_slice(explode(':', inet_ntop(inet_pton($ip))), 0, 4)) . '::/64';
+        $ip = bin2hex(str_starts_with($b = inet_pton($ip), str_repeat("\0", 10) . "\xff\xff") ? $b : substr($b, 0, 8));
     }
     return substr(hash('sha256', $salt . $ip), 0, 24);
 }

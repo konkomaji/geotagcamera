@@ -10,7 +10,7 @@ import org.junit.Test
 
 class BuildStampSpecTest {
     private val fix = LocationFix(22.5726, 88.3639, 11.4, 4.6f, 135f, 0L)
-    private val address = AddressParts("Kolkata, West Bengal", "BBD Bagh, Kolkata, 700001", "India", "IN", fromCache = false)
+    private val address = AddressParts("Kolkata, West Bengal", "BBD Bagh, Kolkata, 700001", "IN", fromCache = false)
     private val t = 1_790_000_000_000L
     private val plusCodeShape = Regex("^[23456789CFGHJMPQRVWX]{8}\\+[23456789CFGHJMPQRVWX]{2}$")
 
@@ -43,7 +43,15 @@ class BuildStampSpecTest {
         assertNull(s.gmtOffsetText)
         assertNull(s.countryCode)
         assertTrue(s.chips.isEmpty())
-        assertFalse(s.hasFooterRow)
+    }
+
+    @Test
+    fun `place can be hidden while coordinates stay`() {
+        val s = spec(StampFields(showPlace = false, showAddress = false))
+        assertNull(s.placeName)
+        assertNull(s.countryCode)
+        assertNull(s.addressLine)
+        assertEquals("Lat\u00A022.572600°  Long\u00A088.363900°", s.coordinatesText)
     }
 
     @Test
@@ -76,7 +84,7 @@ class BuildStampSpecTest {
     }
 
     @Test
-    fun `map is off by default`() {
+    fun `map is on by default`() {
         assertTrue(StampFields().showMap)
     }
 

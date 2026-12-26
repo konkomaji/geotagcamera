@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -40,6 +39,8 @@ import com.geotagcamera.geotagginglocationonphoto.ui.onboarding.OnboardingPrefer
 import com.geotagcamera.geotagginglocationonphoto.ui.permissions.hasCapturePermissions
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.GeoTagChromeTheme
 import kotlinx.coroutines.Dispatchers
+import androidx.camera.lifecycle.ProcessCameraProvider
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,8 +64,10 @@ fun LaunchScreen(onNavigateToOnboarding: () -> Unit, onNavigateToCapture: () -> 
         // Fire-and-forget GPS warm; harmless (null) if location isn't granted yet.
         if (hasCapturePermissions(context)) {
             launch(Dispatchers.Default) { runCatching { LocationProvider(context).getFreshFix() } }
+            // The camera library starts now, so the first picture is not held up by it.
+            runCatching { ProcessCameraProvider.getInstance(context) }
         }
-        val hasCompleted = withContext(Dispatchers.IO) { OnboardingPreferences(context).hasCompletedOnboarding.first() }
+        val hasCompleted = withContext(Dispatchers.IO) { OnboardingPreferences(context).hasCompletedOnboarding.catch { emit(true) }.first() }
         kotlinx.coroutines.delay(700)
         if (hasCompleted) onNavigateToCapture() else onNavigateToOnboarding()
     }

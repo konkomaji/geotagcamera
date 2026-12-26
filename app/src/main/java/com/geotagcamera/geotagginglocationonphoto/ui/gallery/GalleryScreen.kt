@@ -7,6 +7,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.util.AppErrors
 import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -99,7 +100,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
-import com.geotagcamera.geotagginglocationonphoto.ui.common.rememberPhotoPicker
+import com.geotagcamera.geotagginglocationonphoto.ui.common.tellNoPicker
+import com.geotagcamera.geotagginglocationonphoto.ui.common.tryLaunch
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.ProofColors
 
 
@@ -131,7 +133,10 @@ fun GalleryScreen(
     LaunchedEffect(galleryMessage) { galleryMessage?.let { snackbar.showSnackbar(it); viewModel.messageShown() } }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> viewModel.importPhotos(uris) }
     // Without it Android hides the GPS in the picked photos. A "no" still imports: the proof carries the location.
-    val importAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { importLauncher.launch(arrayOf("image/jpeg")) }
+    val importAccess = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        // Document picker only: access to photos from any other picker ends with this session.
+        if (!importLauncher.tryLaunch(arrayOf("image/jpeg"))) tellNoPicker(context)
+    }
     val orgLabel by androidx.compose.runtime.produceState<String?>(null) {
         value = com.geotagcamera.geotagginglocationonphoto.stamp.StampPreferences(context).fields
             .first().orgLabel.ifBlank { null }
@@ -313,7 +318,7 @@ fun GalleryScreen(
             onDismissRequest = { confirmDelete = false },
             icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
             title = { Text(if (count == 1) tr("Delete this photo?") else trn(count, "Delete {0} photo?", "Delete {0} photos?")) },
-            text = { Text(tr("They will be removed from this device's gallery as well. This can't be undone.")) },
+            text = { Text(tr("They will be removed from this device's gallery as well. This can't be undone. Imported photos only leave this list; their files stay.")) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(photos.orEmpty().filter { it.id in selected })
@@ -551,5 +556,7 @@ private fun shareMultiple(context: Context, uriStrings: List<String>) {
     intent.clipData = ClipData.newRawUri(null, Uri.parse(uriStrings.first())).apply {
         uriStrings.drop(1).forEach { addItem(ClipData.Item(Uri.parse(it))) }
     }
-    context.startActivity(Intent.createChooser(intent, tr("Share photos")))
+    // Too many photos at once, or an imported one whose access is gone, makes Android refuse.
+    runCatching { context.startActivity(Intent.createChooser(intent, tr("Share photos"))) }
+        .onFailure { AppErrors.report(tr("Couldn't share these photos. Try fewer at once.")) }
 }

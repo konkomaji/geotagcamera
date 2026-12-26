@@ -38,8 +38,6 @@ object XmpWriter {
         file.writeBytes(embed(file.readBytes(), proofJson, level))
     }
 
-    fun read(file: File): String? = extract(file.readBytes())
-
     /** Returns [jpeg] with an XMP APP1 segment carrying [proofJson] inserted; input unchanged if it isn't a JPEG. */
     fun embed(jpeg: ByteArray, proofJson: String?, level: Level? = null): ByteArray {
         if (jpeg.size < 2 || u(jpeg[0]) != 0xFF || u(jpeg[1]) != 0xD8) return jpeg
