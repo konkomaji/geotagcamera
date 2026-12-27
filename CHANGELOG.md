@@ -21,7 +21,7 @@ Installs over 1.4.x and keeps your photos, projects and settings.
 
 ### Changed
 - **New PDF report layout**: result counts and a full index table on the cover, equal photo cards with a fixed place for the check result, and long notes printed in full at the end. Text no longer runs into the next photo. The cover carries the app's name and a report ID; the same photos always give the same ID.
-- **File names say what is inside**: reports and location exports are named after the project, the dates and the number of photos; saved photos also carry the project's name, and copies end in "imported" or "with_note".
+- **File names say what is inside**: reports and location exports are named after the project, the dates and the number of photos; saved photos also carry the project's name, and copies are marked "imported" or "with_note".
 - The gallery uses Android's own thumbnails and lets the database filter, so it reads far less while you scroll.
 - The map engine no longer loads while the app is starting, and a compass change redraws only the stamp.
 - The app no longer asks at the start for access to the location in your photos. Verify and Import photos ask when they need it.

@@ -114,7 +114,9 @@ class ExistingPhotoStamper(private val context: Context) {
 
         // Cancel must not leave a saved copy that the list doesn't know about.
         return withContext(NonCancellable) {
-            val name = ReviewFilename.generate(address?.place.takeIf { fields.showPlace }, takenAt, projectId?.let { db.projectDao().nameOf(it) }, "imported")
+            // The code keeps a burst apart: Android refuses a name after about 32 numbered copies of it.
+            val suffix = "imported_" + source.removePrefix(SOURCE_PREFIX).take(6)
+            val name = ReviewFilename.generate(address?.place.takeIf { fields.showPlace }, takenAt, projectId?.let { db.projectDao().nameOf(it) }, suffix)
             val saved = MediaStoreImageSaver.save(context, file, name) ?: return@withContext Outcome.FAILED
             db.photoDao().insert(
                 PhotoEntity(

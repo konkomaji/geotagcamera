@@ -34,16 +34,16 @@ object MediaStoreImageSaver {
         val wrote = runCatching {
             resolver.openOutputStream(uri)?.use { out -> sourceFile.inputStream().use { it.copyTo(out) } }
                 ?: error("no output stream")
+            // Publishing can fail too (no free name left): the hidden file must not stay behind.
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
         }.isSuccess
 
         if (!wrote) {
             resolver.delete(uri, null, null)
             return null
         }
-
-        values.clear()
-        values.put(MediaStore.Images.Media.IS_PENDING, 0)
-        resolver.update(uri, values, null, null)
         return uri
     }
 
