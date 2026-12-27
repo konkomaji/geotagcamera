@@ -48,4 +48,7 @@ interface ProjectDao {
         ungroupPhotos(id)
         deleteRow(id)
     }
+
+    @Query("SELECT name FROM projects WHERE id = :id")
+    suspend fun nameOf(id: Long): String?
 }

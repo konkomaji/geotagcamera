@@ -748,7 +748,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         if (proof != null || capture.tilt != null) XmpWriter.write(file, proof, capture.tilt?.let { XmpWriter.Level(it.rollDegrees, it.pitchDegrees) })
         if (proof == null && !fix.isMock && !tooLate) _notices.tryEmit(tr("Saved without a signature: this phone's secure key store isn't working. The photo can't be verified later."))
 
-        val filename = ReviewFilename.generate(geocode?.place.takeIf { fields.showPlace }, capturedAtEpochMs)
+        val filename = ReviewFilename.generate(geocode?.place.takeIf { fields.showPlace }, capturedAtEpochMs, capture.projectId?.let { projectDao.nameOf(it) })
         val sizeBytes = file.length()
         val uri = MediaStoreImageSaver.save(context, file, filename) ?: return null
         capturePreferences.copyFolder.first()?.let { folder ->

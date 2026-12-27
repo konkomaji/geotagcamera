@@ -103,7 +103,9 @@ class GalleryViewModel(
                     val context = getApplication<Application>()
                     val names = projects.value.associate { it.id to it.name }
                     val text = com.geotagcamera.geotagginglocationonphoto.export.PhotoExport.render(format, photos.sortedBy { it.capturedAtEpochMs }, names, title)
-                    val file = com.geotagcamera.geotagginglocationonphoto.export.ExportFiles.newFile(context, title, format.extension)
+                    val file = com.geotagcamera.geotagginglocationonphoto.export.ExportFiles.newFile(
+                        context, com.geotagcamera.geotagginglocationonphoto.export.ExportFiles.describe(title, "locations", photos.map { it.capturedAtEpochMs }), format.extension
+                    )
                     file.writeText(text, Charsets.UTF_8)
                     ExportState.Ready(file, format.mimeType, "$title (${format.label})")
                 }
@@ -118,7 +120,9 @@ class GalleryViewModel(
         exportJob = viewModelScope.launchSafely(tag = "Gallery") {
             _export.value = runCatching {
                 val context = getApplication<Application>()
-                val file = com.geotagcamera.geotagginglocationonphoto.export.ExportFiles.newFile(context, title, "pdf")
+                val file = com.geotagcamera.geotagginglocationonphoto.export.ExportFiles.newFile(
+                    context, com.geotagcamera.geotagginglocationonphoto.export.ExportFiles.describe(title, "photo-report", photos.map { it.capturedAtEpochMs }), "pdf"
+                )
                 com.geotagcamera.geotagginglocationonphoto.export.ProjectReport(context).build(
                     com.geotagcamera.geotagginglocationonphoto.export.ProjectReport.Input(
                         title = title, subtitle = tr("Site photo report"), organisation = organisation, photos = photos

@@ -309,7 +309,7 @@ fun GalleryScreen(
             onDismissRequest = viewModel::skipForeignPhotos,
             icon = { Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null) },
             title = { Text(trn(foreign.size, "Stamp {0} photo from another camera app?", "Stamp {0} photos from other camera apps?")) },
-            text = { Text(tr("The app makes a stamped copy with the location and date saved in the photo. Your original stays as it is. The copy is not signed, because this app did not take the photo.")) },
+            text = { Text(tr("The app makes a stamped copy with the location and date saved in the photo. Your original stays as it is. The stamp says where the copy was imported from and that it is not verified, because this app did not take the photo.")) },
             confirmButton = { TextButton(onClick = viewModel::stampForeignPhotos) { Text(tr("Make stamped copies")) } },
             dismissButton = { TextButton(onClick = viewModel::skipForeignPhotos) { Text(tr("Skip")) } }
         )

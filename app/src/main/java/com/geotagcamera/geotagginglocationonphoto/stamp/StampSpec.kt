@@ -47,7 +47,9 @@ data class StampSpec(
     /** The field worker's drawn signature, shown in the Bar's right column. */
     val signature: ImageBitmap? = null,
     /** Capture note and/or the fixed custom text, as one line. */
-    val noteLine: String? = null
+    val noteLine: String? = null,
+    /** "Imported from ... · not verified" on photos this app did not take. No setting hides it. */
+    val importedLine: String? = null
 ) {
 }
 
@@ -67,7 +69,8 @@ fun buildStampSpec(
     hasSignature: Boolean,
     weatherChipText: String? = null,
     signature: Bitmap? = null,
-    note: String? = null
+    note: String? = null,
+    importedFrom: String? = null
 ): StampSpec {
     val countryCode = if (fields.showCountry && fields.showPlace) { // the chip sits beside the place
         addressParts?.countryCode?.let { code ->
@@ -122,13 +125,15 @@ fun buildStampSpec(
         orgLabel = if (fields.showOrgLabel) fields.orgLabel else null,
         orgLogo = if (fields.showOrgLogo) orgLogo?.asImageBitmap() else null,
         showSignedMark = fields.showSignatureField && (hasSignature || signature != null),
-        showBrandMark = fields.showBrandMark,
+        // The app's name must not vouch for a photo it did not take.
+        showBrandMark = fields.showBrandMark && importedFrom == null,
         mapTile = if (fields.showMap) mapTile?.asImageBitmap() else null,
         signature = signature?.asImageBitmap(),
         noteLine = listOfNotNull(
             note?.trim()?.takeIf { it.isNotEmpty() },
             fields.customText.trim().takeIf { fields.showCustomText && it.isNotEmpty() }
-        ).joinToString("  ·  ").ifEmpty { null }
+        ).joinToString("  ·  ").ifEmpty { null },
+        importedLine = importedFrom?.let { tr("Imported from {0} · not verified", it) }
     )
 }
 

@@ -54,9 +54,10 @@ object StampRenderer {
         hasSignature: Boolean = false,
         weatherChipText: String? = null,
         signature: Bitmap? = null,
-        note: String? = null
+        note: String? = null,
+        importedFrom: String? = null
     ): Bitmap {
-        val spec = buildStampSpec(fix, addressParts, capturedAtEpochMs, fields, mapTile, orgLogo, hasSignature, weatherChipText, signature, note)
+        val spec = buildStampSpec(fix, addressParts, capturedAtEpochMs, fields, mapTile, orgLogo, hasSignature, weatherChipText, signature, note, importedFrom)
 
         // Draw in place when we can: a full-resolution copy is tens of MB, and
         // the caller already owns [source]. Returns [source] itself in that case.

@@ -100,7 +100,7 @@ class MapEngine(context: Context) {
                     val bounds = org.maplibre.android.geometry.LatLngBounds.Builder().apply {
                         points.forEach { include(LatLng(it.first, it.second)) }
                     }.build()
-                    val pad = (minOf(wDp, hDp) * 0.12f).toInt()
+                    val pad = (minOf(wDp, hDp) * 0.18f).toInt()
                     options.withRegion(bounds).withPadding(pad, pad, pad, pad)
                 }
                 val snapshotter = MapSnapshotter(appContext, options)

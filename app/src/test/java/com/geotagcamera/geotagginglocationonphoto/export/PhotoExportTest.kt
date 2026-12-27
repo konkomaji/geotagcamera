@@ -71,4 +71,14 @@ class PhotoExportTest {
         assertEquals("Bridge 14", first.getJSONObject("properties").getString("project"))
         assertFalse(features.getJSONObject(1).getJSONObject("properties").has("project"))
     }
+
+    @Test
+    fun `export names say what is inside`() {
+        val noon = java.time.LocalDate.of(2026, 3, 1).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val day = 24 * 3600_000L
+        assertEquals("Bridge_14_A_photo-report_2026-03-01_to_2026-03-03_2-photos", ExportFiles.describe("Bridge 14/A", "photo-report", listOf(noon + 2 * day, noon)))
+        assertEquals("All_photos_locations_2026-03-01_1-photo", ExportFiles.describe("All photos", "locations", listOf(noon)))
+        val long = ExportFiles.safeName(ExportFiles.describe("\u0995".repeat(200), "photo-report", listOf(noon, noon + day)))
+        assertTrue(long, long.endsWith("_2-photos") && long.toByteArray().size < 230)
+    }
 }

@@ -20,6 +20,13 @@ class ExistingPhotoTimeTest {
     @Test fun emptyCameraDateFallsBackToGps() = assertEquals("2026-03-01T10:00:00Z", at("0000:00:00 00:00:00", null, "2026:03:01", "10:00:00"))
     @Test fun noDateAtAll() = assertNull(at(null))
 
+    @Test fun sourceIsTheAppFolderElseThePhone() {
+        assertEquals("OpenCamera", ExistingPhotoStamper.sourceName("OpenCamera", "Nothing", "A001"))
+        assertEquals("Nothing A001", ExistingPhotoStamper.sourceName("Camera", "Nothing", "A001"))
+        assertEquals("Canon EOS R6", ExistingPhotoStamper.sourceName("100CANON", "Canon", "Canon EOS R6"))
+        assertNull(ExistingPhotoStamper.sourceName("Download", null, " "))
+    }
+
     @Test fun zeroZeroMeansNoLocation() {
         assertFalse(ExistingPhotoStamper.isRealPlace(0.0, 0.0))
         assertFalse(ExistingPhotoStamper.isRealPlace(91.0, 10.0))

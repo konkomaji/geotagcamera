@@ -16,6 +16,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.geotagcamera.geotagginglocationonphoto.R
 import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
 import com.geotagcamera.geotagginglocationonphoto.security.OriginalBytes
+import com.geotagcamera.geotagginglocationonphoto.ui.review.ReviewFilename
 import com.geotagcamera.geotagginglocationonphoto.util.loadUprightBitmap
 import java.io.File
 import java.io.IOException
@@ -33,7 +34,7 @@ object NoteCopy {
     fun create(context: Context, photo: PhotoEntity): File {
         val note = requireNotNull(photo.laterNote)
         val bytes = OriginalBytes.read(context, Uri.parse(photo.filePath)) ?: throw IOException("Photo not readable")
-        val file = ExportFiles.newFile(context, "photo_${photo.id}_with_note", "jpg")
+        val file = ExportFiles.newFile(context, ReviewFilename.generate(photo.placeName, photo.capturedAtEpochMs, suffix = "with_note").removeSuffix(".jpg"), "jpg")
         val source = File.createTempFile("note_copy", ".jpg", context.cacheDir)
         try {
             source.writeBytes(bytes)

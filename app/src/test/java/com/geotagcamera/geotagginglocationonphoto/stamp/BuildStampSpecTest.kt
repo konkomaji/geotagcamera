@@ -94,4 +94,13 @@ class BuildStampSpecTest {
         assertNull(s.placeName)
         assertTrue(s.addressLine!!, plusCodeShape.matches(s.addressLine!!))
     }
+
+    @Test
+    fun `an imported photo says so whatever the settings, without the app's own mark`() {
+        val s = buildStampSpec(fix, address, t, StampFields(showBrandMark = true), null, null, hasSignature = false, importedFrom = "OpenCamera")
+        assertEquals("Imported from OpenCamera · not verified", s.importedLine)
+        assertFalse(s.showBrandMark)
+        assertFalse(s.showSignedMark)
+        assertNull(spec(StampFields()).importedLine)
+    }
 }

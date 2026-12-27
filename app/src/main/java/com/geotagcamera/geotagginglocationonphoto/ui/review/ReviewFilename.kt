@@ -12,15 +12,15 @@ import java.util.Locale
  * Pure; no Android dependency.
  */
 object ReviewFilename {
-    fun generate(place: String?, epochMs: Long): String {
+    /** "IMG_20261227_222412_Champadanga_Bridge14.jpg": when, where, the project, and what kind of copy it is. */
+    fun generate(place: String?, epochMs: Long, project: String? = null, suffix: String? = null): String {
         val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(epochMs))
-        val slug = place
-            ?.substringBefore(",")
-            ?.trim()
-            ?.filter { it.isLetterOrDigit() }
-            ?.takeIf { it.isNotBlank() }
-        return if (slug != null) "IMG_${ts}_$slug.jpg" else "IMG_$ts.jpg"
+        return listOfNotNull("IMG", ts, slug(place?.substringBefore(",")), slug(project), suffix).joinToString("_") + ".jpg"
     }
+
+    private fun slug(text: String?): String? = text?.filter { it.isLetterOrDigit() }?.take(MAX_PART_CHARS)?.ifEmpty { null }
+
+    private const val MAX_PART_CHARS = 30
 
     /** "3.2 MB" / "812 KB" — for the size caption under the filename. */
     fun formatSize(bytes: Long): String = when {

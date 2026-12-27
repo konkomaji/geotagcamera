@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 Installs over 1.4.x and keeps your photos, projects and settings.
 
 ### Added
-- **Stamp photos from other camera apps** (#43): Gallery > Import photos now also takes JPEG photos this app did not take. It makes a stamped copy with the location and date saved in the photo, and leaves the original as it is. The copy is not signed, because the app did not see the photo being taken. A photo without a location or date in its file is skipped, and the app says so.
+- **Stamp photos from other camera apps** (#43): Gallery > Import photos now also takes JPEG photos this app did not take. It makes a stamped copy with the location and date saved in the photo, and leaves the original as it is. The stamp on the copy says "Imported from" with the camera app's folder or the phone model, and "not verified"; no setting hides that. The copy is not signed, because the app did not see the photo being taken. A photo without a location or date in its file is skipped, and the app says so.
 - **Note after capture**: open a photo to add a note, change it or remove it. The app keeps it beside the photo and marks it "Added after capture". CSV, KML, GeoJSON and PDF exports include it. The note printed on the photo, and the signature, stay as they were taken.
 - **Share with note**: makes a copy with the added note in a strip below the photo. The copy says it is a copy and can't be verified; the original can still be shared as before.
 - **Place name can be hidden** on the stamp (Settings > Stamp fields), while the coordinates stay (user report).
@@ -20,6 +20,8 @@ Installs over 1.4.x and keeps your photos, projects and settings.
 - **Full screen and swipe**: swipe between photos; tap a photo for full screen, then pinch or double-tap to zoom.
 
 ### Changed
+- **New PDF report layout**: result counts and a full index table on the cover, equal photo cards with a fixed place for the check result, and long notes printed in full at the end. Text no longer runs into the next photo. The cover carries the app's name and a report ID; the same photos always give the same ID.
+- **File names say what is inside**: reports and location exports are named after the project, the dates and the number of photos; saved photos also carry the project's name, and copies end in "imported" or "with_note".
 - The gallery uses Android's own thumbnails and lets the database filter, so it reads far less while you scroll.
 - The map engine no longer loads while the app is starting, and a compass change redraws only the stamp.
 - The app no longer asks at the start for access to the location in your photos. Verify and Import photos ask when they need it.

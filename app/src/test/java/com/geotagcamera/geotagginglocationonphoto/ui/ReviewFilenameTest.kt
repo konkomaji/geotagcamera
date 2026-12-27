@@ -35,4 +35,10 @@ class ReviewFilenameTest {
         assertEquals("1.0 MB", ReviewFilename.formatSize(1_000_000))
         assertEquals("3.2 MB", ReviewFilename.formatSize(3_200_000))
     }
+
+    @Test
+    fun `project and kind of copy are part of the name`() {
+        val name = ReviewFilename.generate("Kolkata, West Bengal", 0L, "Bridge 14 / north", "imported")
+        assertTrue(name, name.endsWith("_Kolkata_Bridge14north_imported.jpg"))
+    }
 }

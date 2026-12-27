@@ -196,6 +196,7 @@ object StampPainter {
             if (spec.coordinatesText != null) add(tm.measure("Ag", StampType.Data, maxLines = 1).size.height)
             if (dateTimeLine(spec) != null) add(tm.measure("Ag", StampType.Body, maxLines = 1).size.height)
             if (spec.noteLine != null) add(tm.measure("Ag", StampType.Note, maxLines = 1).size.height)
+            if (spec.importedLine != null) add(tm.measure("Ag", StampType.Body, maxLines = 1).size.height)
             if (spec.chips.isNotEmpty() || marksText(spec) != null) {
                 add(maxOf(tm.measure("Ag", StampType.Meta, maxLines = 1).size.height, tm.measure("AG", StampType.Mark, maxLines = 1).size.height))
             }
@@ -229,7 +230,8 @@ object StampPainter {
             spec.addressLine?.let { wrap(tm, it, StampType.Body, width) },
             spec.coordinatesText?.let { wrap(tm, it, StampType.Data, width) },
             dateTimeLine(spec)?.let { wrap(tm, it, StampType.Body, width) },
-            spec.noteLine?.let { wrap(tm, it, StampType.Note, width) }
+            spec.noteLine?.let { wrap(tm, it, StampType.Note, width) },
+            spec.importedLine?.let { wrap(tm, it, StampType.Body, width) }
         )
         val marks = marksText(spec)?.let { tm.measure(it, StampType.Mark, maxLines = 1) }
         val markReserve = marks?.let { it.size.width + px(8f) } ?: 0f
@@ -261,7 +263,8 @@ object StampPainter {
         val maxW = size.width * 0.7f
         val lines = listOfNotNull(
             spec.coordinatesText?.let { one(tm, it, StampType.Data, maxW) },
-            dateTimeLine(spec)?.let { one(tm, it, StampType.Body, maxW) }
+            dateTimeLine(spec)?.let { one(tm, it, StampType.Body, maxW) },
+            spec.importedLine?.let { wrap(tm, it, StampType.Body, maxW) }
         )
         if (lines.isEmpty()) return@with
 
