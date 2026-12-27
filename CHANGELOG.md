@@ -6,7 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.6] - 2026-12-27
+
+Installs over 1.4.x and keeps your photos, projects and settings.
+
 ### Added
+- **Stamp photos from other camera apps** (#43): Gallery > Import photos now also takes JPEG photos this app did not take. It makes a stamped copy with the location and date saved in the photo, and leaves the original as it is. The copy is not signed, because the app did not see the photo being taken. A photo without a location or date in its file is skipped, and the app says so.
 - **Note after capture**: open a photo to add a note, change it or remove it. The app keeps it beside the photo and marks it "Added after capture". CSV, KML, GeoJSON and PDF exports include it. The note printed on the photo, and the signature, stay as they were taken.
 - **Share with note**: makes a copy with the added note in a strip below the photo. The copy says it is a copy and can't be verified; the original can still be shared as before.
 - **Place name can be hidden** on the stamp (Settings > Stamp fields), while the coordinates stay (user report).

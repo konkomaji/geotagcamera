@@ -223,14 +223,14 @@ fun ExportProgressDialog(state: ExportState, onShare: (ExportState.Ready) -> Uni
         ExportState.Idle -> Unit
         is ExportState.Working -> AlertDialog(
             onDismissRequest = {},
-            icon = { Icon(Icons.Outlined.PictureAsPdf, contentDescription = null) },
+            icon = { if (!state.stamping) Icon(Icons.Outlined.PictureAsPdf, contentDescription = null) },
             title = { Text(state.label) },
             text = {
                 Column {
                     if (state.total > 0) {
                         LinearProgressIndicator(progress = { state.done / state.total.toFloat() }, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.size(Spacing.S))
-                        Text(tr("{0} of {1} photos, each re-verified", state.done, state.total), style = MaterialTheme.typography.bodySmall)
+                        Text(if (state.stamping) tr("{0} of {1} photos", state.done, state.total) else tr("{0} of {1} photos, each re-verified", state.done, state.total), style = MaterialTheme.typography.bodySmall)
                     } else {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }

@@ -1,0 +1,182 @@
+package com.geotagcamera.geotagginglocationonphoto.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
+import com.geotagcamera.geotagginglocationonphoto.exif.ExifWriter
+import com.geotagcamera.geotagginglocationonphoto.i18n.tr
+import com.geotagcamera.geotagginglocationonphoto.i18n.trn
+import com.geotagcamera.geotagginglocationonphoto.location.GeocoderRepository
+import com.geotagcamera.geotagginglocationonphoto.location.LocationFix
+import com.geotagcamera.geotagginglocationonphoto.location.map.MapEngine
+import com.geotagcamera.geotagginglocationonphoto.security.OriginalBytes
+import com.geotagcamera.geotagginglocationonphoto.security.PhotoIntegrity
+import com.geotagcamera.geotagginglocationonphoto.stamp.LogoDecoder
+import com.geotagcamera.geotagginglocationonphoto.stamp.StampPreferences
+import com.geotagcamera.geotagginglocationonphoto.stamp.StampRenderer
+import com.geotagcamera.geotagginglocationonphoto.storage.MediaStoreImageSaver
+import com.geotagcamera.geotagginglocationonphoto.support.AppLog
+import com.geotagcamera.geotagginglocationonphoto.ui.review.ReviewFilename
+import com.geotagcamera.geotagginglocationonphoto.util.loadUprightBitmap
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+
+/**
+ * Makes a stamped copy of a photo another camera app took, from the place and
+ * time in its own EXIF (GitHub #43). The original is never touched. The copy is
+ * never signed: this app did not see the photo being taken and can't vouch for it.
+ */
+class ExistingPhotoStamper(private val context: Context) {
+
+    enum class Outcome { ADDED, ADDED_WITHOUT_FOLDER_COPY, ALREADY_THERE, NO_PLACE_OR_TIME, FAILED }
+
+    private val db = AppDatabase.get(context)
+    private val geocoder = GeocoderRepository(context, db.geoCacheDao())
+    private val mapEngine = MapEngine(context)
+
+    suspend fun stamp(uri: Uri, projectId: Long?): Outcome = withContext(Dispatchers.IO) {
+        val work = File.createTempFile("stamp_existing", ".jpg", context.cacheDir)
+        try {
+            val bytes = OriginalBytes.read(context, uri) ?: return@withContext Outcome.FAILED
+            val source = SOURCE_PREFIX + MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            if (db.photoDao().countByKeyAlias(source) > 0) return@withContext Outcome.ALREADY_THERE
+            val exif = ExifInterface(ByteArrayInputStream(bytes))
+            val (fix, takenAt) = placeAndTime(exif) ?: return@withContext Outcome.NO_PLACE_OR_TIME
+            work.writeBytes(bytes)
+            try {
+                stampAndSave(work, fix, takenAt, source, projectId, sampleSize = 1)
+            } catch (e: OutOfMemoryError) {
+                System.gc()
+                work.writeBytes(bytes)
+                stampAndSave(work, fix, takenAt, source, projectId, sampleSize = 2)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: OutOfMemoryError) {
+            Outcome.FAILED
+        } catch (e: Exception) {
+            AppLog.e("Import", "stamping an existing photo failed", e)
+            Outcome.FAILED
+        } finally {
+            work.delete()
+        }
+    }
+
+    private suspend fun stampAndSave(file: File, fix: LocationFix, takenAt: Long, source: String, projectId: Long?, sampleSize: Int): Outcome {
+        val fields = StampPreferences(context).fields.first()
+        val address = runCatching { geocoder.reverseGeocode(fix.latitude, fix.longitude) }.getOrNull()
+        val map = if (fields.showMap) runCatching { mapEngine.thumbnail(fix.latitude, fix.longitude) }.getOrNull() else null
+        currentCoroutineContext().ensureActive()
+        val cameraTags = ExifWriter.readCameraTags(file)
+        val image = loadUprightBitmap(file, sampleSize) ?: return Outcome.FAILED
+        // No weather (it would be today's) and no capture note: neither belongs to this photo.
+        val stamped = StampRenderer.stamp(
+            context, image, fix, address, takenAt, fields,
+            mapTile = map,
+            orgLogo = if (fields.showOrgLogo) fields.orgLogoUri?.let { LogoDecoder.decode(it) } else null
+        )
+        if (stamped !== image) image.recycle()
+        val complete = file.outputStream().use { stamped.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+        stamped.recycle()
+        if (!complete) return Outcome.FAILED
+        ExifWriter.write(file, fix, takenAt, userComment = null, cameraTags = cameraTags)
+
+        // Cancel must not leave a saved copy that the list doesn't know about.
+        return withContext(NonCancellable) {
+            val name = ReviewFilename.generate(address?.place.takeIf { fields.showPlace }, takenAt)
+            val saved = MediaStoreImageSaver.save(context, file, name) ?: return@withContext Outcome.FAILED
+            db.photoDao().insert(
+                PhotoEntity(
+                    filePath = saved.toString(),
+                    capturedAtEpochMs = takenAt,
+                    latitude = fix.latitude,
+                    longitude = fix.longitude,
+                    altitudeMeters = fix.altitudeMeters,
+                    accuracyMeters = fix.accuracyMeters,
+                    bearingDegrees = fix.bearingDegrees,
+                    address = address?.addressLine,
+                    addressFromCache = address?.fromCache ?: false,
+                    orgLabel = fields.orgLabel.ifBlank { null },
+                    sha256Hash = PhotoIntegrity.hashOnly(file),
+                    signatureBase64 = "",
+                    signingKeyAlias = source,
+                    fieldWorkerSignature = false,
+                    projectId = projectId,
+                    placeName = address?.place
+                )
+            )
+            val folder = CapturePreferences(context).copyFolder.first()
+            if (folder == null || MediaStoreImageSaver.copyToFolder(context, Uri.parse(folder), file, name, saved)) Outcome.ADDED
+            else Outcome.ADDED_WITHOUT_FOLDER_COPY
+        }
+    }
+
+    companion object {
+        /** In the row's key alias: "not signed, made from this file", which also stops a second copy of one photo. */
+        const val SOURCE_PREFIX = "external:"
+        private const val JPEG_QUALITY = 92
+
+        fun summary(outcomes: List<Outcome>): String = buildList {
+            fun count(vararg o: Outcome) = outcomes.count { it in o }
+            add(trn(count(Outcome.ADDED, Outcome.ADDED_WITHOUT_FOLDER_COPY), "{0} photo stamped", "{0} photos stamped"))
+            count(Outcome.ALREADY_THERE).let { if (it > 0) add(tr("{0} already in the list", it)) }
+            count(Outcome.NO_PLACE_OR_TIME).let { if (it > 0) add(tr("{0} without a location or date in the file", it)) }
+            count(Outcome.FAILED).let { if (it > 0) add(tr("{0} couldn't be stamped", it)) }
+            count(Outcome.ADDED_WITHOUT_FOLDER_COPY).let { if (it > 0) add(tr("{0} not copied to your chosen folder", it)) }
+        }.joinToString(", ")
+
+        private fun placeAndTime(exif: ExifInterface): Pair<LocationFix, Long>? {
+            val place = exif.latLong ?: return null
+            if (!isRealPlace(place[0], place[1])) return null
+            val takenAt = takenAtEpochMs(
+                exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),
+                exif.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL),
+                exif.getAttribute(ExifInterface.TAG_GPS_DATESTAMP),
+                exif.getAttribute(ExifInterface.TAG_GPS_TIMESTAMP),
+                ZoneId.systemDefault()
+            ) ?: return null
+            fun number(tag: String) = exif.getAttributeDouble(tag, Double.NaN).takeIf { it.isFinite() }?.toFloat()
+            return LocationFix(
+                latitude = place[0],
+                longitude = place[1],
+                altitudeMeters = exif.getAltitude(Double.NaN).takeIf { it.isFinite() },
+                accuracyMeters = number(ExifInterface.TAG_GPS_H_POSITIONING_ERROR),
+                bearingDegrees = number(ExifInterface.TAG_GPS_IMG_DIRECTION),
+                timestampEpochMs = takenAt
+            ) to takenAt
+        }
+
+        /** Some cameras write 0, 0 when they had no location. */
+        internal fun isRealPlace(lat: Double, lon: Double): Boolean =
+            lat in -90.0..90.0 && lon in -180.0..180.0 && !(lat == 0.0 && lon == 0.0)
+
+        /**
+         * When the photo was taken: the camera's own date with its time zone, else in the
+         * phone's zone, else the GPS clock (UTC). Never the file's last-changed date.
+         */
+        internal fun takenAtEpochMs(original: String?, offset: String?, gpsDate: String?, gpsTime: String?, phoneZone: ZoneId): Long? {
+            fun parse(text: String) = runCatching { LocalDateTime.parse(text.trim(), EXIF_TIME) }.getOrNull()
+            original?.let(::parse)?.let { local ->
+                val zone = offset?.let { runCatching { ZoneOffset.of(it.trim()) }.getOrNull() } ?: phoneZone
+                return local.atZone(zone).toInstant().toEpochMilli()
+            }
+            if (gpsDate == null || gpsTime == null) return null
+            return parse("$gpsDate $gpsTime")?.toInstant(ZoneOffset.UTC)?.toEpochMilli()
+        }
+
+        private val EXIF_TIME = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss", java.util.Locale.US)
+    }
+}

@@ -1,0 +1,6 @@
+Stamp photos taken with other camera apps (Gallery, Import photos)
+Add a note after the shot; share a copy with the note
+Search, date filter, photo map, full screen with zoom
+Place name on the stamp can be hidden
+Fixed: PDF reports without photos, saved offline maps not used, crash on phones without a file picker
+GPS is asked directly too (GitHub and F-Droid version)

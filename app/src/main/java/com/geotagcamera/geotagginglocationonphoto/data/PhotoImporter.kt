@@ -14,12 +14,12 @@ import java.time.OffsetDateTime
 /**
  * Re-adds GeoTag Camera photos to the in-app list: after a reinstall (the
  * 1.4.0 move to the permanent signing key needs one), on a new phone, or for
- * photos a colleague sent. Only files carrying a GeoTag proof are taken, and
- * everything is read from the file itself, so the list stays trustworthy.
+ * photos a colleague sent. Files without a GeoTag proof come back in
+ * [Result.foreign]; [ExistingPhotoStamper] can make stamped copies of those.
  */
 class PhotoImporter(private val context: Context) {
 
-    data class Result(val added: Int, val alreadyThere: Int, val noProof: Int, val unreadable: Int, val overLimit: Int = 0) {
+    data class Result(val added: Int, val alreadyThere: Int, val noProof: Int, val unreadable: Int, val overLimit: Int = 0, val foreign: List<Uri> = emptyList()) {
         fun summary(): String = buildList {
             add(trn(added, "{0} photo added", "{0} photos added"))
             if (alreadyThere > 0) add(tr("{0} already in the list", alreadyThere))
@@ -32,14 +32,15 @@ class PhotoImporter(private val context: Context) {
     suspend fun import(uris: List<Uri>, projectId: Long?): Result {
         val dao = AppDatabase.get(context).photoDao()
         var added = 0; var dup = 0; var noProof = 0; var bad = 0
+        val foreign = mutableListOf<Uri>()
         val resolver = context.contentResolver
         for ((i, uri) in uris.withIndex()) {
             // Past Android's limit it silently drops the oldest access: earlier imports, or the copy folder.
-            if (resolver.persistedUriPermissions.size >= MAX_GRANTS) return Result(added, dup, noProof, bad, overLimit = uris.size - i)
+            if (resolver.persistedUriPermissions.size >= MAX_GRANTS) return Result(added, dup, noProof, bad, overLimit = uris.size - i, foreign = foreign)
             val bytes = OriginalBytes.read(context, uri)
             if (bytes == null) { bad++; continue }
             val payload = ProofReader.read(bytes)
-            if (payload == null) { noProof++; continue }
+            if (payload == null) { foreign += uri; continue }
             if (dao.countBySha(payload.sha256Hex) > 0) { dup++; continue }
 
             val exif = runCatching { ExifInterface(ByteArrayInputStream(bytes)) }.getOrNull()
@@ -75,7 +76,7 @@ class PhotoImporter(private val context: Context) {
             )
             added++
         }
-        return Result(added, dup, noProof, bad)
+        return Result(added, dup, noProof, bad, foreign = foreign)
     }
 
     private companion object {

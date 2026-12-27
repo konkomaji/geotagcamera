@@ -18,6 +18,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.geotagcamera.geotagginglocationonphoto.data.AppDatabase
+import com.geotagcamera.geotagginglocationonphoto.data.ExistingPhotoStamper
 import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
 import com.geotagcamera.geotagginglocationonphoto.data.ProjectWithCount
 import com.geotagcamera.geotagginglocationonphoto.data.VerificationCacheEntity
@@ -53,7 +54,7 @@ sealed interface GalleryFilter {
 /** A long-running export or report, surfaced as a dialog. */
 sealed interface ExportState {
     data object Idle : ExportState
-    data class Working(val label: String, val done: Int = 0, val total: Int = 0) : ExportState
+    data class Working(val label: String, val done: Int = 0, val total: Int = 0, val stamping: Boolean = false) : ExportState
     data class Ready(val file: java.io.File, val mimeType: String, val title: String) : ExportState
     data class Failed(val message: String) : ExportState
 }
@@ -145,7 +146,35 @@ class GalleryViewModel(
             val result = withContext(Dispatchers.IO) {
                 runCatching { com.geotagcamera.geotagginglocationonphoto.data.PhotoImporter(getApplication()).import(uris, project) }.getOrNull()
             }
-            _message.value = result?.summary() ?: tr("Couldn't import those photos.")
+            _foreignPhotos.value = result?.foreign.orEmpty()
+            if (result == null) _message.value = tr("Couldn't import those photos.")
+            else if (result.foreign.size < uris.size) _message.value = result.summary()
+        }
+    }
+
+    /** Picked photos from other camera apps, waiting for the user to say whether to stamp copies of them. */
+    private val _foreignPhotos = MutableStateFlow<List<android.net.Uri>>(emptyList())
+    val foreignPhotos: StateFlow<List<android.net.Uri>> = _foreignPhotos.asStateFlow()
+    fun skipForeignPhotos() { _foreignPhotos.value = emptyList() }
+
+    fun stampForeignPhotos() {
+        val uris = _foreignPhotos.value
+        _foreignPhotos.value = emptyList()
+        if (uris.isEmpty()) return
+        val project = (_filter.value as? GalleryFilter.Project)?.id
+        exportJob?.cancel()
+        val label = tr("Adding the stamp")
+        _export.value = ExportState.Working(label, 0, uris.size, stamping = true)
+        exportJob = viewModelScope.launchSafely(tag = "Gallery") {
+            val stamper = ExistingPhotoStamper(getApplication())
+            val outcomes = uris.mapIndexed { i, uri ->
+                stamper.stamp(uri, project).also {
+                    ensureActive()
+                    _export.value = ExportState.Working(label, i + 1, uris.size, stamping = true)
+                }
+            }
+            _export.value = ExportState.Idle
+            _message.value = ExistingPhotoStamper.summary(outcomes)
         }
     }
 

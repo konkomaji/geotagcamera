@@ -38,6 +38,9 @@ interface PhotoDao {
     @Query("SELECT COUNT(*) FROM photos WHERE sha256Hash = :hash")
     suspend fun countBySha(hash: String): Int
 
+    @Query("SELECT COUNT(*) FROM photos WHERE signingKeyAlias = :alias")
+    suspend fun countByKeyAlias(alias: String): Int
+
     @Query("UPDATE photos SET laterNote = :note, laterNoteAtEpochMs = :atEpochMs WHERE id = :id")
     suspend fun setLaterNote(id: Long, note: String?, atEpochMs: Long?)
 
