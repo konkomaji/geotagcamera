@@ -40,7 +40,7 @@ FDROID_URL = "https://f-droid.org/packages/com.geotagcamera.geotagginglocationon
 YEAR = "2026"
 
 
-VERSION = "1.4.5"  # the published release; change it together with the APK sizes (README, Update)
+VERSION = "1.4.6"  # the published release; change it together with the APK sizes (README, Update)
 BUILD_DATE = datetime.date.today().isoformat()
 TODAY = datetime.date.today().isoformat()
 
@@ -81,8 +81,8 @@ FAQ = [
      "a short fingerprint of the signing key and whether it is your own phone's key, so you can compare it with the "
      "fingerprint the sender gives you. Ask for the original file: messaging apps often recompress photos."),
     ("Which APK should I download?",
-     "Most phones need the arm64-v8a file (17.6 MB). Older 32-bit phones need armeabi-v7a (14.6 MB). Chromebooks and emulators need x86_64 (18.1 MB). "
-     "If you're not sure, the universal file (48.7 MB) works on all of them. On F-Droid you don't choose: it picks the right one."),
+     "Most phones need the arm64-v8a file (18.0 MB). Older 32-bit phones need armeabi-v7a (15.1 MB). Chromebooks and emulators need x86_64 (18.5 MB). "
+     "If you're not sure, the universal file (49.1 MB) works on all of them. On F-Droid you don't choose: it picks the right one."),
     ("Why won't it install over my old version 1.3.0?",
      "Versions up to 1.3.0 were signed with a development key and 1.4.0 uses the project's permanent key, so Android "
      "treats them as different apps. Uninstall the old version first, then install the current one. Your photos stay in the gallery "
@@ -633,7 +633,7 @@ def structured_data(page):
             "keywords": "free GPS map camera, GPS camera without ads, GPS camera no sign-up, geotag camera, geotag photos, timestamp camera, "
                         "location stamp on photo, offline GPS camera, field survey photos, tamper-evident photos, open source, Android",
             "featureList": FEATURES,
-            "fileSize": "17.6MB",
+            "fileSize": "18.0MB",
             "inLanguage": "en",
             "datePublished": "2026-07-30",
             "dateModified": BUILD_DATE,
