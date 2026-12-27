@@ -46,15 +46,15 @@ BAKE = """async () => {
   const {photo, load, STAMPS} = await import('/assets/scene.js');
   await Promise.all(['600 11px Poppins','500 11px Poppins','400 11px Poppins','500 11px StampMono','700 11px StampMono'].map(f => document.fonts.load(f)));
   const c = () => document.createElement('canvas'), out = {}, src = n => load('/src/photos/' + n + '.webp');
-  for (const [n, r] of [['road', 1.5], ['site', 4/3], ['field', 4/3]]) out[n] = photo(c(), await src(n), await src(n + '-map'), STAMPS[n], r, {px: 1200}).toDataURL('image/png');
-  for (const n of ['road', 'site', 'field', 'pole']) out[n + '-s'] = photo(c(), await src(n), await src(n + '-map'), STAMPS[n], 4/3, {px: 480, stamp: false}).toDataURL('image/png');
+  for (const [n, r] of [['repair', 1.5], ['metro', 4/3], ['campus', 4/3]]) out[n] = photo(c(), await src(n), await src(n + '-map'), STAMPS[n], r, {px: 1200}).toDataURL('image/png');
+  for (const n of ['repair', 'metro', 'campus', 'pier']) out[n + '-s'] = photo(c(), await src(n), await src(n + '-map'), STAMPS[n], 4/3, {px: 480, stamp: false}).toDataURL('image/png');
   // the app's own camera screen, with the example photo in its viewfinder
-  const k = c(); k.width = 1080; k.height = 2400; const x = k.getContext('2d'), s = STAMPS.pole;
+  const k = c(); k.width = 1080; k.height = 2400; const x = k.getContext('2d'), s = STAMPS.pier;
   x.drawImage(await src('screen'), 0, 0); x.save(); x.beginPath(); x.roundRect(0, 295, 1080, 1440, 16); x.clip();
-  x.drawImage(photo(c(), await src('pole'), await src('pole-map'), {...s, lines: s.lines.slice(0, 4)}, .75, {px: 1080}), 0, 295); x.restore();
+  x.drawImage(photo(c(), await src('pier'), await src('pier-map'), {...s, lines: s.lines.slice(0, 4)}, .75, {px: 1080}), 0, 295); x.restore();
   x.fillStyle = 'rgba(20,22,25,.72)'; x.beginPath(); x.roundRect(32, 326, 402, 84, 42); x.fill(); x.fillStyle = x.strokeStyle = '#56CB98';
   x.beginPath(); x.arc(80, 368, 9, 0, 7); x.fill(); x.lineWidth = 4; x.beginPath(); x.arc(80, 368, 17, 0, 7); x.stroke();
-  x.font = '500 34px Poppins'; x.fillStyle = '#F5F7F8'; x.fillText('Location locked', 114, 380); out.camera = k.toDataURL('image/png');
+  x.font = '500 34px Poppins'; x.fillStyle = '#F5F7F8'; x.fillText('Location locked', 114, 380); out.viewfinder = k.toDataURL('image/png');
   return out }"""
 
 
@@ -65,10 +65,10 @@ def photos(b):
     g.goto(base + "bake")
     for name, url in g.evaluate(BAKE).items():
         im = data_image(url).convert("RGB")
-        if name == "camera":
+        if name == "viewfinder":
             im = im.resize((720, 1600), Image.LANCZOS)
         im.save(A / "photos" / f"{name}.webp", quality=62 if name.endswith("-s") else 74, method=6)
-        if name in ("road", "site", "field"):
+        if name in ("repair", "metro", "campus"):
             im.resize((720, round(720 * im.height / im.width)), Image.LANCZOS).save(A / "photos" / f"{name}-m.webp", quality=66, method=6)
     for n in [*STILLS, "land-day", "land-night"]:  # the first build needs a file to point at
         if not (A / "scene" / f"{n}.webp").exists():

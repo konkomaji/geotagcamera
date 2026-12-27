@@ -800,14 +800,14 @@ def stores_html(stores):
 
 def partials():
     """Pieces that pages place with {{name}}."""
-    photo = "The potholed road photo inside the logo ring, with its printed map, address, coordinates and time"
+    photo = "The Kolkata road repair photo inside the logo ring, with its printed map, address, coordinates and time"
     out = {p.stem[1:]: p.read_text(encoding="utf-8").strip() for p in (SITE / "pages").glob("_*.html")}
     out.update(
         s_hero=stage("photo", photo, hint=True, open="0"), s_bill=stage("zero", "The logo ring stretched into a large zero with a green ball inside", "tallstage", "zero", tall="1"),
         s_proof=stage("photo", photo, "tallstage", ident="proof-photo", edit=""), s_check=stage("photo", photo, "s8", hint=True, ident="check-photo", edit=""),
         s_steps=stage("photo", photo, "s8", "open", hint=True, ident="steps-photo", open="1"),
         s_files=stage("files", "The four example photos arranged as rows, as pins on a map, as a joined shape or as report pages", "tallstage", ident="files-stage", format="kml"),
-        s_blocks=stage("blocks", "Four blocks as tall as the four download files are large: 17.6, 14.6, 18.1 and 48.7 megabytes", "s8", hint=True, sizes="17.6,14.6,18.1,48.7",
+        s_blocks=stage("blocks", "Four blocks as tall as the four download files are large: 18.0, 15.1, 18.5 and 49.1 megabytes", "s8", hint=True, sizes="18.0,15.1,18.5,49.1",
                        abi="arm64-v8a,armeabi-v7a,x86_64,universal", pick="arm64-v8a"),
         s_zero=stage("zero", "The logo ring stretched into a large zero with a green ball inside", "s8", "zero", hint=True, tall="1"),
         s_mark=stage("zero", "The logo ring with its green ball fallen out. Pressing a button puts it back", "s8", "lost", ident="fix", hint=True, lost="1"),
@@ -861,12 +861,14 @@ WEBSITE_NOTICES = """<h2 id="this-website">This website<a class="anchor" href="#
 <a href="#license-ofl-1-1">SIL Open Font License 1.1</a>.</p>
 <p>The 3D scene is drawn with three.js (<a href="https://threejs.org/">threejs.org</a>), copyright 2010-2026 three.js authors, MIT licence.</p>
 <h3 id="photo-credits">Photo credits</h3>
-<p>The example photos come from Wikimedia Commons, and their authors gave them to the public domain (CC0). The stamps were added for this website: the place, coordinates and
-time are the ones in each photo's public record, and the notes are examples. These photos were not taken with GeoTag Camera.</p>
-<ul><li><a href="https://commons.wikimedia.org/wiki/File:Dhakheerath_School_Road_Thalangara_(4).jpg">Road in Thayalangadi, Kasaragod</a>, by Prof tpms</li>
-<li><a href="https://commons.wikimedia.org/wiki/File:Housing_unit_construction.jpg">Housing blocks in Vallam, Thanjavur</a>, by Sindugab</li>
-<li><a href="https://commons.wikimedia.org/wiki/File:Tobacco_field_in_Azampur_Mirpur_Upazila.jpg">Field in Mirpur, Kushtia</a>, by Emon</li>
-<li><a href="https://commons.wikimedia.org/wiki/File:A_power_line_pole_in_Ishilmari_village,_Mirpur_upazila.jpg">Pole in Ishilmari, Mirpur, Kushtia</a>, by Md. Sakibul Hasan</li></ul>
+<p>The example photos show places in Kolkata. They are by Biswarup Ganguly, from Wikimedia Commons, under the
+<a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons Attribution 3.0 licence</a> (CC BY 3.0). Changes for this website: the photos were cropped and made smaller, and a stamp was
+added. The dates and times are the ones in each photo's public record. The cameras saved no position, so the coordinates are those of the place, looked up on OpenStreetMap.
+The notes are examples. These photos were not taken with GeoTag Camera, and the photographer does not endorse the app.</p>
+<ul><li><a href="https://commons.wikimedia.org/wiki/File:Road_Repairing_-_Kolkata_2011-02-12_1212.JPG">Road repair in Sector V, Kolkata</a>, by Biswarup Ganguly, CC BY 3.0</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Barun_Sengupta_Metro_Rail_Station_Under_Construction_-_EM_Byepass_-_Kolkata_2017-07-15_1511.JPG">Barun Sengupta metro station under construction, EM Bypass, Kolkata</a>, by Biswarup Ganguly, CC BY 3.0</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:University_of_Calcutta_7388.JPG">University of Calcutta, College Street, Kolkata</a>, by Biswarup Ganguly, CC BY 3.0</li>
+<li><a href="https://commons.wikimedia.org/wiki/File:Proposed_Satyajit_Ray_Metro_Station_Under_Construction_-_Eastern_Metropolitan_Bypass_-_Kolkata_2016-06-23_5107.JPG">Satyajit Ray metro station under construction, EM Bypass, Kolkata</a>, by Biswarup Ganguly, CC BY 3.0</li></ul>
 <p>The small maps on the stamps are made from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> data, copyright OpenStreetMap contributors, under the ODbL.</p>
 <p>The store badges belong to their owners and are used only to link to those listings: the F-Droid badge is
 F-Droid artwork, the "Get it on GitHub" badge comes from Kunzisoft's Github-badge project, and the Google Play badge is
@@ -1121,7 +1123,7 @@ def images(slug):
     """Photos of a page for image search; the share image stands in for pages without their own."""
     urls = [og(slug)[0]] if slug in OG else []
     if slug == "":
-        urls += [BASE_URL + "assets/photos/" + n for n in ("road.webp", "site.webp", "field.webp", "camera.webp")]
+        urls += [BASE_URL + "assets/photos/" + n for n in ("repair.webp", "metro.webp", "campus.webp", "viewfinder.webp")]
     return "".join(f"    <image:image><image:loc>{u}</image:loc></image:image>\n" for u in urls)
 
 

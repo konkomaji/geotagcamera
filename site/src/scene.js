@@ -124,9 +124,9 @@ export async function start(canvas,base){
   sc.add(new HemisphereLight(0xffffff,0x9fb8ac,2.2));const key=new DirectionalLight(0xffffff,2.6);key.position.set(3,5,6);sc.add(key)
   const els=[...document.querySelectorAll('[data-stage]')],kinds=new Set(els.map(e=>e.dataset.stage)),u=f=>base+'assets/'+f
   await Promise.all(['600 11px Poppins','500 11px Poppins','400 11px Poppins','500 11px StampMono','700 11px StampMono','600 40px "Google Sans Code"'].map(f=>document.fonts.load(f)))
-  const pair=kinds.has('photo')?await Promise.all([load(u('scene/road.webp')),load(u('scene/road-map.webp'))]):0
-  const four=kinds.has('files')?await Promise.all(['road','site','field','pole'].map(n=>load(u('photos/'+n+'-s.webp')))):0
-  const stages=els.map(el=>{const k=el.dataset.stage,o=k=='photo'?photoObject(el.dataset,STAMPS.road,...pair):k=='zero'?zeroObject(el.dataset):k=='blocks'?blocksObject(el.dataset):filesObject(four)
+  const pair=kinds.has('photo')?await Promise.all([load(u('scene/repair.webp')),load(u('scene/repair-map.webp'))]):0
+  const four=kinds.has('files')?await Promise.all(['repair','metro','campus','pier'].map(n=>load(u('photos/'+n+'-s.webp')))):0
+  const stages=els.map(el=>{const k=el.dataset.stage,o=k=='photo'?photoObject(el.dataset,STAMPS.repair,...pair):k=='zero'?zeroObject(el.dataset):k=='blocks'?blocksObject(el.dataset):filesObject(four)
     const hold=new Group(),spin=new Group();spin.add(o.root);hold.add(spin);sc.add(hold);const st={el,o,hold,spin,r:0,g:0,t:0,seen:false}
     let d=null;el.onpointerdown=e=>{if(e.target.closest('button,a'))return;d=[e.clientX,st.g];if(e.pointerType=='mouse'){el.setPointerCapture(e.pointerId);e.preventDefault()}}
     el.onpointermove=e=>{if(d){st.g=Math.max(-1.5,Math.min(1.5,d[1]+(e.clientX-d[0])*.008));ask()}};el.onpointerup=el.onpointercancel=()=>{if(d){d=null;st.g=0;ask()}};return st})
