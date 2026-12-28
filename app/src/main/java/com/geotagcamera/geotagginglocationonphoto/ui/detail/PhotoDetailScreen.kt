@@ -215,7 +215,7 @@ fun PhotoDetailScreen(
                         DetailRow(Icons.Outlined.Terrain, tr("Altitude"), String.format(Locale.US, "%.0f m", it))
                     }
                     photo.bearingDegrees?.let {
-                        DetailRow(Icons.Outlined.Explore, tr("Bearing"), String.format(Locale.US, "%.0f° %s", it, compassPoint(it)))
+                        DetailRow(Icons.Outlined.Explore, tr("Bearing"), com.geotagcamera.geotagginglocationonphoto.location.formatBearing(it))
                     }
                     photo.placeName?.takeIf { it.isNotBlank() }?.let { DetailRow(Icons.Outlined.LocationCity, tr("Place"), it) }
                     photo.address?.let {
@@ -310,13 +310,6 @@ private fun FileMissing(modifier: Modifier, onRemove: () -> Unit) {
             OutlinedButton(onClick = onRemove) { Text(tr("Remove from gallery")) }
         }
     }
-}
-
-/** "N", "NE", ... for a bearing in degrees. */
-private fun compassPoint(degrees: Float): String {
-    val points = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
-    val normalized = ((degrees % 360f) + 360f) % 360f
-    return points[((normalized + 22.5f) / 45f).toInt() % 8]
 }
 
 @Composable

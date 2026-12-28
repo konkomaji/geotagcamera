@@ -115,7 +115,7 @@ private val SURFACED = listOf(
 )
 
 private val MORE = listOf(
-    StampToggle(trKey("Country code"), trKey("ISO country code beside the place"), { it.showCountry }, { f, v -> f.copy(showCountry = v) }),
+    StampToggle(trKey("Country flag"), trKey("Beside the place name"), { it.showCountry }, { f, v -> f.copy(showCountry = v) }),
     StampToggle(trKey("GMT offset"), trKey("Time-zone offset after the time"), { it.showGmtOffset }, { f, v -> f.copy(showGmtOffset = v) }),
     StampToggle(trKey("Altitude"), trKey("Height above sea level"), { it.showAltitude }, { f, v -> f.copy(showAltitude = v) }),
     StampToggle(trKey("Accuracy"), trKey("GPS accuracy radius"), { it.showAccuracy }, { f, v -> f.copy(showAccuracy = v) }),
@@ -136,7 +136,7 @@ private val SAMPLE_FIX = LocationFix(
 private val SAMPLE_ADDRESS = AddressParts(
     place = tr("Kolkata, West Bengal"),
     addressLine = tr("BBD Bagh, Kolkata, West Bengal, 700001"),
-    countryCode = tr("IN"), fromCache = false
+    countryCode = "IN", fromCache = false
 )
 
 @Composable

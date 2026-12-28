@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.geotagcamera.geotagginglocationonphoto.location.AddressParts
 import com.geotagcamera.geotagginglocationonphoto.location.LocationFix
 import com.geotagcamera.geotagginglocationonphoto.location.PlusCode
+import com.geotagcamera.geotagginglocationonphoto.location.formatBearing
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -34,6 +35,8 @@ data class StampSpec(
     val anchor: StampAnchor,
     val placeName: String?,
     val countryCode: String?,
+    /** The flag emoji, or null for a code with no flag; [StampPainter] then prints [countryCode]. */
+    val countryFlag: String?,
     val addressLine: String?,
     val coordinatesText: String?,
     val dateTimeText: String?,
@@ -103,7 +106,7 @@ fun buildStampSpec(
     val chips = buildList {
         if (fields.showAltitude) fix.altitudeMeters?.takeIf { it.isFinite() }?.let { add(StampChip(tr("ALT {0} m", it.roundToInt()))) }
         if (fields.showAccuracy) fix.accuracyMeters?.takeIf { it.isFinite() }?.let { add(StampChip("±${it.roundToInt()} m")) }
-        if (fields.showBearing) fix.bearingDegrees?.takeIf { it.isFinite() }?.let { add(StampChip("${it.roundToInt()}°")) }
+        if (fields.showBearing) fix.bearingDegrees?.takeIf { it.isFinite() }?.let { add(StampChip(formatBearing(it))) }
         // Weather text is fetched by the caller (WeatherRepository needs network,
         // which this pure function has none of) and passed in already-formatted;
         // gated here so the live overlay and the burn-in stay identical.
@@ -117,6 +120,7 @@ fun buildStampSpec(
         anchor = fields.position,
         placeName = placeName,
         countryCode = countryCode,
+        countryFlag = countryCode?.let { flagEmoji(addressParts?.countryCode) },
         addressLine = addressLine,
         coordinatesText = coordinatesText,
         dateTimeText = dateTimeText,
@@ -183,3 +187,8 @@ private fun formatGmtOffset(epochMs: Long): String {
     val minutes = totalMinutes % 60
     return "GMT %s%02d:%02d".format(Locale.US, sign, hours, minutes)
 }
+
+/** "IN" as the two regional indicator letters that the bundled Noto font draws as India's flag. */
+internal fun flagEmoji(iso2: String?): String? =
+    iso2?.uppercase(Locale.US)?.takeIf { it == "XK" || it in Locale.getISOCountries() } // XK: Kosovo
+        ?.map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }?.joinToString("")

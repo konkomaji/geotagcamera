@@ -104,7 +104,7 @@ fun AboutLegalScreen(
             Section(tr("Licenses")) {
                 Body(
                     "GeoTag Camera: GNU GPL v3.\n" +
-                        "Poppins and Roboto Mono fonts: SIL Open Font License 1.1.\n" +
+                        "Poppins, Roboto Mono and Noto Color Emoji (country flags) fonts: SIL Open Font License 1.1.\n" +
                         "AndroidX, CameraX, Kotlin, Coil: Apache License 2.0.\n" +
                         "MapLibre Native: BSD 2-Clause.\n" +
                         "Map data © OpenStreetMap contributors (ODbL). Tiles: OpenFreeMap, © OpenMapTiles.\n" +

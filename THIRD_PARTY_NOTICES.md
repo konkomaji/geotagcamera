@@ -10,6 +10,7 @@ These files are in `app/src/main/res/font/`.
 |---|---|---|---|
 | [Poppins](https://github.com/itfoundry/Poppins) 4.004 | `poppins_light`, `poppins_regular`, `poppins_medium`, `poppins_semibold`, `poppins_bold` | Copyright 2020 The Poppins Project Authors | [SIL Open Font License 1.1](LICENSES/OFL-1.1.txt) |
 | [Roboto Mono](https://github.com/googlefonts/robotomono) 3.001 | `roboto_mono_regular`, `roboto_mono_medium`, `roboto_mono_bold` | Copyright 2015 The Roboto Mono Project Authors | [SIL Open Font License 1.1](LICENSES/OFL-1.1.txt) |
+| [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) 2.057, the project's own flags-only file, unmodified | `noto_color_flags` | Copyright Google Inc. | [SIL Open Font License 1.1](LICENSES/OFL-1.1.txt). The flag pictures are in the public domain or exempt from copyright. |
 
 Roboto Mono was released under the Apache License 2.0 before version 3. The version 3.001 files bundled here name the SIL Open Font License in their metadata, so that is the license that applies to them.
 

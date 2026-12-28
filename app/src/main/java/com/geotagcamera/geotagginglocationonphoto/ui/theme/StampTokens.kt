@@ -1,10 +1,15 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.EmojiSupportMatch
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
+import com.geotagcamera.geotagginglocationonphoto.R
 
 /**
  * Colours burned into photos. Fixed on purpose: a stamp must look the same
@@ -38,4 +43,9 @@ object StampType {
     val Note = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = 8.5.sp, lineHeight = 11.sp, color = StampColors.TextPrimary, lineHeightStyle = Tight)
     val Caption = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = 7.sp, lineHeight = 9.sp, color = StampColors.TextSecondary, lineHeightStyle = Tight)
     val Country = TextStyle(fontFamily = RobotoMono, fontWeight = FontWeight.Bold, fontSize = 7.sp, lineHeight = 10.sp, color = StampColors.CountryText, lineHeightStyle = Tight)
+    /** Country flags from the bundled font, so a stamp shows the same flag on every phone. */
+    val Flag = TextStyle(
+        fontFamily = FontFamily(Font(R.font.noto_color_flags)), fontSize = 11.sp, lineHeight = 14.sp, lineHeightStyle = Tight,
+        platformStyle = PlatformTextStyle(emojiSupportMatch = EmojiSupportMatch.None)
+    )
 }

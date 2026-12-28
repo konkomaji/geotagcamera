@@ -232,9 +232,13 @@ private fun SwitchLine(title: String, note: String, checked: Boolean, onChange: 
     }
 }
 
+/** The step the camera really uses for [value]: the same nearest-step rule as [applyPro]. */
+internal fun <T : Number> nearestStep(steps: List<T>, value: T): Int =
+    steps.indices.minBy { kotlin.math.abs(steps[it].toDouble() - value.toDouble()) }
+
 @Composable
-private fun <T> StepSlider(label: String, steps: List<T>, value: T, format: (T) -> String, onChange: (T) -> Unit) {
-    val index = steps.indexOf(value).takeIf { it >= 0 } ?: (steps.size / 2)
+private fun <T : Number> StepSlider(label: String, steps: List<T>, value: T, format: (T) -> String, onChange: (T) -> Unit) {
+    val index = nearestStep(steps, value)
     Text("$label  ${format(steps[index])}", style = MaterialTheme.typography.bodyMedium)
     Slider(
         value = index.toFloat(),

@@ -115,3 +115,10 @@ class CompassHeading(context: Context) {
         }
     }
 }
+
+/** "245° SW": whole degrees, 0 to 359, and the nearest of the eight compass points. */
+fun formatBearing(degrees: Float): String {
+    val whole = Math.floorMod(Math.round(degrees), 360)
+    val points = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+    return "$whole° ${points[Math.floorMod(Math.round(whole / 45f), 8)]}"
+}

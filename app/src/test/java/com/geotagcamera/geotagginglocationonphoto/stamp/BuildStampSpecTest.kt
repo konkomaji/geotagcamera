@@ -27,6 +27,15 @@ class BuildStampSpecTest {
         assertEquals("Lat 22.572600°  Long 88.363900°", s.coordinatesText)
         assertTrue(s.dateTimeText != null && s.gmtOffsetText != null)
         assertEquals("IND", s.countryCode)
+        assertEquals("\uD83C\uDDEE\uD83C\uDDF3", s.countryFlag)
+    }
+
+    @Test
+    fun `a flag needs a real country code`() {
+        assertEquals("\uD83C\uDDEB\uD83C\uDDF7", flagEmoji("fr"))
+        assertNull(flagEmoji(null))
+        assertNull(flagEmoji("F"))
+        assertNull(flagEmoji("ZZ"))
     }
 
     @Test
@@ -65,7 +74,7 @@ class BuildStampSpecTest {
             StampFields(showAltitude = true, showAccuracy = true, showBearing = true, showWeather = true),
             weather = "31°C CLEAR"
         )
-        assertEquals(listOf("ALT 11 m", "±5 m", "135°", "31°C CLEAR"), s.chips.map { it.text })
+        assertEquals(listOf("ALT 11 m", "±5 m", "135° SE", "31°C CLEAR"), s.chips.map { it.text })
         assertTrue(spec(StampFields(showWeather = false), weather = "31°C CLEAR").chips.none { "CLEAR" in it.text })
     }
 

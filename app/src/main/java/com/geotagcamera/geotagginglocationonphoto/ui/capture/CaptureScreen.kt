@@ -44,6 +44,8 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateColorAsState
@@ -411,13 +413,7 @@ private fun CameraContent(
         val listener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(degrees: Int) {
                 if (degrees == ORIENTATION_UNKNOWN) return
-                val rotation = when (degrees) {
-                    in 45 until 135 -> Surface.ROTATION_270
-                    in 135 until 225 -> Surface.ROTATION_180
-                    in 225 until 315 -> Surface.ROTATION_90
-                    else -> Surface.ROTATION_0
-                }
-                deviceRotation = rotation
+                deviceRotation = steadyRotation(degrees, deviceRotation)
             }
         }
         if (listener.canDetectOrientation()) listener.enable()
@@ -432,7 +428,7 @@ private fun CameraContent(
     // Read in the draw phase only: the animation never recomposes the screen.
     val iconRotation = Modifier.graphicsLayer { rotationZ = iconAngle.value }
     // The live stamp turns too, so it shows exactly where it will sit on the
-    // saved (rotated) photo. Snapped, not animated: its frame swaps width and height.
+    // saved (rotated) photo. Cross-faded, not turned: its frame swaps width and height.
     val stampAngle = uprightAngle(captureRotation, displayRotation)
 
     // Freeze-frame: on a ratio or lens change, the last preview frame stays on
@@ -1113,12 +1109,22 @@ private fun Viewfinder(
             }
     ) {
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-        frozenFrame?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        // Appears at once, then fades into the new camera's picture. The last frame is kept for the fade.
+        var lastFrozen by remember { mutableStateOf(frozenFrame) }
+        SideEffect { if (frozenFrame != null) lastFrozen = frozenFrame }
+        AnimatedVisibility(frozenFrame != null, enter = EnterTransition.None, exit = fadeOut(tween(180))) {
+            (frozenFrame ?: lastFrozen)?.let {
+                Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            DisposableEffect(Unit) { onDispose { lastFrozen = null } }
+        }
         if (gridOn || dragging) ThirdsGrid(strong = dragging)
         if (showLevel) LevelIndicator(gravity)
         // In 16:9 and Full the bars float over the frame: the stamp preview stays in the part
         // left clear, or it would sit under the shutter. The saved photo keeps it at the true edge.
-        RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) { LiveStamp(liveSpec) }
+        Crossfade(stampAngle, animationSpec = tween(180), label = "stampTurn") { angle ->
+            RotatedFrame(angle, Modifier.fillMaxSize().padding(contentPadding)) { LiveStamp(liveSpec) }
+        }
         reticle?.let { FocusReticle(it) }
         exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(contentPadding).padding(end = 10.dp)) }
         countdown?.let {
@@ -1230,7 +1236,8 @@ private fun ExposureSlider(ui: ExposureUi, modifier: Modifier = Modifier) {
                     .pointerInput(Unit) {
                         detectVerticalDragGestures { change, _ ->
                             val r = range
-                            val f = 1f - (change.position.y / size.height).coerceIn(0f, 1f)
+                            // The knob's centre travels from 14 dp to 146 dp: map that span, so the knob stays under the finger.
+                            val f = 1f - ((change.position.y - 14.dp.toPx()) / 132.dp.toPx()).coerceIn(0f, 1f)
                             onChange((r.first + f * (r.last - r.first)).roundToInt())
                         }
                     }
@@ -1320,7 +1327,14 @@ private fun ControlButtons(
     beforeSettings: @Composable () -> Unit = {},
     onPro: (() -> Unit)? = null
 ) {
-    if (showFlash) GlassIconButton(flashIcon(flashMode), flashLabel(flashMode), onFlash, iconModifier)
+    // The slot stays while the front camera (no flash) is in use, so the other buttons do not slide.
+    val context = LocalContext.current
+    val phoneHasFlash = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_FLASH) }
+    if (showFlash || phoneHasFlash) GlassIconButton(
+        if (showFlash) flashIcon(flashMode) else flashIcon(ImageCapture.FLASH_MODE_OFF),
+        if (showFlash) flashLabel(flashMode) else tr("No flash on this camera"),
+        onFlash, iconModifier, enabled = showFlash
+    )
     GlassTextButton(aspectLabel(aspect), tr("Aspect ratio {0}", aspectLabel(aspect)), onAspect, iconModifier)
     GlassIconButton(
         when (gridMode) { GRID_OFF -> Icons.Filled.GridOff; GRID_LEVEL -> Icons.Filled.Straighten; else -> Icons.Filled.GridOn },
@@ -1338,7 +1352,7 @@ private fun ControlButtons(
 }
 
 @Composable
-private fun GlassIconButton(icon: ImageVector, description: String, onClick: () -> Unit, contentModifier: Modifier = Modifier) {
+private fun GlassIconButton(icon: ImageVector, description: String, onClick: () -> Unit, contentModifier: Modifier = Modifier, enabled: Boolean = true) {
     val press = remember { MutableInteractionSource() }
     val pressScale = rememberPressScale(press)
     Box(
@@ -1348,10 +1362,10 @@ private fun GlassIconButton(icon: ImageVector, description: String, onClick: () 
             .clip(CircleShape)
             .background(Glass)
             .border(BorderStroke(1.dp, GlassBorder), CircleShape)
-            .clickable(press, ripple(), role = Role.Button, onClickLabel = description, onClick = onClick),
+            .clickable(press, ripple(), enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = description, tint = Ink, modifier = contentModifier.size(22.dp))
+        Icon(icon, contentDescription = description, tint = if (enabled) Ink else Ink.copy(alpha = 0.38f), modifier = contentModifier.size(22.dp))
     }
 }
 
@@ -1485,7 +1499,14 @@ private fun formatZoom(z: Float): String =
 /** Photo / Night / HDR, only listing the modes this phone's camera actually provides. */
 @Composable
 private fun ModePicker(modes: List<Int>, selected: Int, vertical: Boolean, onSelect: (Int) -> Unit) {
-    if (modes.size <= 1) return
+    // A camera without modes (often the front one) keeps the row's space once it has been shown,
+    // or the shutter and the frame would jump on every switch.
+    var shown by rememberSaveable { mutableStateOf(false) }
+    if (modes.size > 1) SideEffect { shown = true }
+    else {
+        if (shown && !vertical) Spacer(Modifier.height(48.dp))
+        return
+    }
     val haptic = LocalHapticFeedback.current
     val content: @Composable () -> Unit = {
         modes.forEach { mode ->
@@ -1719,6 +1740,27 @@ private fun snapForTemplate(anchor: StampAnchor, template: StampTemplate?): Stam
         else -> StampAnchor.BOTTOM_CENTER
     }
     else -> anchor
+}
+
+/**
+ * The way the phone is held, from the sensor's [degrees]. A new side is taken only 15° past the
+ * halfway line, so a phone held near 45° keeps its side instead of flipping back and forth.
+ */
+internal fun steadyRotation(degrees: Int, current: Int): Int {
+    val centre = when (current) {
+        Surface.ROTATION_270 -> 90
+        Surface.ROTATION_180 -> 180
+        Surface.ROTATION_90 -> 270
+        else -> 0
+    }
+    val away = Math.floorMod(degrees - centre, 360).let { minOf(it, 360 - it) }
+    if (away <= 60) return current
+    return when (Math.floorMod(degrees, 360)) {
+        in 45 until 135 -> Surface.ROTATION_270
+        in 135 until 225 -> Surface.ROTATION_180
+        in 225 until 315 -> Surface.ROTATION_90
+        else -> Surface.ROTATION_0
+    }
 }
 
 /**
@@ -2017,6 +2059,10 @@ private fun shareImage(context: Context, uriString: String) {
  */
 private fun PreviewView.halfSizeFrame(): ImageBitmap? = runCatching {
     val texture = (0 until childCount).map { getChildAt(it) }.filterIsInstance<android.view.TextureView>().firstOrNull()
-    val bitmap = if (texture != null && texture.width > 1 && texture.height > 1) texture.getBitmap(texture.width / 2, texture.height / 2) else bitmap
+    // CameraX lays the texture out in the sensor's shape and corrects it with the view's scale, which
+    // getBitmap leaves out: without it the frozen picture is squashed.
+    val w = texture?.let { (it.width * kotlin.math.abs(it.scaleX) / 2).roundToInt() } ?: 0
+    val h = texture?.let { (it.height * kotlin.math.abs(it.scaleY) / 2).roundToInt() } ?: 0
+    val bitmap = if (texture != null && w > 0 && h > 0) texture.getBitmap(w, h) else bitmap
     bitmap?.asImageBitmap()
 }.getOrNull()

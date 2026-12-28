@@ -75,6 +75,8 @@ android {
     }
 
     buildTypes {
+        // Installs beside the store version, so a test build never replaces it or its photos list.
+        debug { applicationIdSuffix = ".debug" }
         release {
             // Signed with the permanent release key when it is configured; otherwise
             // left unsigned (what F-Droid expects: it signs its own builds).

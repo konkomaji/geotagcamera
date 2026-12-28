@@ -280,7 +280,7 @@ class ProjectReport(private val context: Context) {
         val gps = listOfNotNull(
             p.accuracyMeters?.let { "±%.0f m".format(Locale.US, it) },
             p.altitudeMeters?.let { "alt %.0f m".format(Locale.US, it) },
-            p.bearingDegrees?.let { "%.0f°".format(Locale.US, it) }
+            p.bearingDegrees?.let { com.geotagcamera.geotagginglocationonphoto.location.formatBearing(it) }
         ).joinToString("  ·  ")
         if (head != coords(p)) y = fact(tr("Coordinates"), coords(p), 1)
         if (gps.isNotEmpty()) y = fact(tr("GPS"), gps, 1)

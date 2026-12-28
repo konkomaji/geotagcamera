@@ -65,7 +65,9 @@ private val SurfaceLightColors = lightColorScheme(
     surfaceContainer = SurfaceCard,
     surfaceContainerLow = SurfaceCard,
     surfaceContainerHigh = SurfaceCard,
+    surfaceContainerHighest = SurfaceDim,
     outline = SurfaceOutline,
+    outlineVariant = SurfaceOutline,
     error = AccentTamper,
     onError = Color.White
 )
@@ -87,7 +89,14 @@ private val SurfaceDarkColors = darkColorScheme(
     onSurface = ChromeInk,
     surfaceVariant = ChromePill,
     onSurfaceVariant = ChromeMuted,
+    // Menus, dialogs and sheets. Left out, Material fills these with its own purple-greys.
+    surfaceContainerLowest = ChromeBase,
+    surfaceContainerLow = ChromePill,
+    surfaceContainer = ChromePill,
+    surfaceContainerHigh = ChromePill,
+    surfaceContainerHighest = ChromeOutline,
     outline = ChromeOutline,
+    outlineVariant = ChromeOutline,
     error = AccentTamper,
     onError = Color.White
 )
@@ -110,7 +119,14 @@ private val ChromeColors = darkColorScheme(
     onSurface = ChromeInk,
     surfaceVariant = ChromePill,
     onSurfaceVariant = ChromeMuted,
+    // Menus, dialogs and sheets. Left out, Material fills these with its own purple-greys.
+    surfaceContainerLowest = ChromeBase,
+    surfaceContainerLow = ChromePill,
+    surfaceContainer = ChromePill,
+    surfaceContainerHigh = ChromePill,
+    surfaceContainerHighest = ChromeOutline,
     outline = ChromeOutline,
+    outlineVariant = ChromeOutline,
     error = AccentTamper,
     onError = Color.White
 )

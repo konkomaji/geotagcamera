@@ -34,7 +34,7 @@ import com.geotagcamera.geotagginglocationonphoto.ui.theme.StampType
  * Bar layout (1.3): a compact inset card on the top or bottom edge, built to
  * a height budget instead of growing a row per field.
  *
- *   [map]  [ Place name  IND                       | logo or     ]
+ *   [map]  [ Place name  (flag)                    | logo or     ]
  *   [tile] [ Plus code, full address, wrapping onto | signature   ]
  *   [    ] [ as many lines as it needs             |             ]
  *   [    ] [ Lat 22.834455°  Long 87.970336°       | org name    ]
@@ -79,7 +79,7 @@ object StampPainter {
         // passes; the tile cap keeps it from feeding on itself.
         val tileCap = outerWidth * MAX_TILE_SHARE
         var cardHeight = (barTextHeight(spec, tm, lineGap) + padV * 2).coerceAtLeast(px(28f))
-        var lines = BarLines(null, null, emptyList(), null, null, 0f, 0f)
+        var lines = BarLines(null, null, false, emptyList(), null, null, 0f, 0f)
         var textWidth = 1f
         var cardWidth = outerWidth
         var rightColWidth = 0f
@@ -138,17 +138,17 @@ object StampPainter {
         val textX = cardX + padH
         var y = y0 + padV
 
-        // Line 1: place name + ISO-3 country chip after its last line.
+        // Line 1: place name + country flag (or ISO-3 chip) after its last line.
         lines.title?.let { title ->
             drawText(title, topLeft = Offset(textX, y))
             lines.country?.let { c ->
-                val chipPadH = px(3f)
+                val chipPadH = if (lines.countryIsFlag) 0f else px(3f)
                 val last = title.lineCount - 1
                 val chipX = textX + title.getLineRight(last) + px(5f)
                 val chipH = c.size.height.toFloat()
                 val lineTop = title.getLineTop(last)
                 val chipY = y + lineTop + (title.getLineBottom(last) - lineTop - chipH) / 2f
-                drawRoundRect(StampColors.CountryChip, Offset(chipX, chipY), Size(c.size.width + chipPadH * 2, chipH), CornerRadius(px(2.5f)))
+                if (!lines.countryIsFlag) drawRoundRect(StampColors.CountryChip, Offset(chipX, chipY), Size(c.size.width + chipPadH * 2, chipH), CornerRadius(px(2.5f)))
                 drawText(c, topLeft = Offset(chipX + chipPadH, chipY))
             }
             y += title.size.height + lineGap
@@ -208,6 +208,7 @@ object StampPainter {
     private class BarLines(
         val title: TextLayoutResult?,
         val country: TextLayoutResult?,
+        val countryIsFlag: Boolean,
         val body: List<TextLayoutResult>,
         val meta: TextLayoutResult?,
         val marks: TextLayoutResult?,
@@ -217,8 +218,9 @@ object StampPainter {
 
     /** Measures the Bar's text at [width]: every line wraps, nothing is cut. */
     private fun DrawScope.barLines(spec: StampSpec, tm: TextMeasurer, width: Float, metaRowWidth: Float, lineGap: Float): BarLines {
-        val country = spec.countryCode?.let { tm.measure(it, StampType.Country, maxLines = 1) }
-        val chipReserve = country?.let { it.size.width + px(3f) * 2 + px(5f) } ?: 0f
+        val country = spec.countryFlag?.let { tm.measure(it, StampType.Flag, maxLines = 1) }
+            ?: spec.countryCode?.let { tm.measure(it, StampType.Country, maxLines = 1) }
+        val chipReserve = country?.let { it.size.width + (if (spec.countryFlag != null) 0f else px(3f) * 2) + px(5f) } ?: 0f
         val title = spec.placeName?.let { place ->
             // The chip sits after the last line. Wrap at full width; only if the chip then
             // does not fit after the last line is the title laid out narrower for it.
@@ -243,7 +245,7 @@ object StampPainter {
         val heights = listOfNotNull(title?.size?.height?.toFloat()) + body.map { it.size.height.toFloat() } +
             listOfNotNull(metaHeight.takeIf { it > 0f })
         val height = if (heights.isEmpty()) 0f else heights.sum() + lineGap * (heights.size - 1)
-        return BarLines(title, country, body, meta, marks, metaHeight, height)
+        return BarLines(title, country, spec.countryFlag != null, body, meta, marks, metaHeight, height)
     }
 
     private fun dateTimeLine(spec: StampSpec): String? =
