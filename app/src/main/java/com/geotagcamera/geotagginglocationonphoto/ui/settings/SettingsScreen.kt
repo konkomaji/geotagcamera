@@ -75,11 +75,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.geotagcamera.geotagginglocationonphoto.location.AddressParts
+import com.geotagcamera.geotagginglocationonphoto.location.CompassHeading
 import com.geotagcamera.geotagginglocationonphoto.location.LocationFix
 import com.geotagcamera.geotagginglocationonphoto.stamp.LogoDecoder
 import com.geotagcamera.geotagginglocationonphoto.stamp.StampDateFormat
@@ -114,12 +116,14 @@ private val SURFACED = listOf(
     StampToggle(trKey("Map thumbnail"), trKey("Small street map (uses network)"), { it.showMap }, { f, v -> f.copy(showMap = v) })
 )
 
+private val BEARING = trKey("Bearing")
+
 private val MORE = listOf(
     StampToggle(trKey("Country flag"), trKey("Beside the place name"), { it.showCountry }, { f, v -> f.copy(showCountry = v) }),
     StampToggle(trKey("GMT offset"), trKey("Time-zone offset after the time"), { it.showGmtOffset }, { f, v -> f.copy(showGmtOffset = v) }),
     StampToggle(trKey("Altitude"), trKey("Height above sea level"), { it.showAltitude }, { f, v -> f.copy(showAltitude = v) }),
     StampToggle(trKey("Accuracy"), trKey("GPS accuracy radius"), { it.showAccuracy }, { f, v -> f.copy(showAccuracy = v) }),
-    StampToggle(trKey("Bearing"), trKey("Compass direction the camera faces"), { it.showBearing }, { f, v -> f.copy(showBearing = v) }),
+    StampToggle(BEARING, trKey("Where the camera points, with a cone on the map"), { it.showBearing }, { f, v -> f.copy(showBearing = v) }),
     StampToggle(trKey("Weather"), trKey("Temperature and conditions (uses network)"), { it.showWeather }, { f, v -> f.copy(showWeather = v) }),
     StampToggle(trKey("Organisation name"), trKey("Your organisation's name in the footer"), { it.showOrgLabelToggle }, { f, v -> f.copy(showOrgLabelToggle = v) }),
     StampToggle(trKey("Organisation logo"), trKey("Your logo in the footer"), { it.showOrgLogo }, { f, v -> f.copy(showOrgLogo = v) }),
@@ -552,9 +556,11 @@ private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> U
 
 @Composable
 private fun ToggleRow(toggle: StampToggle, fields: StampFields, viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val hasCompass = remember { CompassHeading(context).available }
     SwitchRow(
         title = tr(toggle.label),
-        subtitle = tr(toggle.description),
+        subtitle = if (toggle.label == BEARING && !hasCompass) tr("This phone has no compass") else tr(toggle.description),
         checked = toggle.isChecked(fields),
         onChange = { checked -> viewModel.update { toggle.apply(it, checked) } }
     )

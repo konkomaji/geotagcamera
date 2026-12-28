@@ -409,6 +409,7 @@ private fun CameraContent(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { autoRotate = isAutoRotateOn(context) }
     val captureRotation = if (autoRotate && !compactWindow) displayRotation else deviceRotation
     LaunchedEffect(imageCapture, captureRotation) { imageCapture.targetRotation = captureRotation }
+    LaunchedEffect(lensFacing, captureRotation) { viewModel.setCameraPose(lensFacing == CameraSelector.DEFAULT_FRONT_CAMERA, captureRotation) }
     DisposableEffect(imageCapture) {
         val listener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(degrees: Int) {

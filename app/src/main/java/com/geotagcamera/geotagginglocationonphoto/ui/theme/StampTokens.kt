@@ -26,6 +26,12 @@ object StampColors {
     val CountryText = Color(0xFF0A0C0E)
     val MapCreditText = Color(0xC8282828)
     val MapCreditBack = Color(0x96FFFFFF)
+    val Pin = Color(0xFFE53935)
+    val PinShadow = Color(0x46000000)
+    val Cone = Color(0xB31A73E8)
+    val ConeEdge = Color(0x331A73E8)
+    val ConeLine = Color(0xCC1A73E8)
+    val NorthBack = Color(0xD9FFFFFF)
 }
 
 private val Tight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
@@ -48,6 +54,8 @@ object StampType {
     val Country = TextStyle(fontFamily = RobotoMono, fontWeight = FontWeight.Bold, fontSize = 7.sp, lineHeight = 10.sp, color = StampColors.CountryText, lineHeightStyle = Tight)
     /** The map credit; [StampPainter] sets its size from the map tile. */
     val MapCredit = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Normal, lineHeight = 1.1.em, color = StampColors.MapCreditText, lineHeightStyle = Tight)
+    /** The N on the map; sized from the map tile like the credit. */
+    val North = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.SemiBold, lineHeight = 1.1.em, color = StampColors.CountryText, lineHeightStyle = Tight)
     /** Country flags from the bundled font, so a stamp shows the same flag on every phone. */
     val Flag = TextStyle(
         fontFamily = FontFamily(Font(R.font.noto_color_flags)), fontSize = 11.sp, lineHeight = 14.sp, lineHeightStyle = Tight,

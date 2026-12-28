@@ -13,7 +13,7 @@ enum class UserProfile(val title: String, val summary: String, val details: List
         title = trKey("Field"),
         summary = trKey("Students, NGO and field staff. Quick, simple, light on the phone."),
         details = listOf(
-            trKey("Point and shoot: place, address, coordinates and time on every photo"),
+            trKey("Point and shoot: place, address, time and direction on every photo"),
             trKey("Fewer settings to think about"),
             trKey("Signing happens quietly in the background")
         )
@@ -32,7 +32,7 @@ enum class UserProfile(val title: String, val summary: String, val details: List
     fun applyDefaults(fields: StampFields): StampFields = when (this) {
         FIELD -> fields.copy(
             showAltitude = false,
-            showBearing = false,
+            showBearing = true,
             showWeather = false,
             requireSignature = false
         )

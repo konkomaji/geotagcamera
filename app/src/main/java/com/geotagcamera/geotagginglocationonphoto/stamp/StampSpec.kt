@@ -47,6 +47,8 @@ data class StampSpec(
     val showSignedMark: Boolean,
     val showBrandMark: Boolean,
     val mapTile: ImageBitmap?,
+    /** True direction of the camera, drawn as a cone on the map. */
+    val bearingDegrees: Float? = null,
     /** The field worker's drawn signature, shown in the Bar's right column. */
     val signature: ImageBitmap? = null,
     /** Capture note and/or the fixed custom text, as one line. */
@@ -106,7 +108,7 @@ fun buildStampSpec(
     val chips = buildList {
         if (fields.showAltitude) fix.altitudeMeters?.takeIf { it.isFinite() }?.let { add(StampChip(tr("ALT {0} m", it.roundToInt()))) }
         if (fields.showAccuracy) fix.accuracyMeters?.takeIf { it.isFinite() }?.let { add(StampChip("±${it.roundToInt()} m")) }
-        if (fields.showBearing) fix.bearingDegrees?.takeIf { it.isFinite() }?.let { add(StampChip(formatBearing(it))) }
+        if (fields.showBearing) fix.bearingDegrees?.takeIf { it.isFinite() }?.let { add(StampChip((if (fix.bearingApproximate) "~" else "") + formatBearing(it))) }
         // Weather text is fetched by the caller (WeatherRepository needs network,
         // which this pure function has none of) and passed in already-formatted;
         // gated here so the live overlay and the burn-in stay identical.
@@ -132,6 +134,7 @@ fun buildStampSpec(
         // The app's name must not vouch for a photo it did not take.
         showBrandMark = fields.showBrandMark && importedFrom == null,
         mapTile = if (fields.showMap) mapTile?.asImageBitmap() else null,
+        bearingDegrees = fix.bearingDegrees?.takeIf { fields.showBearing && it.isFinite() },
         signature = signature?.asImageBitmap(),
         noteLine = listOfNotNull(
             note?.trim()?.takeIf { it.isNotEmpty() },

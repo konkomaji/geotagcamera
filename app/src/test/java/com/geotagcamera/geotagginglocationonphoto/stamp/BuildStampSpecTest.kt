@@ -79,6 +79,12 @@ class BuildStampSpecTest {
     }
 
     @Test
+    fun `direction cone follows the bearing toggle`() {
+        assertEquals(135f, spec(StampFields(showBearing = true)).bearingDegrees)
+        assertNull(spec(StampFields(showBearing = false)).bearingDegrees)
+    }
+
+    @Test
     fun `org label only when toggled on and non-blank`() {
         assertNull(spec(StampFields(orgLabel = "   ")).orgLabel)
         assertNull(spec(StampFields(orgLabel = "ACME", showOrgLabelToggle = false)).orgLabel)

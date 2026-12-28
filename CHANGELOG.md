@@ -6,10 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Direction on the map**: a blue cone on the stamp's small map shows where the camera pointed, with a north mark. The cone moves live before you take the photo and is printed on it. It shows when Bearing is on (Settings > Stamp fields). Bearing is now on from the start for new users; your own setting stays as it is.
+- **Weak compass**: near metal or a magnet the app tells you once, and the stamp marks the direction as approximate (~245° SW).
+
 ### Changed
 - **Country flag on the stamp**: the stamp shows the country's flag beside the place name instead of the letters (IND). The flags of all countries are built into the app, so they need no internet and look the same on every phone.
+- **The direction is always saved with the photo**, also when the stamp does not show it. You find it on the photo's page, in its EXIF data and in exports.
+- **Empty map in open land**: when the small map has no road, water or name to show, it zooms out by itself, up to about 13 km.
 
 ### Fixed
+- **Wrong direction in some positions**: a photo taken steeply upwards, a sideways photo pointed at the ground, and a front camera photo now show the direction the camera faced.
 - **Map credit on the stamp**: "© OpenStreetMap" is always whole. On a tall stamp its end was cut off.
 
 ## [1.4.6] - 2026-12-27

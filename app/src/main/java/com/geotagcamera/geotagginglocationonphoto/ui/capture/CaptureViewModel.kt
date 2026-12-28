@@ -26,6 +26,7 @@ import com.geotagcamera.geotagginglocationonphoto.exif.XmpWriter
 import com.geotagcamera.geotagginglocationonphoto.location.AddressParts
 import com.geotagcamera.geotagginglocationonphoto.location.GeocoderRepository
 import com.geotagcamera.geotagginglocationonphoto.location.CompassHeading
+import com.geotagcamera.geotagginglocationonphoto.location.Heading
 import com.geotagcamera.geotagginglocationonphoto.location.LocationFix
 import com.geotagcamera.geotagginglocationonphoto.location.LocationProvider
 import com.geotagcamera.geotagginglocationonphoto.location.map.MapEngine
@@ -215,8 +216,15 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     val locationChip: StateFlow<LocationChipState> = _locationChip.asStateFlow()
 
     private val _latestFix = MutableStateFlow<LocationFix?>(null)
-    /** Magnetic heading of the back camera while the bearing field is on, else null. */
-    private val _heading = MutableStateFlow<Float?>(null)
+    /** Compass heading of the camera in use while the viewfinder is open; null without a compass. */
+    private val _heading = MutableStateFlow<Heading?>(null)
+    /** Front camera or not, and how the photo is held (Surface.ROTATION_*). */
+    private val cameraPose = MutableStateFlow(false to android.view.Surface.ROTATION_0)
+    fun setCameraPose(front: Boolean, rotation: Int) { cameraPose.value = front to rotation }
+    private var weakCompassTold = false
+    /** The heading for the live stamp: null while the stamp does not show it, so it is not redrawn at every degree. */
+    private val shownHeading = combine(stampFields.map { it.showBearing }.distinctUntilChanged(), _heading) { on, h -> h.takeIf { on } }
+        .distinctUntilChanged()
     private val _liveData = MutableStateFlow<LiveStampData?>(null)
 
     /** Newest photo in the index: survives restarts and follows deletes made anywhere. */
@@ -253,7 +261,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
      * weather from the last resolve near it.
      */
     val liveSpec: StateFlow<StampSpec?> =
-        combine(combine(stampFields, captureNote) { f, n -> f to n }, _liveData, combine(_latestFix, _heading) { f, h -> f to h }, orgLogo, minuteTicker) { (fields, note), data, (latest, heading), logo, now ->
+        combine(combine(stampFields, captureNote) { f, n -> f to n }, _liveData, combine(_latestFix, shownHeading) { f, h -> f to h }, orgLogo, minuteTicker) { (fields, note), data, (latest, heading), logo, now ->
             // An old position is not shown as the current one; the shutter would not use it either.
             val fix = (latest ?: data?.fix)?.takeIf { it.ageMs() <= MAX_FIX_AGE_MS }?.withHeading(heading) ?: return@combine null
             val near = data?.takeIf { distanceMeters(it.fix, fix) <= REUSE_RESOLVE_WITHIN_M }
@@ -281,8 +289,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val squareCrop: Boolean,
         val note: String? = null,
         val projectId: Long? = null,
-        /** Magnetic camera heading at the shutter press, like the capture time. */
-        val headingDegrees: Float? = null,
+        /** Compass heading at the shutter press, like the capture time. */
+        val heading: Heading? = null,
         /** Where the phone was at the shutter press; null when no recent fix existed then. */
         val fix: LocationFix? = null,
         val shutterElapsedNanos: Long = android.os.SystemClock.elapsedRealtimeNanos(),
@@ -332,12 +340,17 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
             }
-            // Compass only while the bearing field is on: the sensors cost battery.
+            // Always on with the viewfinder: a direction that was not recorded can never be added later.
             launch {
                 try {
-                    stampFields.map { it.showBearing }.distinctUntilChanged().collectLatest { on ->
-                        _heading.value = null
-                        if (on) compass.headings().collect { _heading.value = it }
+                    cameraPose.collectLatest { (front, rotation) ->
+                        compass.headings(front, rotation) { _latestFix.value?.let(CompassHeading::fieldStrength) }.collect {
+                            _heading.value = it
+                            if (it.weak && !weakCompassTold && stampFields.value.showBearing) {
+                                weakCompassTold = true
+                                notice(tr("Compass is weak. Move away from metal, or move the phone in a figure 8."))
+                            }
+                        }
                     }
                 } finally {
                     _heading.value = null
@@ -353,8 +366,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** The stamp's bearing: the camera's compass heading, corrected to true north at [this] fix. */
-    private fun LocationFix.withHeading(magneticDegrees: Float?): LocationFix =
-        copy(bearingDegrees = magneticDegrees?.let { CompassHeading.toTrueNorth(it, this) })
+    private fun LocationFix.withHeading(heading: Heading?): LocationFix =
+        copy(bearingDegrees = heading?.let { CompassHeading.toTrueNorth(it.degrees, this) }, bearingApproximate = heading?.weak == true)
 
     private fun locationServicesOn(): Boolean = runCatching {
         val lm = getApplication<Application>().getSystemService(android.location.LocationManager::class.java)
@@ -428,7 +441,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             file, capturedAt, squareCrop = aspect == CaptureAspect.RATIO_1_1,
             note = captureNote.value.trim().ifEmpty { null },
             projectId = activeProject.value?.id,
-            headingDegrees = _heading.value,
+            heading = _heading.value,
             fix = _latestFix.value?.takeIf { it.ageMs() <= MAX_FIX_AGE_MS },
             tilt = tilt
         )
@@ -582,7 +595,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launchSafely(tag = "Capture") { withContext(NonCancellable) {
             var held = false
             try {
-                val fix = (knownFix ?: pickFix(capture))?.withHeading(capture.headingDegrees)
+                val fix = (knownFix ?: pickFix(capture))?.withHeading(capture.heading)
                 if (fix == null) {
                     if (_locationChip.value == LocationChipState.PermissionDenied) {
                         _uiState.value = CaptureUiState.Error(tr("Location is off. Allow location to geotag photos."))

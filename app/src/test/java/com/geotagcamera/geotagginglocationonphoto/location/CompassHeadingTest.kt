@@ -1,7 +1,10 @@
 package com.geotagcamera.geotagginglocationonphoto.location
 
+import android.view.Surface
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
 import kotlin.math.sin
@@ -49,5 +52,45 @@ class CompassHeadingTest {
         assertEquals(2f, CompassHeading.angleDiff(359f, 1f), 0.001f)
         assertEquals(0f, CompassHeading.normalize(360f), 0.001f)
         assertEquals(350f, CompassHeading.normalize(-10f), 0.001f)
+    }
+
+    /** Back camera facing [heading], pitched [up] degrees above the horizon, phone held as [rotation]. */
+    private fun held(heading: Double, up: Double, rotation: Int): FloatArray {
+        val h = Math.toRadians(heading); val e = Math.toRadians(up)
+        val view = doubleArrayOf(sin(h) * cos(e), cos(h) * cos(e), sin(e))
+        val top = doubleArrayOf(-sin(h) * sin(e), -cos(h) * sin(e), cos(e)) // the photo's top edge
+        val right = doubleArrayOf(cos(h), -sin(h), 0.0)
+        fun neg(v: DoubleArray) = DoubleArray(3) { -v[it] }
+        val (x, y) = when (rotation) {
+            Surface.ROTATION_90 -> neg(top) to right
+            Surface.ROTATION_180 -> neg(right) to neg(top)
+            Surface.ROTATION_270 -> top to neg(right)
+            else -> right to top
+        }
+        val z = neg(view)
+        return FloatArray(9) { i -> when (i % 3) { 0 -> x[i / 3]; 1 -> y[i / 3]; else -> z[i / 3] }.toFloat() }
+    }
+
+    @Test fun everyTiltAndEveryHoldGivesTheSameHeading() {
+        for (rotation in 0..3) for (up in listOf(-89.0, -70.0, -60.0, -20.0, 0.0, 30.0, 60.0, 70.0, 89.0)) for (h in listOf(10.0, 200.0, 355.0)) {
+            val got = CompassHeading.cameraAzimuthDegrees(held(h, up, rotation), rotation = rotation)!!
+            assertEquals("heading $h, $up up, rotation $rotation", 0f, CompassHeading.angleDiff(got, h.toFloat()), 0.1f)
+        }
+    }
+
+    @Test fun frontCameraLooksTheOtherWay() {
+        for (tilt in listOf(-80.0, 0.0, 40.0, 80.0)) {
+            val got = CompassHeading.cameraAzimuthDegrees(held(90.0, tilt, Surface.ROTATION_0), front = true)!!
+            assertEquals("tilt $tilt", 0f, CompassHeading.angleDiff(got, 270f), 0.1f)
+        }
+    }
+
+    @Test fun weakCompassNeedsTwoSecondsAndRecovers() {
+        val q = CompassQuality()
+        q.add(46f, 3, 46f, 0); assertFalse(q.weak)
+        q.add(90f, 3, 46f, 100); q.add(46f, 3, 46f, 1_500); q.add(90f, 3, 46f, 2_200); assertFalse("a short disturbance", q.weak)
+        q.add(90f, 3, 46f, 4_300); assertTrue("metal close by", q.weak)
+        q.add(46f, 3, 46f, 4_400); assertTrue(q.weak); q.add(46f, 3, 46f, 6_500); assertFalse(q.weak)
+        q.add(46f, 0, null, 7_000); q.add(46f, 0, null, 9_100); assertTrue("the sensor asks for calibration", q.weak)
     }
 }

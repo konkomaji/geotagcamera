@@ -6,8 +6,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -128,7 +131,10 @@ object StampPainter {
         // the width is capped the map is centre-cropped to the taller shape.
         spec.mapTile?.let { tile ->
             drawImageClipped(tile, Offset(x0, y0), Size(tileSize, cardHeight), corner, crop = true)
-            drawMapCredit(tm, Rect(Offset(x0, y0), Size(tileSize, cardHeight)), corner)
+            val tileRect = Rect(Offset(x0, y0), Size(tileSize, cardHeight))
+            spec.bearingDegrees?.let { drawDirection(tm, tileRect, it) }
+            drawPin(tileRect)
+            drawMapCredit(tm, tileRect, corner)
             drawRoundRect(StampColors.Border, Offset(x0, y0), Size(tileSize, cardHeight), corner, style = Stroke(px(1f)))
         }
 
@@ -345,6 +351,51 @@ object StampPainter {
         }
     }
 
+    /** Where the camera pointed: a cone from the photo's place, and the north mark that makes it readable. The map is always north-up. */
+    private fun DrawScope.drawDirection(tm: TextMeasurer, tile: Rect, degrees: Float) {
+        if (tile.width < 1f) return
+        val radius = tile.width * 0.42f
+        val circle = Rect(tile.center, radius)
+        // Compose angles start at east; a compass starts at north. shortcut: fixed width, use the lens angle if someone measures from it.
+        val cone = Path().apply {
+            moveTo(tile.center.x, tile.center.y)
+            arcTo(circle, degrees - 90f - CONE_DEGREES / 2, CONE_DEGREES, forceMoveTo = false)
+            close()
+        }
+        drawPath(cone, Brush.radialGradient(listOf(StampColors.Cone, StampColors.ConeEdge), tile.center, radius))
+        drawPath(cone, StampColors.ConeLine, style = Stroke(tile.width * 0.008f, join = StrokeJoin.Round))
+
+        val n = tm.measure("N", StampType.North.copy(fontSize = (tile.width * 0.085f).toSp()), softWrap = false, maxLines = 1)
+        val arrow = tile.width * 0.055f
+        val pad = tile.width * 0.025f
+        val w = maxOf(n.size.width.toFloat(), arrow * 1.4f) + pad * 2
+        val h = arrow + n.size.height + pad * 2
+        val at = Offset(tile.right - w - pad * 1.6f, tile.top + pad * 1.6f)
+        drawRoundRect(StampColors.NorthBack, at, Size(w, h), CornerRadius(w * 0.3f))
+        val mid = at.x + w / 2
+        drawPath(Path().apply {
+            moveTo(mid, at.y + pad); lineTo(mid + arrow * 0.6f, at.y + pad + arrow); lineTo(mid - arrow * 0.6f, at.y + pad + arrow); close()
+        }, StampColors.Pin)
+        drawText(n, topLeft = Offset(mid - n.size.width / 2f, at.y + pad + arrow))
+    }
+
+    /** Teardrop pin whose tip sits exactly on the capture point. */
+    private fun DrawScope.drawPin(tile: Rect) {
+        val (cx, cy) = tile.center
+        val r = maxOf(tile.width, tile.height) * 0.055f
+        val pin = Path().apply {
+            moveTo(cx, cy)
+            cubicTo(cx - r * 0.35f, cy - r * 0.9f, cx - r, cy - r * 1.3f, cx - r, cy - r * 2.0f)
+            arcTo(Rect(cx - r, cy - r * 3.0f, cx + r, cy - r * 1.0f), 180f, 180f, forceMoveTo = false)
+            cubicTo(cx + r, cy - r * 1.3f, cx + r * 0.35f, cy - r * 0.9f, cx, cy)
+            close()
+        }
+        drawOval(StampColors.PinShadow, Offset(cx - r * 0.6f, cy - r * 0.18f), Size(r * 1.2f, r * 0.36f))
+        drawPath(pin, StampColors.Pin)
+        drawPath(pin, Color.White, style = Stroke(r * 0.16f))
+        drawCircle(Color.White, r * 0.38f, Offset(cx, cy - r * 2.0f))
+    }
+
     /** The credit the map licence asks for, sized to the tile so it is always whole. */
     private fun DrawScope.drawMapCredit(tm: TextMeasurer, tile: Rect, corner: CornerRadius) {
         if (tile.width < 1f) return
@@ -362,6 +413,8 @@ object StampPainter {
 
     /** Widest the Bar gets, in reference dp (the frame's short side is 360). */
     private const val MAX_BAR_WIDTH_DP = 560f
+
+    private const val CONE_DEGREES = 60f
 
     private const val NBSP = ' '
 

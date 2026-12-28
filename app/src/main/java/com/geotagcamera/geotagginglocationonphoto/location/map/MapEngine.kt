@@ -38,19 +38,24 @@ class MapEngine(context: Context) {
     private val appContext = context.applicationContext
 
     /**
-     * @return a square map image centred on the point with a pin, or null.
+     * @return a square, north-up map image centred on the point, or null. In open land the
+     * street view shows nothing, so it looks wider until there is a road, water or a name.
      */
-    suspend fun thumbnail(latitude: Double, longitude: Double, sizePx: Int = 512, zoom: Double = 16.0): Bitmap? =
+    suspend fun thumbnail(latitude: Double, longitude: Double, sizePx: Int = 512): Bitmap? {
+        var best: Bitmap? = null
         withTimeoutOrNull(SNAPSHOT_TIMEOUT_MS) {
             val savedStyle = runCatching { OfflineMaps.savedStyle(appContext, latitude, longitude) }.getOrNull()
-            val raw = withContext(Dispatchers.Main) { snapshot(latitude, longitude, sizePx, zoom, savedStyle) } ?: return@withTimeoutOrNull null
-            withContext(Dispatchers.Default) {
-                // Inside a downloaded area the tiles are known to be there; sparse
-                // farmland can look "blank" to the heuristic, so trust the area.
-                if (savedStyle == null && looksBlank(raw)) { android.util.Log.i(TAG, "snapshot blank (no tiles cached)"); raw.recycle(); null }
-                else decorate(raw)
+            for (zoom in ZOOMS) {
+                val map = withContext(Dispatchers.Main) { snapshot(latitude, longitude, sizePx, zoom, savedStyle) } ?: break
+                val detail = withContext(Dispatchers.Default) { mapDetail(map) }
+                android.util.Log.d(TAG, "zoom $zoom: detail $detail")
+                // Nothing at all: no tiles here, or land with nothing on it. Inside a downloaded area it is the land.
+                if (detail > 0f || savedStyle != null) best = map
+                if (detail >= ENOUGH_DETAIL) break
             }
         }
+        return best
+    }
 
     private suspend fun snapshot(lat: Double, lon: Double, sizePx: Int, zoom: Double, savedStyle: String?): Bitmap? {
         ensureInit(appContext)
@@ -145,55 +150,10 @@ class MapEngine(context: Context) {
         return bmp
     }
 
-    /**
-     * A render with no tiles (offline, never cached) is the style's flat
-     * background colour. Burning that in would be a lie, so treat it as no map.
-     */
-    private fun looksBlank(bmp: Bitmap): Boolean {
-        val step = (minOf(bmp.width, bmp.height) / 16).coerceAtLeast(1)
-        val first = bmp.getPixel(0, 0)
-        var distinct = 0
-        var y = 0
-        while (y < bmp.height) {
-            var x = 0
-            while (x < bmp.width) {
-                if (colorDistance(bmp.getPixel(x, y), first) > 24) distinct++
-                x += step
-            }
-            y += step
-        }
-        android.util.Log.d(TAG, "blank check: $distinct distinct samples")
-        // A tile-less render is the flat background colour: zero differing samples.
-        // Real maps, even empty farmland, have at least a road or field edge.
-        return distinct <= 1
-    }
-
-    private fun colorDistance(a: Int, b: Int): Int =
-        maxOf(kotlin.math.abs(Color.red(a) - Color.red(b)), kotlin.math.abs(Color.green(a) - Color.green(b)), kotlin.math.abs(Color.blue(a) - Color.blue(b)))
-
-    /** Centre pin. The OSM credit is drawn by StampPainter: painted in here, a crop would cut it. */
-    private fun decorate(bmp: Bitmap): Bitmap {
-        val canvas = Canvas(bmp)
-        val w = bmp.width.toFloat()
-        val cx = w / 2f
-        val cy = bmp.height / 2f
-        val r = w * 0.055f
-
-        // Teardrop pin whose tip sits exactly on the capture point.
-        val pin = Path().apply {
-            moveTo(cx, cy)
-            cubicTo(cx - r * 0.35f, cy - r * 0.9f, cx - r, cy - r * 1.3f, cx - r, cy - r * 2.0f)
-            arcTo(cx - r, cy - r * 3.0f, cx + r, cy - r * 1.0f, 180f, 180f, false)
-            cubicTo(cx + r, cy - r * 1.3f, cx + r * 0.35f, cy - r * 0.9f, cx, cy)
-            close()
-        }
-        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 0, 0, 0) }
-        canvas.drawOval(cx - r * 0.6f, cy - r * 0.18f, cx + r * 0.6f, cy + r * 0.18f, shadow)
-        canvas.drawPath(pin, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PIN_COLOR })
-        canvas.drawPath(pin, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = r * 0.16f })
-        canvas.drawCircle(cx, cy - r * 2.0f, r * 0.38f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-
-        return bmp
+    private fun mapDetail(bmp: Bitmap): Float {
+        val pixels = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        return mapDetail(pixels, bmp.width)
     }
 
     companion object {
@@ -201,6 +161,8 @@ class MapEngine(context: Context) {
         const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
         const val ATTRIBUTION = "OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors"
 
+        /** About 200 m, 800 m, 3 km and 13 km from edge to edge. */
+        private val ZOOMS = doubleArrayOf(16.0, 14.0, 12.0, 10.0)
         private const val TAG = "MapEngine"
         private const val THUMB_SIDE_DP = 180
         private const val SNAPSHOT_TIMEOUT_MS = 30_000L

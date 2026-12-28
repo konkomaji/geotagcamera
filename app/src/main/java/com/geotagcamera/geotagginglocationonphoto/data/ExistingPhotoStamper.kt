@@ -12,6 +12,7 @@ import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import com.geotagcamera.geotagginglocationonphoto.location.AddressParts
 import com.geotagcamera.geotagginglocationonphoto.location.GeocoderRepository
+import com.geotagcamera.geotagginglocationonphoto.location.CompassHeading
 import com.geotagcamera.geotagginglocationonphoto.location.LocationFix
 import com.geotagcamera.geotagginglocationonphoto.location.map.MapEngine
 import com.geotagcamera.geotagginglocationonphoto.security.OriginalBytes
@@ -204,7 +205,11 @@ class ExistingPhotoStamper(private val context: Context) {
                 accuracyMeters = number(ExifInterface.TAG_GPS_H_POSITIONING_ERROR),
                 bearingDegrees = number(ExifInterface.TAG_GPS_IMG_DIRECTION),
                 timestampEpochMs = takenAt
-            ) to takenAt
+            ).let { fix ->
+                // The stamped copy says "true north": a camera that wrote magnetic north is corrected.
+                if (exif.getAttribute(ExifInterface.TAG_GPS_IMG_DIRECTION_REF) != ExifInterface.GPS_DIRECTION_MAGNETIC) fix
+                else fix.copy(bearingDegrees = fix.bearingDegrees?.let { CompassHeading.toTrueNorth(it, fix) })
+            } to takenAt
         }
 
         /** Some cameras write 0, 0 when they had no location. */
