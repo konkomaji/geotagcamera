@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Direction on the map**: a blue cone on the stamp's small map shows where the camera pointed, with a north mark. The cone moves live before you take the photo and is printed on it. It shows when Bearing is on (Settings > Stamp). Bearing is now on from the start for new users; your own setting stays as it is.
 - **Choose an offline area on a map**: move the map under a frame, set the size from 2 to 300 km, or search for a place. The page shows how much space the area needs. "Every street" can be off for large areas, which are then much smaller.
 - **New first pages**: a drawing that shows what the app does, one question about your photos, and the reason for each permission. They follow day and night.
+- **14 languages**: Bengali (India), Tamil, Chinese (Simplified), Indonesian, Vietnamese, Japanese, Korean, Spanish, Portuguese (Brazil), French, German, Italian, Russian and Turkish. Choose one in Settings > Appearance and language; the app downloads it once and then works without internet. English is built in.
+- **Fast photos in a row**: the camera is ready for the next photo while the last ones are stamped, signed and saved.
+- **Exposure graph** in Pro, with a warning when the picture is too bright or too dark.
+- **Shortcuts and a widget**: hold the app's icon to go straight to the camera or the gallery, or put the capture widget on the home screen.
 - **Weak compass**: near metal or a magnet the app tells you once, and the stamp marks the direction as approximate (~245° SW).
 
 ### Changed
@@ -31,6 +35,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Help and reports** shows your messages and their answers directly. The form no longer asks for an email address, because answers arrive in the app. The button to GitHub is gone; the link to the source code is in About.
 - **Country flag on the stamp**: the stamp shows the country's flag beside the place name instead of the letters (IND). The flags of all countries are built into the app, so they need no internet and look the same on every phone.
 - **The direction is always saved with the photo**, also when the stamp does not show it. You find it on the photo's page, in its EXIF data and in exports.
+- **Sharper photos**: the picture is compressed once, at a higher quality, and keeps more of the camera's pixels. The photo's file also carries more details, such as fractions of a second and the time zone.
+- **Return to camera** now goes back at once, while the photo is saved. It waited 4 seconds before.
+- **Reports and exports of selected photos** say how many photos they hold, not "All photos".
+- **Faster start**: the app's own code is compiled when it is installed.
+- Newer versions of the libraries the app is built with.
 - **Empty map in open land**: when the small map has no road, water or name to show, it zooms out by itself, up to about 13 km.
 
 ### Fixed

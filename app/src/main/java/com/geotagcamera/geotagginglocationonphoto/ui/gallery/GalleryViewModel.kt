@@ -86,9 +86,9 @@ class GalleryViewModel(
 
     fun dismissExport() { exportJob?.cancel(); _export.value = ExportState.Idle }
 
-    /** What the current filter is called, for file names and report titles. */
-    fun scopeTitle(): String = when (val f = _filter.value) {
-        GalleryFilter.All -> if (_search.value.isNotBlank() || _dates.value.preset != DatePreset.ANY) tr("Filtered photos") else tr("All photos")
+    /** What the current filter is called, for file names and report titles. [selected]: photos picked by hand, 0 = all of them. */
+    fun scopeTitle(selected: Int = 0): String = when (val f = _filter.value) {
+        GalleryFilter.All -> if (selected > 0) trn(selected, "{0} photo", "{0} photos") else if (_search.value.isNotBlank() || _dates.value.preset != DatePreset.ANY) tr("Filtered photos") else tr("All photos")
         GalleryFilter.Unfiled -> tr("Photos without a project")
         is GalleryFilter.Project -> projects.value.firstOrNull { it.id == f.id }?.name ?: tr("Project")
     }

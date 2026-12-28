@@ -205,7 +205,7 @@ fun GalleryScreen(
                         if (uris.isNotEmpty()) shareMultiple(context, uris)
                     }
                     SelectionAction(Icons.Outlined.Folder, tr("Move"), Modifier.weight(1f)) { moveDialog = true }
-                    SelectionAction(Icons.Outlined.PictureAsPdf, tr("Report"), Modifier.weight(1f)) { viewModel.buildReport(scope, viewModel.scopeTitle(), orgLabel) }
+                    SelectionAction(Icons.Outlined.PictureAsPdf, tr("Report"), Modifier.weight(1f)) { viewModel.buildReport(scope, viewModel.scopeTitle(selected.size), orgLabel) }
                     SelectionAction(Icons.Outlined.Delete, tr("Delete"), Modifier.weight(1f)) { confirmDelete = true }
                 }
             }
@@ -266,7 +266,7 @@ fun GalleryScreen(
 
     if (menuOpen) Rise(if (selecting) trn(selected.size, "{0} selected", "{0} selected") else tr("Gallery"), { menuOpen = false }) { close ->
         if (!selecting) RiseRow(Icons.Outlined.PictureAsPdf, tr("Make a PDF report"), enabled = scope.isNotEmpty()) {
-            close { viewModel.buildReport(scope, viewModel.scopeTitle(), orgLabel) }
+            close { viewModel.buildReport(scope, viewModel.scopeTitle(selected.size), orgLabel) }
         }
         RiseRow(Icons.Outlined.Map, tr("Export locations"), tr("CSV, KML or GeoJSON"), enabled = scope.isNotEmpty()) { close { pickFormat = true } }
         if (!selecting) {
@@ -281,7 +281,7 @@ fun GalleryScreen(
     if (pickFormat) {
         ExportFormatDialog(
             count = scope.size,
-            onPick = { format -> pickFormat = false; viewModel.exportLocations(format, scope, viewModel.scopeTitle()) },
+            onPick = { format -> pickFormat = false; viewModel.exportLocations(format, scope, viewModel.scopeTitle(selected.size)) },
             onDismiss = { pickFormat = false }
         )
     }

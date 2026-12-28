@@ -1,0 +1,4 @@
+# Compiled ahead of time when the app is installed, so the first start and the first
+# scroll run compiled code. Only this app's own classes: each library ships its own list.
+HSPLcom/geotagcamera/geotagginglocationonphoto/**->**(**)**
+Lcom/geotagcamera/geotagginglocationonphoto/**;

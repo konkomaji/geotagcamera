@@ -29,7 +29,7 @@ fun firebaseValue(env: String, prop: String): String = (System.getenv(env) ?: fi
 
 android {
     namespace = "com.geotagcamera.geotagginglocationonphoto"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "com.geotagcamera.geotagginglocationonphoto"

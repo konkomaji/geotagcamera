@@ -27,8 +27,8 @@ data class LanguageInfo(val code: String, val name: String, val englishName: Str
  * on the website shows up here without an app update.
  */
 object LangStore {
-    /** Off until 1.4.7: English only, no Language page, nothing fetched. The engine and tr() stay in use. */
-    const val ENABLED = false
+    /** Off = English only, no Language page, nothing fetched. The engine and tr() stay in use. */
+    const val ENABLED = true
 
     private const val BASE = "https://konkomaji.com/geotagcamera/lang/"
     /** Public half of the key site/tools/lang.py signs the list with. */

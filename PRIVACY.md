@@ -2,7 +2,7 @@
 
 **App:** GeoTag Camera (`com.geotagcamera.geotagginglocationonphoto`)
 **Developer:** Konko Maji, https://github.com/konkomaji
-**Last updated:** 9 December 2026
+**Last updated:** 29 December 2026
 
 GeoTag Camera is a camera app that puts the location and time on your photos. This policy explains, in plain terms, what the app does with your data.
 
@@ -47,6 +47,12 @@ The weather chip is off until you turn it on in Settings. If you turn it on, the
 
 To turn coordinates into an address, the app uses the geocoder built into your phone's Android system. The app does not choose who provides it: on most phones this service is provided by Google Play services and needs an internet connection, which means the coordinates being looked up are sent to Google and handled under Google's privacy policy. The app caches the result so it doesn't need to ask again for the same place. If no geocoder is available or there's no connection, the app uses the nearest cached address or leaves the address off. The Plus Code on the stamp is calculated on the phone and never needs the network.
 
+**Searching for a place** (Settings, Offline maps) sends the words you type to the same geocoder, only when you search.
+
+### Language download (only when you choose a language)
+
+The app carries English. When you open Settings, Appearance and language, Language, the app gets the list of languages from this app's own website (konkomaji.com, hosted by Hostinger), and when you choose a language it downloads that one file and keeps it on your phone. After an app update it checks once whether the file you use has changed. The website sees your IP address and which language file was asked for, as with any web page; nothing else is sent. With English, and as long as you don't open that page, nothing is requested.
+
 ### Location
 
 The GitHub and F-Droid version gets your location from Android's own location services (GPS, and the phone's network location or fused provider where available) and does not use Google Play services. The Google Play version uses the fused location provider in Google Play services, which Google runs under its own privacy policy. Depending on your phone's location settings, the system may use Wi-Fi and mobile network information to improve accuracy. That is controlled by your phone's settings, not by this app. GeoTag Camera receives location updates while the camera screen is open and visible, and stops as soon as you leave it. It also asks for your position once while the app starts, so the first photo is ready sooner, and once when you open Offline maps, to offer the area around you. It never uses location in the background.
@@ -62,9 +68,9 @@ Anyone who receives the file can read all of this. If you don't want to share yo
 
 ### Problem reports (only when you send one)
 
-Report a problem (Settings, or About & legal) shows you everything a report will contain before anything is sent. Nothing is sent until you press **Send report**. You can instead send it from your own email app, or post it on GitHub (GitHub issues are public).
+Report a problem (Settings, or About & legal) shows you everything a report will contain before anything is sent. Nothing is sent until you press **Send report**. You can instead send it from your own email app.
 
-**What a report contains:** what you typed; if you leave the box ticked, basic device facts (app version and build, Android version, phone model, CPU type, screen size); if you add one, your email address for a reply; and only if you choose them:
+**What a report contains:** what you typed; if you leave the box ticked, basic device facts (app version and build, Android version, phone model, CPU type, screen size); and only if you choose them:
 - **Crash details**, from the last time the app closed or froze unexpectedly: what went wrong and where in the app's code (for a crash in native code, the error signal and the list of code locations that led to it). These are kept on the phone until you send or delete them; nothing is sent on its own.
 - **App log**, the app's own recent messages. The app's log never records coordinates, addresses or what you type, and lines from map libraries that could name a map area are left out.
 - **Screenshots** (up to 3) and **one screen recording** (up to 20 MB) that you pick. Screenshots are resized and re-saved on your phone before sending, which removes their hidden metadata, including any GPS location. A video can't be cleaned that way: a screen recording has no location, but a video filmed with a camera may contain where it was filmed.
@@ -75,7 +81,7 @@ A report never includes your photos, your capture list or your locations.
 
 To limit abuse, the script also handles your IP address: it stores only a salted one-way hash of it (for IPv6, of its /64 network), used to limit how many reports can be sent per hour and per day, and deletes it within a day. Your IP address itself is not stored. Reports that look like spam are set aside and not emailed.
 
-**Answers to your report:** when a report is accepted, the server gives your phone a random secret for it. Your phone keeps that secret and the conversation in the app's private storage (Settings, My reports). While a conversation is open, the app checks the same website for an answer about every six hours, and only when you are online; each check sends only the report references and their secrets, nothing about you or your phone. If the developer answers, you get a notification (Android 13 and newer ask your permission first, only after you send a report). Your replies are sent and stored the same way as the report. A report the developer has answered is kept for 90 days after the last message, instead of 30. Removing a conversation in the app stops the checks for it. If you left an email address, the developer may also answer by email.
+**Answers to your report:** when a report is accepted, the server gives your phone a random secret for it. Your phone keeps that secret and the conversation in the app's private storage (Settings, Help and reports). While a conversation is open, the app checks the same website for an answer about every six hours, and only when you are online; each check sends only the report references and their secrets, nothing about you or your phone. If the developer answers, you get a notification (Android 13 and newer ask your permission first, only after you send a report). Your replies are sent and stored the same way as the report. A report the developer has answered is kept for 90 days after the last message, instead of 30. Removing a conversation in the app stops the checks for it. If you left an email address, the developer may also answer by email.
 
 To have a report deleted sooner, email hello@konkomaji.com with its reference (shown after sending).
 
