@@ -100,7 +100,7 @@ fun buildStampSpec(
     } else null
 
     val dateTimeText = if (fields.showTimestamp) {
-        SimpleDateFormat(stampDateTimePattern(Lang.locale, fields.dateFormat), Lang.locale).format(Date(capturedAtEpochMs))
+        SimpleDateFormat(stampDateTimePattern(Lang.locale, fields.dateFormat, fields.showSeconds), Lang.locale).format(Date(capturedAtEpochMs))
     } else null
 
     val gmtOffsetText = if (fields.showTimestamp && fields.showGmtOffset) formatGmtOffset(capturedAtEpochMs) else null
@@ -151,9 +151,13 @@ fun buildStampSpec(
  * dd/MM/yyyy hh:mm a pattern read wrong outside English locales (F-Droid
  * review of 1.4.1).
  */
-internal fun stampDateTimePattern(locale: Locale, order: StampDateFormat = StampDateFormat.PHONE): String =
+internal fun stampDateTimePattern(locale: Locale, order: StampDateFormat = StampDateFormat.PHONE, seconds: Boolean = false): String =
     // "B" (in the morning, at noon: Chinese in Taiwan and Hong Kong) crashes SimpleDateFormat; "a" is AM/PM.
-    localizedPattern(locale, order).replace(Regex("B+"), "a")
+    localizedPattern(locale, order).replace(Regex("B+"), "a").let { if (seconds) withSeconds(it) else it }
+
+/** Seconds after the minutes, with the separator this language puts before the minutes ("HH.mm" -> "HH.mm.ss"). */
+private fun withSeconds(pattern: String): String =
+    Regex("([:.]?)mm?").find(pattern)?.let { m -> pattern.replaceRange(m.range, m.value + m.groupValues[1].ifEmpty { ":" } + "ss") } ?: pattern
 
 private fun localizedPattern(locale: Locale, order: StampDateFormat): String {
     val fixedDate = when (order) {

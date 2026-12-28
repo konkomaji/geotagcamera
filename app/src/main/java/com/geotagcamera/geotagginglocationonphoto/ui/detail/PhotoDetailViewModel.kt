@@ -4,6 +4,7 @@ import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -41,7 +42,8 @@ data class PhotoDetailState(
     val exifLng: Double? = null,
     /** The index row exists but its file was deleted outside the app. */
     val fileMissing: Boolean = false,
-    val projectName: String? = null
+    val projectName: String? = null,
+    val fileName: String? = null
 )
 
 class PhotoDetailViewModel(
@@ -79,7 +81,12 @@ class PhotoDetailViewModel(
 
                 val exif = runCatching { ExifInterface(ByteArrayInputStream(bytes)) }.getOrNull()
                 val latLng = exif?.latLong
+                val name = runCatching {
+                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                }.getOrNull()
                 DetailRead(
+                    fileName = name,
                     outcome = PhotoVerification.verify(bytes),
                     lat = latLng?.getOrNull(0),
                     lng = latLng?.getOrNull(1)
@@ -91,6 +98,7 @@ class PhotoDetailViewModel(
                 outcome = read?.outcome ?: VerificationOutcome.Unreadable,
                 exifLat = read?.lat,
                 exifLng = read?.lng,
+                fileName = read?.fileName,
                 projectName = projectName
             )
         }
@@ -189,6 +197,7 @@ class PhotoDetailViewModel(
     }
 
     private data class DetailRead(
+        val fileName: String?,
         val outcome: VerificationOutcome,
         val lat: Double?,
         val lng: Double?

@@ -69,6 +69,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -110,7 +112,8 @@ import com.geotagcamera.geotagginglocationonphoto.ui.theme.ProofColors
 fun GalleryScreen(
     onOpenPhoto: (Long) -> Unit = {},
     onVerifyExternal: (String) -> Unit = {},
-    onOpenCamera: () -> Unit = {},
+    /** Back to the camera, which is home. */
+    onBack: () -> Unit = {},
     onOpenMap: () -> Unit = {},
     viewModel: GalleryViewModel = viewModel()
 ) {
@@ -170,9 +173,9 @@ fun GalleryScreen(
     AppScaffold(
         snackbarHostState = snackbar,
         title = if (selecting) trn(selected.size, "{0} selected", "{0} selected") else tr("Gallery"),
-        onBack = if (selecting) ({ selected = emptySet() }) else null,
-        backIcon = Icons.Filled.Close,
-        backDescription = tr("Clear selection"),
+        onBack = { if (selecting) selected = emptySet() else onBack() },
+        backIcon = if (selecting) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
+        backDescription = if (selecting) tr("Clear selection") else tr("Back"),
         actions = {
             // Export and report act on the selection if there is one, else on what the filter shows.
             val scope = photos.orEmpty().let { list -> if (selecting) list.filter { it.id in selected } else list }
@@ -219,6 +222,11 @@ fun GalleryScreen(
                             onClick = { menuOpen = false; importAccess.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) }
                         )
                         DropdownMenuItem(
+                            text = { Text(tr("Verify a photo")) },
+                            leadingIcon = { Icon(Icons.Outlined.VerifiedUser, contentDescription = null) },
+                            onClick = { menuOpen = false; pickToVerify() }
+                        )
+                        DropdownMenuItem(
                             text = { Text(tr("Manage projects")) },
                             leadingIcon = { Icon(Icons.Outlined.Folder, contentDescription = null) },
                             onClick = { menuOpen = false; manageProjects = true }
@@ -230,9 +238,9 @@ fun GalleryScreen(
         floatingActionButton = {
             if (!selecting && !photos.isNullOrEmpty()) {
                 ExtendedFloatingActionButton(
-                    onClick = pickToVerify,
-                    text = { Text(tr("Verify a photo")) },
-                    icon = { Icon(Icons.Outlined.VerifiedUser, contentDescription = null) }
+                    onClick = onBack,
+                    text = { Text(tr("Camera")) },
+                    icon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) }
                 )
             }
         }
@@ -270,8 +278,12 @@ fun GalleryScreen(
                     onTilesVisible = viewModel::onTilesVisible,
                     onToggle = { selected = selected.toggle(it) },
                     onOpenPhoto = onOpenPhoto,
-                    onOpenCamera = onOpenCamera,
-                    onVerify = pickToVerify
+                    onOpenCamera = onBack,
+                    onVerify = pickToVerify,
+                    onShowAll = {
+                        searchOpen = false
+                        viewModel.setSearch(""); viewModel.setDates(DateChoice(DatePreset.ANY)); viewModel.setFilter(GalleryFilter.All)
+                    }
                 )
             }
         }
@@ -335,9 +347,9 @@ fun GalleryScreen(
                     viewModel.delete(photos.orEmpty().filter { it.id in selected })
                     selected = emptySet()
                     confirmDelete = false
-                }) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) }
+                }) { Text(if (count == 1) tr("Delete photo") else tr("Delete photos"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Keep")) } }
         )
     }
 }
@@ -355,17 +367,23 @@ private fun GalleryContent(
     onToggle: (Long) -> Unit,
     onOpenPhoto: (Long) -> Unit,
     onOpenCamera: () -> Unit,
-    onVerify: () -> Unit
+    onVerify: () -> Unit,
+    onShowAll: () -> Unit
 ) {
     val selecting = selected.isNotEmpty()
     when {
         days == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
         days.isEmpty() && emptyText != null -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), Alignment.Center) {
-            Text(
-                emptyText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    emptyText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(onClick = onShowAll) { Text(tr("Show all photos")) }
+            }
         }
         days.isEmpty() -> EmptyGallery(
             modifier = Modifier.padding(padding),
@@ -437,7 +455,7 @@ private fun EmptyGallery(modifier: Modifier, onOpenCamera: () -> Unit, onVerify:
                 modifier = Modifier.size(56.dp)
             )
             Spacer(Modifier.height(16.dp))
-            Text(tr("No photos yet"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(tr("Your first photo goes here."), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
                 tr("Photos you take appear here with their location stamp and proof."),
@@ -454,7 +472,7 @@ private fun EmptyGallery(modifier: Modifier, onOpenCamera: () -> Unit, onVerify:
             OutlinedButton(
                 onClick = onVerify,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
-            ) { Text(tr("Verify a photo someone sent you")) }
+            ) { Text(tr("Verify a photo you received")) }
         }
     }
 }

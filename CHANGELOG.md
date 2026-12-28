@@ -7,10 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
-- **Direction on the map**: a blue cone on the stamp's small map shows where the camera pointed, with a north mark. The cone moves live before you take the photo and is printed on it. It shows when Bearing is on (Settings > Stamp fields). Bearing is now on from the start for new users; your own setting stays as it is.
+- **Battery saver** (Settings > Camera and saving): Off, Automatic or On. Automatic starts at 15% charge, or together with the phone's own battery saver. The pages turn dark, movement stops, the location is read less often between photos, and the camera rests after 30 seconds without a touch. A tap wakes it; the shutter wakes it and takes the photo. Photo quality and the signature never change.
+- **Pro is a mode**: ISO, shutter, EV, focus and white balance on a ruler below the picture. A value starts from what Auto was using, so the picture does not jump, and each camera keeps its values until the app closes.
+- **Copy without the stamp**: the app can save a second photo without the stamp, with the same location data (#42).
+- **Seconds** in the stamp's time (#42).
+- **Day and night**: Settings > Appearance offers Same as phone, Day and Night.
+- **Edit stamp**: tap the picture, and a button opens the stamp's settings above the live camera.
+- **Direction on the map**: a blue cone on the stamp's small map shows where the camera pointed, with a north mark. The cone moves live before you take the photo and is printed on it. It shows when Bearing is on (Settings > Stamp). Bearing is now on from the start for new users; your own setting stays as it is.
 - **Weak compass**: near metal or a magnet the app tells you once, and the stamp marks the direction as approximate (~245° SW).
 
 ### Changed
+- **New camera layout**: one row for the modes (swipe it, or swipe the picture), and flash, ratio, timer and grid show all their choices at once.
+- **No bottom bar**: the camera is home. The thumbnail opens the gallery, and the gear opens Settings.
+- **Settings are grouped** into short pages, and the stamp page shows a live preview.
+- **Back swipe**: the page follows your finger with the round corners of your phone's screen, and shows the page below it.
+- **Gallery, photo page and review**: projects come first and one button holds order and dates; the photo's details stand in three groups; Done is the main button after a photo.
 - **Country flag on the stamp**: the stamp shows the country's flag beside the place name instead of the letters (IND). The flags of all countries are built into the app, so they need no internet and look the same on every phone.
 - **The direction is always saved with the photo**, also when the stamp does not show it. You find it on the photo's page, in its EXIF data and in exports.
 - **Empty map in open land**: when the small map has no road, water or name to show, it zooms out by itself, up to about 13 km.

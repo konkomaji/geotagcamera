@@ -8,7 +8,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flatMapLatest
 import com.geotagcamera.geotagginglocationonphoto.data.ProjectWithCount
 import com.geotagcamera.geotagginglocationonphoto.data.ProjectEntity
+import com.geotagcamera.geotagginglocationonphoto.data.BatterySaver
 import com.geotagcamera.geotagginglocationonphoto.data.CapturePreferences
+import com.geotagcamera.geotagginglocationonphoto.util.PowerState
+import com.geotagcamera.geotagginglocationonphoto.util.powerState
 import android.app.Application
 import android.graphics.Bitmap
 import android.location.Location
@@ -209,6 +212,20 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     val notices: kotlinx.coroutines.flow.SharedFlow<String> = _notices
     fun notice(text: String) { _notices.tryEmit(text) }
 
+    /** Pro values, kept for each camera (front or not) until the app closes. */
+    val proStates = androidx.compose.runtime.mutableStateMapOf<Boolean, ProState>()
+
+    val batterySaver: StateFlow<BatterySaver> = capturePreferences.batterySaver
+        .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BatterySaver.AUTO)
+
+    /** The app's battery saver and the charge, for the camera's own chip. */
+    val power: StateFlow<PowerState> = powerState(application)
+        .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PowerState())
+
+    fun setBatterySaver(mode: BatterySaver) {
+        viewModelScope.launchSafely(tag = "Capture") { capturePreferences.setBatterySaver(mode) }
+    }
+
     private val _uiState = MutableStateFlow<CaptureUiState>(CaptureUiState.Idle)
     val uiState: StateFlow<CaptureUiState> = _uiState.asStateFlow()
 
@@ -246,12 +263,16 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     val autoDismissReview: StateFlow<Boolean> = stampPreferences.autoDismissReview
         .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
-    /** Ticks once per minute boundary so the overlay's clock never freezes. */
-    private val minuteTicker: Flow<Long> = flow {
-        while (true) {
-            val now = System.currentTimeMillis()
-            emit(now)
-            delay(60_000L - now % 60_000L)
+    /** Ticks at each minute, or at each second when the stamp shows seconds, so the overlay's clock never freezes. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val clock: Flow<Long> = stampFields.map { it.showTimestamp && it.showSeconds }.distinctUntilChanged().flatMapLatest { seconds ->
+        val step = if (seconds) 1_000L else 60_000L
+        flow {
+            while (true) {
+                val now = System.currentTimeMillis()
+                emit(now)
+                delay(step - now % step)
+            }
         }
     }
 
@@ -261,7 +282,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
      * weather from the last resolve near it.
      */
     val liveSpec: StateFlow<StampSpec?> =
-        combine(combine(stampFields, captureNote) { f, n -> f to n }, _liveData, combine(_latestFix, shownHeading) { f, h -> f to h }, orgLogo, minuteTicker) { (fields, note), data, (latest, heading), logo, now ->
+        combine(combine(stampFields, captureNote) { f, n -> f to n }, _liveData, combine(_latestFix, shownHeading) { f, h -> f to h }, orgLogo, clock) { (fields, note), data, (latest, heading), logo, now ->
             // An old position is not shown as the current one; the shutter would not use it either.
             val fix = (latest ?: data?.fix)?.takeIf { it.ageMs() <= MAX_FIX_AGE_MS }?.withHeading(heading) ?: return@combine null
             val near = data?.takeIf { distanceMeters(it.fix, fix) <= REUSE_RESOLVE_WITHIN_M }
@@ -314,6 +335,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
      * from the screen inside `repeatOnLifecycle(STARTED)` so GPS stops the
      * moment the viewfinder isn't visible.
      */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     suspend fun trackLocation(hasPermission: Boolean) {
         if (!hasPermission) {
             _locationChip.value = LocationChipState.PermissionDenied
@@ -356,7 +378,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     _heading.value = null
                 }
             }
-            locationProvider.updates().collect { fix ->
+            power.map { it.saving }.distinctUntilChanged().flatMapLatest { saving ->
+                locationProvider.updates(if (saving) SAVING_INTERVAL_MS else 2_000L)
+            }.collect { fix ->
                 noFixTimeout.cancel()
                 _latestFix.value = fix
                 _locationChip.value = LocationChipState.Locked(fix.accuracyMeters?.toInt())
@@ -403,13 +427,17 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     val reusable = sameSpot?.weather?.takeIf {
                         System.currentTimeMillis() - it.fetchedAtEpochMs <= WEATHER_REUSE_MS
                     }
-                    if (!fields.showWeather) null
+                    if (!fields.showWeather || power.value.saving) null
                     else reusable ?: runCatching { weatherRepository.current(fix.latitude, fix.longitude) }.getOrNull()
                 }
                 t.await() to w.await()
             }
             _liveData.value = LiveStampData(fix, geocode, tile, weather, System.currentTimeMillis(), mapTried = fields.showMap)
         }
+    }
+
+    fun updateStamp(change: (StampFields) -> StampFields) {
+        viewModelScope.launchSafely(tag = "Capture") { stampPreferences.edit(change) }
     }
 
     fun updatePosition(anchor: StampAnchor) {
@@ -688,6 +716,12 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         var image = loadUprightBitmap(file, sampleSize) ?: return null
         if (capture.squareCrop) image = centerSquare(image)
 
+        // The copy without the stamp is written before the stamp is drawn into the same bitmap.
+        val clean = if (!capturePreferences.cleanCopy.first()) null else File(file.path + ".clean").also { copy ->
+            val complete = runCatching { FileOutputStream(copy).use { image.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) } }.getOrDefault(false)
+            if (complete) ExifWriter.write(copy, fix, capturedAtEpochMs, null, cameraTags) else copy.delete()
+        }
+
         // Both draws go into the same bitmap when it is mutable: no extra
         // full-resolution copies (the old pipeline held two at once).
         image = StampRenderer.stamp(
@@ -713,9 +747,16 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             image.recycle()
             // A full disk leaves half a picture: never sign or save that.
             if (!complete) throw java.io.IOException("the stamped photo was not written completely")
-            return signAndSave(stamped, capture, fix, geocode, fields, signature != null, cameraTags)
+            val saved = signAndSave(stamped, capture, fix, geocode, fields, signature != null, cameraTags)
+            if (clean != null && saved != null) {
+                val name = saved.filename.removeSuffix(".jpg") + "_no-stamp.jpg"
+                val kept = clean.exists() && MediaStoreImageSaver.saveClean(context, clean, name, Uri.parse(saved.uri))
+                if (!kept) _notices.tryEmit(tr("Saved, but the copy without the stamp failed."))
+            }
+            return saved
         } finally {
             stamped.delete()
+            clean?.delete()
         }
     }
 
@@ -766,7 +807,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val uri = MediaStoreImageSaver.save(context, file, filename) ?: return null
         capturePreferences.copyFolder.first()?.let { folder ->
             val copied = MediaStoreImageSaver.copyToFolder(context, Uri.parse(folder), file, filename, uri)
-            if (!copied) _notices.tryEmit(tr("Saved, but the copy to your chosen folder failed. Check the folder in Settings."))
+            if (!copied) _notices.tryEmit(tr("Saved, but the copy to your chosen folder failed. Check the folder in Settings > Camera and saving."))
         }
         val id = photoDao.insert(
             PhotoEntity(
@@ -810,6 +851,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private companion object {
         /** A streamed fix older than this at shutter time is not trusted; a fresh one is requested. */
         const val MAX_FIX_AGE_MS = 30_000L
+        /** Battery saver. Well below [MAX_FIX_AGE_MS], so the shutter still finds a fresh fix. */
+        const val SAVING_INTERVAL_MS = 10_000L
         const val NO_FIX_TIMEOUT_MS = 15_000L
         /** A fix this soon after the shutter still describes where the photo was taken. */
         const val LATE_FIX_WINDOW_MS = 60_000L

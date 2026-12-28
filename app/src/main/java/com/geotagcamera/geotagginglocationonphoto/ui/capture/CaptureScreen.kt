@@ -28,7 +28,6 @@ import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.camera.core.UseCaseGroup
@@ -48,6 +47,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -110,11 +110,12 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Timer10
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Timer3
 import androidx.compose.material.icons.filled.TimerOff
 import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.outlined.BatterySaver
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.NoPhotography
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -124,6 +125,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -151,6 +154,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -198,6 +203,13 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import android.os.SystemClock
+import com.geotagcamera.geotagginglocationonphoto.data.BatterySaver
+import com.geotagcamera.geotagginglocationonphoto.i18n.trn
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.StampControls
+import com.geotagcamera.geotagginglocationonphoto.ui.theme.Motion
+import com.geotagcamera.geotagginglocationonphoto.util.PowerState
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -226,7 +238,7 @@ private val MAX_CAPTURE_16_9 = Size(4032, 2268)
 private val MIN_CONTROLS_HEIGHT = 196.dp
 
 /** Space kept above and below the measured controls in portrait. */
-private val CONTROLS_BREATHING = 16.dp
+private val CONTROLS_BREATHING = 8.dp
 
 /** Portrait top bar (flash, ratio, grid, timer, settings) below the status bar. */
 // Same as the stock camera on the test phone: the 4:3 frame starts right under a 52 dp bar.
@@ -294,6 +306,7 @@ fun CaptureScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CameraContent(
     viewModel: CaptureViewModel,
@@ -349,7 +362,30 @@ private fun CameraContent(
     // Pro controls (white balance, manual exposure, manual focus): plain camera only,
     // back to auto when the lens changes.
     var proCaps by remember { mutableStateOf<ProCaps?>(null) }
-    var showPro by remember { mutableStateOf(false) }
+    // PRO is a mode of the row, not a sheet: the picture stays visible while a value changes.
+    var proMode by rememberSaveable { mutableStateOf(false) }
+    var proDial by rememberSaveable { mutableIntStateOf(0) }
+    val autoValues = remember { AutoValues() }
+    // The open button of the top bar, or null.
+    var barOpen by remember { mutableStateOf<Int?>(null) }
+    var showStampSheet by remember { mutableStateOf(false) }
+    val stampFields by viewModel.stampFields.collectAsStateWithLifecycle()
+    var modeNudge by remember { mutableIntStateOf(0) }
+    // Seconds a night photo still needs the phone to be still, when the camera says so.
+    var holdSeconds by remember { mutableStateOf<Int?>(null) }
+    // Battery saver: after 30 s without a touch the camera rests; a touch, the shutter or a volume key wakes it.
+    val power by viewModel.power.collectAsStateWithLifecycle()
+    val saverMode by viewModel.batterySaver.collectAsStateWithLifecycle()
+    val calm = power.saving
+    var resting by remember { mutableStateOf(false) }
+    var waking by remember { mutableStateOf(false) }
+    var shootOnWake by remember { mutableStateOf(false) }
+    val lastTouch = remember { longArrayOf(SystemClock.elapsedRealtime()) }
+    // The calmer preview needs a new binding, so it changes only between photos.
+    var calmPreview by remember { mutableStateOf(calm) }
+    LaunchedEffect(calm, uiState, countdown == null) {
+        if (uiState is CaptureUiState.Idle && countdown == null) calmPreview = calm
+    }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var minZoom by remember { mutableFloatStateOf(1f) }
@@ -361,7 +397,9 @@ private fun CameraContent(
     var extensionsManager by remember { mutableStateOf<ExtensionsManager?>(null) }
     var availableModes by remember { mutableStateOf(listOf(ExtensionMode.NONE)) }
     var cameraMode by remember { mutableIntStateOf(ExtensionMode.NONE) }
-    var pro by remember(lensFacing, cameraMode) { mutableStateOf(ProState()) }
+    val front = lensFacing == CameraSelector.DEFAULT_FRONT_CAMERA
+    val proOn = proMode && proCaps != null && cameraMode == ExtensionMode.NONE
+    val pro = viewModel.proStates[front] ?: ProState()
     var frameSize by remember { mutableStateOf(IntSize.Zero) }
     // Portrait Full: the screen's own width / height, set by the layout (0 = unknown).
     var fullFrameRatio by remember { mutableFloatStateOf(0f) }
@@ -457,10 +495,11 @@ private fun CameraContent(
 
     val shutterScale = remember { Animatable(1f) }
     val shutterFlash = remember { Animatable(0f) }
+    val corners = remember { Animatable(0f) }
 
     // Location streams only while this screen is at least STARTED.
-    LaunchedEffect(lifecycleOwner, hasLocation) {
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.trackLocation(hasLocation) }
+    LaunchedEffect(lifecycleOwner, hasLocation, resting) {
+        if (!resting) lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.trackLocation(hasLocation) }
     }
 
     LaunchedEffect(flashMode, imageCapture, hasFlash) {
@@ -476,7 +515,13 @@ private fun CameraContent(
     val latestFrame by rememberUpdatedState(frameSize)
     // Rebind on a meaningful frame-shape change only, not on every pixel of layout.
     val frameShape = if (frameSize.height > 0) ((frameSize.width * 100f) / frameSize.height).roundToInt() else 0
-    LaunchedEffect(lensFacing, imageCapture, cameraMode, frameShape, displayRotation, frameSettled) {
+    LaunchedEffect(lensFacing, imageCapture, cameraMode, frameShape, displayRotation, frameSettled, resting, calmPreview) {
+        if (resting) {
+            camera = null
+            boundKey = null
+            provider?.let { bound.unbindFrom(it) }
+            return@LaunchedEffect
+        }
         val frame = latestFrame
         if (frame.width <= 0 || frame.height <= 0) return@LaunchedEffect
         // Wait for the saved capture mode, or the camera would bind twice on start.
@@ -499,7 +544,7 @@ private fun CameraContent(
         hasFrontCamera = runCatching { p.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) }.getOrDefault(false)
 
         // The layout can settle a second time in the same shape (the mode row appearing); that needs no new binding.
-        val bindKey = listOf(lensFacing, imageCapture, cameraMode, frameShape, displayRotation)
+        val bindKey = listOf(lensFacing, imageCapture, cameraMode, frameShape, displayRotation, calmPreview)
         val alreadyBound = camera != null && bindKey == boundKey
 
         /** The phone maker's modes: offered only if this camera stack provides them. */
@@ -531,6 +576,12 @@ private fun CameraContent(
         }
         val preview = Preview.Builder()
             .setResolutionSelector(previewResolution(aspect))
+            .apply {
+                if (cameraMode == ExtensionMode.NONE) {
+                    report(autoValues)
+                    if (calmPreview) calmFrameRate(p, lensFacing)?.let { setTargetFrameRate(it) }
+                }
+            }
             .build()
             .also { it.surfaceProvider = previewView.surfaceProvider }
         // The ViewPort is the on-screen frame: CameraX crops the saved photo to
@@ -568,7 +619,7 @@ private fun CameraContent(
             minZoom = zs?.minZoomRatio ?: 1f
             maxZoom = zs?.maxZoomRatio ?: 1f
             zoomRatio = zs?.zoomRatio ?: 1f
-            proCaps = if (extensionSession == null) readProCaps(cam.cameraInfo)?.takeIf { it.any } else null
+            proCaps = readProCaps(runCatching { p.getCameraInfo(lensFacing) }.getOrDefault(cam.cameraInfo))?.takeIf { it.any }
         }.onFailure {
             proCaps = null
             camera = null
@@ -643,19 +694,37 @@ private fun CameraContent(
     fun screenGravity(): FloatArray? = gravity.value?.let { g -> toScreenAxes(g, currentDisplayRotation) }
 
     val takeShot: () -> Unit = {
-        scope.launch {
-            shutterScale.animateTo(0.9f, tween(90))
-            shutterScale.animateTo(1f, tween(90))
-        }
-        scope.launch {
+        if (calm) scope.launch {
+            // Battery saver: a fade instead of movement.
             shutterFlash.snapTo(0.35f)
             shutterFlash.animateTo(0f, tween(260))
+        } else {
+            scope.launch {
+                shutterScale.animateTo(0.86f, tween(80))
+                shutterScale.animateTo(1f, tween(200, easing = Motion.EaseOut))
+            }
+            scope.launch {
+                corners.snapTo(0f)
+                corners.animateTo(1f, tween(460, easing = LinearEasing))
+            }
+        }
+        if (cameraMode != ExtensionMode.NONE) scope.launch {
+            val ms = runCatching { imageCapture.realtimeCaptureLatencyEstimate.captureLatencyMillis }.getOrDefault(-1L)
+            if (ms in 1_000L..60_000L) for (s in ((ms + 999) / 1000).toInt() downTo 1) {
+                holdSeconds = s
+                delay(1000)
+                if (viewModel.uiState.value !is CaptureUiState.Processing) break
+            }
+            holdSeconds = null
         }
         val tilt = screenGravity()?.let { Tilt.fromGravity(it[0], it[1], it[2]) }
         viewModel.capture(imageCapture, aspect, mirror = lensFacing == CameraSelector.DEFAULT_FRONT_CAMERA, tilt = tilt)
     }
     val onShutter: () -> Unit = {
+        lastTouch[0] = SystemClock.elapsedRealtime()
+        barOpen = null
         when {
+            resting || waking -> { resting = false; waking = true; shootOnWake = true }
             // Every photo needs its location: say so before the shot, not after it.
             !hasLocation -> {
                 viewModel.notice(tr("Allow location first: the stamp needs it for every photo."))
@@ -681,12 +750,12 @@ private fun CameraContent(
     // A rebind starts with focus and exposure free again.
     LaunchedEffect(camera) { focusLocked = false }
     // Re-sent after every bind: a new session starts from the camera's auto settings.
-    LaunchedEffect(camera, pro, proCaps) {
+    LaunchedEffect(camera, pro, proOn, proCaps) {
         val cam = camera ?: return@LaunchedEffect
         val caps = proCaps ?: return@LaunchedEffect
-        applyPro(cam, pro, caps)
+        if (cameraMode == ExtensionMode.NONE) applyPro(cam, if (proOn) pro else ProState(), caps)
     }
-    val proActive = proCaps != null && !pro.isAuto
+    val proActive = proOn && !pro.isAuto
 
     // Low-light boost (Android 15+ cameras that offer it): only with the plain camera
     // and the flash off, since a flash or torch already lights the scene.
@@ -719,27 +788,75 @@ private fun CameraContent(
         freeze()
         aspect = nextAspect(aspect)
     }
+    val allModes = if (proCaps != null) listOf(MODE_PRO) + availableModes else availableModes
+    val shownMode = if (proOn) MODE_PRO else cameraMode
     // Changing mode rebinds the camera (the phone maker's Night/HDR can take a second or two):
     // hold the last frame on screen meanwhile instead of a black gap.
     val onMode: (Int) -> Unit = { mode ->
-        if (mode != cameraMode) {
+        barOpen = null
+        proMode = mode == MODE_PRO
+        val next = if (mode == MODE_PRO) ExtensionMode.NONE else mode
+        if (next != cameraMode) {
             freeze()
-            cameraMode = mode
+            cameraMode = next
         }
     }
+    val onSwipe: (Int) -> Unit = { by ->
+        allModes.getOrNull(allModes.indexOf(shownMode) + by)?.let(onMode)
+        modeNudge++
+    }
+    var lensTurns by remember { mutableIntStateOf(0) }
+    val lensAngle by animateFloatAsState(lensTurns * 180f, tween(320, easing = Motion.EaseOut), label = "lensTurn")
+    val switchRotation = iconRotation.graphicsLayer { rotationZ = lensAngle }
     val onSwitch: () -> Unit = {
         freeze()
+        if (!calm) lensTurns++
         lensFacing = if (lensFacing == CameraSelector.DEFAULT_BACK_CAMERA)
             CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
     }
-    val shutterEnabled = uiState is CaptureUiState.Idle && camera != null
-    val proButton: (() -> Unit)? = if (proCaps != null && cameraMode == ExtensionMode.NONE) ({ showPro = true }) else null
+    // A resting camera still takes the photo: the shutter wakes it first.
+    val shutterEnabled = uiState is CaptureUiState.Idle && (camera != null || resting || waking)
     // Night/HDR: the camera's own processing progress, drawn round the shutter.
     val shutterRing = shotProgress?.takeIf { it >= 0 && cameraMode != ExtensionMode.NONE }?.let { it / 100f }
 
     // Volume keys take the shot while this screen is in front and ready.
     val currentShutter by rememberUpdatedState(onShutter)
-    val canShootFromKey by rememberUpdatedState(shutterEnabled && !showContextSheet)
+    val canShootFromKey by rememberUpdatedState(shutterEnabled && !showContextSheet && !showStampSheet)
+
+    // Never rests during a countdown, a photo, a question or an open sheet.
+    val mayRest = calm && !resting && !waking && uiState is CaptureUiState.Idle && countdown == null && !showContextSheet && !showStampSheet
+    LaunchedEffect(mayRest) {
+        if (!mayRest) return@LaunchedEffect
+        lastTouch[0] = SystemClock.elapsedRealtime()
+        while (true) {
+            val left = REST_AFTER_MS - (SystemClock.elapsedRealtime() - lastTouch[0])
+            if (left <= 0) break
+            delay(left)
+        }
+        resting = true
+    }
+    LaunchedEffect(calm) { if (!calm && resting) { resting = false; waking = true } }
+    LaunchedEffect(waking) {
+        // If the camera does not come back, the binding shows why; the shutter must not stay armed.
+        if (waking) { delay(6_000); waking = false; shootOnWake = false }
+    }
+    LaunchedEffect(camera, waking, shootOnWake) {
+        if (camera == null || !waking) return@LaunchedEffect
+        if (shootOnWake) {
+            // A few frames, so exposure and focus have settled.
+            withTimeoutOrNull(2_500) { while (previewView.previewStreamState.value != PreviewView.StreamState.STREAMING) delay(50) }
+            delay(400)
+        }
+        val shoot = shootOnWake
+        waking = false
+        shootOnWake = false
+        if (shoot) currentShutter()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        lastTouch[0] = SystemClock.elapsedRealtime()
+        if (resting) { resting = false; waking = true }
+    }
+    BackHandler(enabled = barOpen != null) { barOpen = null }
     DisposableEffect(lifecycleOwner) {
         val keyHandler = { if (canShootFromKey) { currentShutter(); true } else false }
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -779,10 +896,20 @@ private fun CameraContent(
             countdown = countdown,
             focusLocked = focusLocked,
             lowLightActive = lowLightActive,
-            proActive = proActive,
             shotProgress = shotProgress,
+            corners = { corners.value },
+            holdSeconds = holdSeconds,
+            resting = resting,
+            power = power,
+            saverMode = saverMode,
+            onSaverMode = viewModel::setBatterySaver,
+            editSince = exposureVisibleAt,
+            onEditStamp = { showStampSheet = true },
+            onSwipe = onSwipe,
             holdStill = cameraMode != ExtensionMode.NONE,
-            onTap = { offset ->
+            onTap = tap@{ offset ->
+                // The tap that wakes the camera, or closes the choices, does nothing else.
+                if (waking || barOpen != null) { barOpen = null; return@tap }
                 reticle = offset
                 exposureVisibleAt = System.currentTimeMillis()
                 if (focusLocked) {
@@ -818,7 +945,58 @@ private fun CameraContent(
         )
     }
 
-    Box(Modifier.fillMaxSize().background(ChromeBase)) {
+    val barChoices = listOf(
+        BarChoice(
+            if (hasFlash) flashIcon(flashMode) else flashIcon(ImageCapture.FLASH_MODE_OFF), null,
+            if (hasFlash) flashLabel(flashMode) else tr("No flash on this camera"), hasFlash,
+            listOf(ImageCapture.FLASH_MODE_OFF to tr("Off"), ImageCapture.FLASH_MODE_AUTO to tr("Auto"), ImageCapture.FLASH_MODE_ON to tr("On"), FLASH_TORCH to tr("Torch"))
+                .map { (mode, label) -> BarOption(label, flashMode == mode) { viewModel.setFlashMode(mode) } }
+        ),
+        BarChoice(
+            null, aspectLabel(aspect), tr("Aspect ratio {0}", aspectLabel(aspect)), true,
+            CaptureAspect.entries.map { a -> BarOption(aspectLabel(a), a == aspect) { if (a != aspect) { freeze(); aspect = a } } }
+        ),
+        BarChoice(
+            timerIcon(timerSeconds), null, if (timerSeconds == 0) tr("Timer off") else tr("Timer {0} seconds", timerSeconds), true,
+            listOf(0, 3, 10).map { t -> BarOption(if (t == 0) tr("Off") else tr("{0} s", t), t == timerSeconds) { timerSeconds = t } }
+        ),
+        BarChoice(
+            gridIcon(gridMode), null, gridLabel(gridMode), true,
+            listOf(GRID_OFF to tr("Off"), GRID_ON to tr("Grid"), GRID_LEVEL to tr("Level")).map { (g, label) -> BarOption(label, g == gridMode) { gridMode = g } }
+        )
+    )
+    val proPanel: @Composable () -> Unit = {
+        proCaps?.let { caps ->
+            val ev = camera?.cameraInfo?.exposureState?.takeIf { it.isExposureCompensationSupported }?.let { state ->
+                EvControl(state.exposureCompensationRange.lower..state.exposureCompensationRange.upper, state.exposureCompensationStep.toFloat(), exposureIndex) { i ->
+                    exposureIndex = i
+                    camera?.let { runCatching { it.cameraControl.setExposureCompensationIndex(i) } }
+                }
+            }
+            val dials = proDials(caps, pro, autoValues, ev) { next ->
+                if (next.manualExposure && !pro.manualExposure && hasFlash && flashMode != ImageCapture.FLASH_MODE_OFF && flashMode != FLASH_TORCH) {
+                    viewModel.notice(tr("The flash does not fire while ISO and shutter are set by hand."))
+                }
+                viewModel.proStates[front] = next
+            }
+            val openDial = proDial.coerceIn(0, dials.lastIndex.coerceAtLeast(0))
+            ProValues(dials, openDial, { proDial = it }, Modifier.padding(horizontal = 12.dp))
+            dials.getOrNull(openDial)?.let { dial -> androidx.compose.runtime.key(dial.title, front) { ProRuler(dial) } }
+        }
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(ChromeBase).pointerInput(Unit) {
+            // Sees every touch first and changes none of them.
+            awaitPointerEventScope {
+                while (true) {
+                    if (awaitPointerEvent(PointerEventPass.Initial).type != PointerEventType.Press) continue
+                    lastTouch[0] = SystemClock.elapsedRealtime()
+                    if (resting) { resting = false; waking = true }
+                }
+            }
+        }
+    ) {
         if (isLandscape) {
             Row(Modifier.fillMaxSize()) {
                 SideRail(
@@ -832,8 +1010,7 @@ private fun CameraContent(
                         onAspect = onAspect,
                         onGrid = { gridMode = (gridMode + 1) % 3 },
                         onTimer = { timerSeconds = nextTimer(timerSeconds) },
-                        onSettings = onOpenSettings,
-                        onPro = proButton
+                        onSettings = onOpenSettings
                     )
                     GlassIconButton(Icons.Outlined.Folder, tr("Project and note: {0}", activeProject?.name ?: tr("none")), { showContextSheet = true }, iconRotation)
                 }
@@ -841,7 +1018,12 @@ private fun CameraContent(
                     Modifier.weight(1f).fillMaxHeight()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
                     contentAlignment = Alignment.Center
-                ) { viewfinder(if (viewfinderRatio(aspect, true) == null) Modifier.fillMaxSize() else Modifier, PaddingValues(0.dp)) }
+                ) {
+                    viewfinder(if (viewfinderRatio(aspect, true) == null) Modifier.fillMaxSize() else Modifier, PaddingValues(0.dp))
+                    if (proOn) Column(
+                        Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max = 480.dp).clip(RoundedCornerShape(16.dp)).background(Glass)
+                    ) { proPanel() }
+                }
                 SideRail(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -849,9 +1031,9 @@ private fun CameraContent(
                 ) {
                     ThumbnailControl(lastCaptureUri, onOpenGallery, iconRotation)
                     ZoomPresets(zoomRatio, minZoom, maxZoom, vertical = true, onZoom = { applyZoom(it) })
-                    ModePicker(availableModes, cameraMode, vertical = true, onSelect = onMode)
+                    ModePicker(allModes, shownMode, onSelect = onMode)
                     ShutterControl(shutterEnabled, { shutterScale.value }, onShutter, shutterRing)
-                    SwitchControl(visible = hasFrontCamera, onSwitch = onSwitch, contentModifier = iconRotation)
+                    SwitchControl(visible = hasFrontCamera, onSwitch = onSwitch, contentModifier = switchRotation)
                 }
             }
         } else {
@@ -906,26 +1088,14 @@ private fun CameraContent(
                             .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)))
                     )
                 }
-                Row(
+                CameraTopBar(
+                    barChoices, barOpen, onOpen = { barOpen = it }, onSettings = onOpenSettings, iconModifier = iconRotation,
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                         .height(TOP_BAR_HEIGHT)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ControlButtons(
-                        iconRotation, hasFlash, flashMode, aspect, gridMode, timerSeconds,
-                        onFlash = { viewModel.setFlashMode(nextFlash(flashMode)) },
-                        onAspect = onAspect,
-                        onGrid = { gridMode = (gridMode + 1) % 3 },
-                        onTimer = { timerSeconds = nextTimer(timerSeconds) },
-                        onSettings = onOpenSettings,
-                        beforeSettings = { Spacer(Modifier.weight(1f)) },
-                        onPro = proButton
-                    )
-                }
+                        .padding(horizontal = 8.dp)
+                )
 
                 if (underControls > 0.dp) {
                     Box(
@@ -945,11 +1115,24 @@ private fun CameraContent(
                         .wrapContentHeight(unbounded = true)
                         .onSizeChanged { controlsNeedDp = with(density) { it.height.toDp() }.value },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                 ) {
-                    CaptureContextRow(activeProject, captureNote, onClick = { showContextSheet = true }, modifier = Modifier.padding(horizontal = 16.dp))
-                    ZoomPresets(zoomRatio, minZoom, maxZoom, vertical = false, onZoom = { applyZoom(it) })
-                    ModePicker(availableModes, cameraMode, vertical = false, onSelect = onMode)
+                    // Pro mode uses the same two rows, so nothing below them moves.
+                    Crossfade(proOn, animationSpec = tween(160), label = "proRows") { on ->
+                        Column(
+                            Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (on) proPanel() else {
+                                Box(Modifier.height(CONTROL_ROW), Alignment.Center) {
+                                    CaptureContextRow(activeProject, captureNote, onClick = { showContextSheet = true }, modifier = Modifier.padding(horizontal = 16.dp))
+                                }
+                                Box(Modifier.height(CONTROL_ROW), Alignment.Center) {
+                                    ZoomPresets(zoomRatio, minZoom, maxZoom, vertical = false, onZoom = { applyZoom(it) })
+                                }
+                            }
+                        }
+                    }
+                    ModeRow(allModes, shownMode, ::modeLabel, modeNudge, onSelect = onMode)
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -957,15 +1140,21 @@ private fun CameraContent(
                     ) {
                         ThumbnailControl(lastCaptureUri, onOpenGallery, iconRotation)
                         ShutterControl(shutterEnabled, { shutterScale.value }, onShutter, shutterRing)
-                        SwitchControl(visible = hasFrontCamera, onSwitch = onSwitch, contentModifier = iconRotation)
+                        SwitchControl(visible = hasFrontCamera, onSwitch = onSwitch, contentModifier = switchRotation)
                     }
                 }
             }
         }
 
-        val caps = proCaps
-        if (showPro && caps != null) {
-            ProControlsSheet(caps, pro, onChange = { pro = it }, onDismiss = { showPro = false })
+        if (showStampSheet) {
+            // No dark layer: the live stamp above the sheet is the preview.
+            ModalBottomSheet(onDismissRequest = { showStampSheet = false }, scrimColor = Color.Transparent) {
+                Column(
+                    Modifier.heightIn(max = (configuration.screenHeightDp * 0.5f).dp).verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) { StampControls(stampFields, viewModel::updateStamp) }
+            }
         }
 
         if (showContextSheet) {
@@ -992,7 +1181,7 @@ private fun CameraContent(
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = {},
                 icon = { Icon(if (waiting.timedOut) Icons.Filled.LocationOff else Icons.Filled.MyLocation, contentDescription = null) },
-                title = { Text(if (waiting.timedOut) tr("Still no GPS fix") else tr("Waiting for GPS")) },
+                title = { Text(if (waiting.timedOut) tr("Still no GPS fix") else tr("Finding your location. Your photo is safe.")) },
                 text = {
                     Column {
                         Text(
@@ -1063,13 +1252,24 @@ private fun Viewfinder(
     countdown: Int? = null,
     focusLocked: Boolean = false,
     lowLightActive: Boolean = false,
-    proActive: Boolean = false,
     shotProgress: Int? = null,
+    corners: () -> Float = { 0f },
+    holdSeconds: Int? = null,
+    resting: Boolean = false,
+    power: PowerState = PowerState(),
+    saverMode: BatterySaver = BatterySaver.AUTO,
+    onSaverMode: (BatterySaver) -> Unit = {},
+    /** When the picture was last tapped: the "Edit stamp" button shows for 3 s after it. */
+    editSince: Long = 0L,
+    onEditStamp: () -> Unit = {},
+    /** A sideways swipe on the picture: 1 = next mode, -1 = the one before. */
+    onSwipe: (Int) -> Unit = {},
     holdStill: Boolean = false
 ) {
     val currentAngle by rememberUpdatedState(stampAngle)
     val currentOnPinch by rememberUpdatedState(onPinch)
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnSwipe by rememberUpdatedState(onSwipe)
     val currentOnDrag by rememberUpdatedState(onStampDrag)
     val currentOnDrop by rememberUpdatedState(onStampDrop)
     // All gestures live on this one box: children draw only, so the stamp
@@ -1092,13 +1292,25 @@ private fun Viewfinder(
                 )
             }
             .pointerInput(Unit) {
-                // Two-finger pinch only; a one-finger drag is left alone for the
-                // stamp long-press drag above.
+                // Two fingers zoom. One finger sideways, before a long press, changes the mode.
+                // Everything else is left alone for the tap and the stamp drag above.
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var pinched = false
+                    var swiping = false
+                    var dx = 0f
                     do {
                         val event = awaitPointerEvent()
+                        val finger = event.changes.firstOrNull { it.id == down.id }
+                        if (!pinched && finger != null) {
+                            val moved = finger.position - down.position
+                            if (!swiping && finger.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis &&
+                                kotlin.math.abs(moved.x) > viewConfiguration.touchSlop && kotlin.math.abs(moved.x) > 2 * kotlin.math.abs(moved.y)
+                            ) swiping = true
+                            if (swiping) { dx = moved.x; finger.consume() }
+                        }
                         if (event.changes.count { it.pressed } >= 2) {
+                            pinched = true
                             val zoom = event.calculateZoom()
                             if (zoom != 1f) {
                                 currentOnPinch(zoom)
@@ -1106,6 +1318,7 @@ private fun Viewfinder(
                             }
                         }
                     } while (event.changes.any { it.pressed })
+                    if (swiping && !pinched && kotlin.math.abs(dx) > 48.dp.toPx()) currentOnSwipe(if (dx < 0) 1 else -1)
                 }
             }
     ) {
@@ -1127,7 +1340,16 @@ private fun Viewfinder(
             RotatedFrame(angle, Modifier.fillMaxSize().padding(contentPadding)) { LiveStamp(liveSpec) }
         }
         reticle?.let { FocusReticle(it) }
-        exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(contentPadding).padding(end = 10.dp)) }
+        val permissionOff = locationChip is LocationChipState.PermissionDenied
+        AnimatedVisibility(resting, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF050607)).padding(contentPadding), Alignment.Center) {
+                FrameMessage(tr("The camera is resting"), tr("Tap to wake it. The shutter wakes it and takes the photo."))
+            }
+        }
+        if (permissionOff && !resting) FrameMessage(
+            tr("No location, no photo."), tr("Each photo needs its place. Allow location to start."), Modifier.align(Alignment.Center)
+        )
+        if (!resting) exposure?.let { ExposureSlider(it, Modifier.align(Alignment.CenterEnd).padding(contentPadding).padding(end = 10.dp)) }
         countdown?.let {
             Text(
                 it.toString(),
@@ -1154,13 +1376,21 @@ private fun Viewfinder(
         }
         RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) {
             Box(Modifier.fillMaxSize()) {
-                LocationChip(
+                if (power.saving) BatteryChip(
+                    Icons.Outlined.BatterySaver, power.percent, onSaverMode, saverMode,
+                    Modifier.align(if (chipAlignment == Alignment.TopStart) Alignment.TopEnd else if (chipAlignment == Alignment.TopEnd) Alignment.BottomEnd else Alignment.BottomEnd).padding(12.dp)
+                )
+                val stampOnTop = chipAlignment == Alignment.BottomStart
+                TimedVisibility(editSince, Modifier.align(if (stampOnTop) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = 132.dp)) {
+                    if (!resting && !permissionOff) FrameButton(Icons.Outlined.Edit, tr("Edit stamp"), onEditStamp)
+                }
+                if (!resting) LocationChip(
                     state = locationChip,
                     onClick = onLocationChipClick,
                     modifier = Modifier.align(chipAlignment).padding(12.dp)
                 )
                 // Status labels one row under the location chip (12 + 32 chip + 8), or the chip covers them.
-                if (focusLocked || lowLightActive || proActive) {
+                if (focusLocked || lowLightActive) {
                     Column(
                         Modifier.align(Alignment.TopCenter).padding(top = 52.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1168,20 +1398,20 @@ private fun Viewfinder(
                     ) {
                         if (focusLocked) StatusLabel("AE/AF LOCK", AccentPending)
                         if (lowLightActive) StatusLabel(tr("LOW LIGHT"), AccentVerified)
-                        if (proActive) StatusLabel("PRO", Ink)
                     }
                 }
             }
         }
 
-        // Shutter feedback: read inside graphicsLayer, so the animation never recomposes the screen.
+        // Shutter feedback: both are read in the draw phase, so the animation never recomposes the screen.
+        ClosingCorners(corners, Modifier.padding(contentPadding))
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = flashAlpha() }.background(Color.White.copy(alpha = 0.6f)))
 
         AnimatedVisibility(
             visible = processing,
             enter = fadeIn(), exit = fadeOut(),
             modifier = Modifier.align(Alignment.Center)
-        ) { SavingIndicator(if (holdStill) shotProgress else null) }
+        ) { SavingIndicator(if (holdStill) shotProgress else null, if (holdStill) holdSeconds else null) }
 
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(contentPadding).padding(12.dp))
     }
@@ -1274,7 +1504,7 @@ private fun StatusLabel(text: String, color: Color) {
  * taking the shot, 0-100 = the phone maker's processing.
  */
 @Composable
-private fun SavingIndicator(shotProgress: Int?) {
+private fun SavingIndicator(shotProgress: Int?, holdSeconds: Int? = null) {
     Row(
         modifier = Modifier
             .clip(CircleShape)
@@ -1294,6 +1524,7 @@ private fun SavingIndicator(shotProgress: Int?) {
         }
         Text(
             when {
+                holdSeconds != null -> trn(holdSeconds, "Hold still, {0} second left", "Hold still, {0} seconds left")
                 shotProgress == null -> tr("Stamping and signing")
                 shotProgress >= 0 -> tr("Hold still · {0}%", shotProgress)
                 else -> tr("Hold still")
@@ -1324,9 +1555,7 @@ private fun ControlButtons(
     onAspect: () -> Unit,
     onGrid: () -> Unit,
     onTimer: () -> Unit,
-    onSettings: () -> Unit,
-    beforeSettings: @Composable () -> Unit = {},
-    onPro: (() -> Unit)? = null
+    onSettings: () -> Unit
 ) {
     // The slot stays while the front camera (no flash) is in use, so the other buttons do not slide.
     val context = LocalContext.current
@@ -1338,17 +1567,14 @@ private fun ControlButtons(
     )
     GlassTextButton(aspectLabel(aspect), tr("Aspect ratio {0}", aspectLabel(aspect)), onAspect, iconModifier)
     GlassIconButton(
-        when (gridMode) { GRID_OFF -> Icons.Filled.GridOff; GRID_LEVEL -> Icons.Filled.Straighten; else -> Icons.Filled.GridOn },
-        when (gridMode) { GRID_OFF -> tr("Grid off"); GRID_LEVEL -> tr("Grid and level on"); else -> tr("Grid on") },
+        gridIcon(gridMode), gridLabel(gridMode),
         onGrid, iconModifier
     )
     GlassIconButton(
-        when (timerSeconds) { 3 -> Icons.Filled.Timer3; 10 -> Icons.Filled.Timer10; else -> Icons.Filled.TimerOff },
+        timerIcon(timerSeconds),
         if (timerSeconds == 0) tr("Timer off") else tr("Timer {0} seconds", timerSeconds),
         onTimer, iconModifier
     )
-    beforeSettings()
-    onPro?.let { GlassIconButton(Icons.Filled.Tune, tr("Pro controls"), it, iconModifier) }
     GlassIconButton(Icons.Outlined.Settings, tr("Settings"), onSettings, iconModifier)
 }
 
@@ -1403,7 +1629,7 @@ private fun LocationChip(state: LocationChipState, onClick: () -> Unit, modifier
                 ((if (rough) tr("Rough location") else tr("Location locked")) + (state.accuracyMeters?.let { " · ±$it m" } ?: ""))
         }
         is LocationChipState.Unavailable -> AccentTamper to tr("No GPS fix")
-        is LocationChipState.PermissionDenied -> AccentTamper to tr("Location off · Tap to allow")
+        is LocationChipState.PermissionDenied -> AccentTamper to tr("Location is off. Tap to allow")
     }
     val clickable = state is LocationChipState.PermissionDenied
     Row(
@@ -1476,13 +1702,15 @@ private fun ZoomPresets(ratio: Float, min: Float, max: Float, vertical: Boolean,
             val textColor by animateColorAsState(if (selected) ChromeBase else Ink, tween(180), label = "zoomText")
             Box(
                 modifier = Modifier
+                    // 48 dp to touch, 32 dp to look at.
+                    .clickable(press, null, role = Role.Button, onClickLabel = tr("Zoom {0}", formatZoom(preset))) { onZoom(preset) }
+                    .padding(horizontal = 4.dp, vertical = 8.dp)
                     .pressScale(pressScale)
                     .heightIn(min = 32.dp)
                     .widthIn(min = 44.dp)
                     .clip(CircleShape)
                     .background(fill)
                     .border(BorderStroke(1.dp, GlassBorder), CircleShape)
-                    .clickable(press, ripple(), role = Role.Button, onClickLabel = tr("Zoom {0}", formatZoom(preset))) { onZoom(preset) }
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1490,26 +1718,19 @@ private fun ZoomPresets(ratio: Float, min: Float, max: Float, vertical: Boolean,
             }
         }
     }
-    if (vertical) Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
-    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+    if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
+    else Row(verticalAlignment = Alignment.CenterVertically) { content() }
 }
 
 private fun formatZoom(z: Float): String =
     if (kotlin.math.abs(z - z.roundToInt()) < 0.05f) "${z.roundToInt()}×" else String.format(Locale.US, "%.1f×", z)
 
-/** Photo / Night / HDR, only listing the modes this phone's camera actually provides. */
+/** The side rail of tablets has room for every mode at once, so it needs no moving row. */
 @Composable
-private fun ModePicker(modes: List<Int>, selected: Int, vertical: Boolean, onSelect: (Int) -> Unit) {
-    // A camera without modes (often the front one) keeps the row's space once it has been shown,
-    // or the shutter and the frame would jump on every switch.
-    var shown by rememberSaveable { mutableStateOf(false) }
-    if (modes.size > 1) SideEffect { shown = true }
-    else {
-        if (shown && !vertical) Spacer(Modifier.height(48.dp))
-        return
-    }
+private fun ModePicker(modes: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+    if (modes.size < 2) return
     val haptic = LocalHapticFeedback.current
-    val content: @Composable () -> Unit = {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         modes.forEach { mode ->
             val isSel = mode == selected
             // The chosen mode fades into a soft pill instead of snapping, like the stock camera.
@@ -1544,12 +1765,6 @@ private fun ModePicker(modes: List<Int>, selected: Int, vertical: Boolean, onSel
             }
         }
     }
-    if (vertical) Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
-    // Five modes are wider than a 360dp screen: scroll instead of wrapping letters.
-    else Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) { content() }
 }
 
 /** The phone maker's own processing modes, in the order the stock camera usually lists them. */
@@ -1561,7 +1776,11 @@ private val NATIVE_MODES = listOf(
     ExtensionMode.FACE_RETOUCH
 )
 
+/** Not an extension of the phone maker: the plain camera with values set by hand. */
+private const val MODE_PRO = -1
+
 private fun modeLabel(mode: Int): String = when (mode) {
+    MODE_PRO -> "PRO"
     ExtensionMode.AUTO -> tr("AUTO")
     ExtensionMode.NIGHT -> tr("NIGHT")
     ExtensionMode.HDR -> "HDR"
@@ -1605,10 +1824,6 @@ private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -
             // Fixed touch target: a tight parent must never shrink the shutter.
             .requiredSize(76.dp)
             .semantics { contentDescription = tr("Shutter") }
-            .graphicsLayer {
-                val s = scale()
-                scaleX = s; scaleY = s
-            }
             .clip(CircleShape)
             .border(BorderStroke(3.5.dp, Color.White), CircleShape)
             .drawWithContent {
@@ -1631,6 +1846,10 @@ private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -
                 onClick = onShutter
             )
             .padding(7.dp)
+            .graphicsLayer {
+                val s = scale()
+                scaleX = s; scaleY = s
+            }
             .clip(CircleShape)
             .background(if (enabled) Color.White else Color.White.copy(alpha = 0.35f))
     )
@@ -1826,6 +2045,33 @@ private const val FLASH_TORCH = 100
 private const val GRID_OFF = 0
 private const val GRID_ON = 1
 private const val GRID_LEVEL = 2
+
+/** Battery saver: how long the camera waits for a touch before it rests. */
+private const val REST_AFTER_MS = 30_000L
+
+/** The calmest frame rate this camera offers that still looks like live video; null = leave it to the camera. */
+private fun calmFrameRate(provider: ProcessCameraProvider, lens: CameraSelector): android.util.Range<Int>? = runCatching {
+    provider.getCameraInfo(lens).supportedFrameRateRanges.filter { it.upper in 15..24 }.minWithOrNull(compareBy({ it.upper }, { it.lower }))
+}.getOrNull()
+
+/** Shows [content] for 3 s after each new [since]. */
+@Composable
+private fun TimedVisibility(since: Long, modifier: Modifier, content: @Composable () -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(since) {
+        if (since == 0L) return@LaunchedEffect
+        visible = true
+        delay(3_000)
+        visible = false
+    }
+    AnimatedVisibility(visible, modifier, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) { content() }
+}
+
+private fun gridIcon(mode: Int): ImageVector = when (mode) { GRID_OFF -> Icons.Filled.GridOff; GRID_LEVEL -> Icons.Filled.Straighten; else -> Icons.Filled.GridOn }
+
+private fun gridLabel(mode: Int): String = when (mode) { GRID_OFF -> tr("Grid off"); GRID_LEVEL -> tr("Grid and level on"); else -> tr("Grid on") }
+
+private fun timerIcon(seconds: Int): ImageVector = when (seconds) { 3 -> Icons.Filled.Timer3; 10 -> Icons.Filled.Timer10; else -> Icons.Filled.TimerOff }
 
 private fun nextTimer(s: Int): Int = when (s) { 0 -> 3; 3 -> 10; else -> 0 }
 

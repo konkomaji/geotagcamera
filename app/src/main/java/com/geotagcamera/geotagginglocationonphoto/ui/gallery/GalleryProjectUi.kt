@@ -2,7 +2,7 @@ package com.geotagcamera.geotagginglocationonphoto.ui.gallery
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapVert
@@ -31,7 +31,6 @@ import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -99,7 +98,7 @@ fun GallerySearchField(text: String, onText: (String) -> Unit) {
     )
 }
 
-/** Chips over the grid: order, dates, then All / each active project / No project. */
+/** Chips over the grid: projects first, because they are the most used filter. Order and dates share one button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryFilterRow(
@@ -107,55 +106,48 @@ fun GalleryFilterRow(
     dates: DateChoice, onDates: (DateChoice) -> Unit,
     newestFirst: Boolean, onNewestFirst: (Boolean) -> Unit
 ) {
-    var dateMenu by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     var pickDates by rememberSaveable { mutableStateOf(false) }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = Spacing.M),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.S)
-    ) {
-        item {
-            FilterChip(
-                selected = !newestFirst,
-                onClick = { onNewestFirst(!newestFirst) },
-                label = { Text(if (newestFirst) tr("Newest first") else tr("Oldest first")) },
-                leadingIcon = { Icon(Icons.Outlined.SwapVert, contentDescription = null, modifier = Modifier.size(16.dp)) }
-            )
-        }
-        item {
-            Box {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.M), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.S)) {
+            item { FilterChip(selected = filter == GalleryFilter.All, onClick = { onFilter(GalleryFilter.All) }, label = { Text(tr("All")) }) }
+            items(projects.filter { !it.archived || (filter as? GalleryFilter.Project)?.id == it.id }, key = { it.id }) { p ->
                 FilterChip(
-                    selected = dates.preset != DatePreset.ANY,
-                    onClick = { dateMenu = true },
-                    label = { Text(dates.span?.let { spanLabel(it) } ?: tr(dates.preset.label)) },
-                    leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    selected = (filter as? GalleryFilter.Project)?.id == p.id,
+                    onClick = { onFilter(GalleryFilter.Project(p.id)) },
+                    label = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp)) }
                 )
-                DropdownMenu(expanded = dateMenu, onDismissRequest = { dateMenu = false }) {
-                    DatePreset.entries.forEach { preset ->
-                        DropdownMenuItem(text = { Text(tr(preset.label)) }, onClick = {
-                            dateMenu = false
-                            if (preset == DatePreset.CUSTOM) pickDates = true else onDates(DateChoice(preset))
-                        })
+            }
+            if (projects.isNotEmpty()) item {
+                FilterChip(selected = filter == GalleryFilter.Unfiled, onClick = { onFilter(GalleryFilter.Unfiled) }, label = { Text(tr("No project")) })
+            }
+        }
+        Spacer(Modifier.width(Spacing.S))
+        Box {
+            FilterChip(
+                selected = dates.preset != DatePreset.ANY || !newestFirst,
+                onClick = { menu = true },
+                label = {
+                    Text(
+                        if (dates.preset != DatePreset.ANY) dates.span?.let { spanLabel(it) } ?: tr(dates.preset.label)
+                        else if (newestFirst) tr("Newest") else tr("Oldest"),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp)
+                    )
+                },
+                leadingIcon = { Icon(Icons.Outlined.SwapVert, contentDescription = tr("Order and dates"), modifier = Modifier.size(16.dp)) }
+            )
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                listOf(true to tr("Newest first"), false to tr("Oldest first")).forEach { (newest, label) ->
+                    MenuChoice(label, newest == newestFirst) { menu = false; onNewestFirst(newest) }
+                }
+                HorizontalDivider()
+                DatePreset.entries.forEach { preset ->
+                    MenuChoice(tr(preset.label), preset == dates.preset) {
+                        menu = false
+                        if (preset == DatePreset.CUSTOM) pickDates = true else onDates(DateChoice(preset))
                     }
                 }
             }
-        }
-        if (projects.isEmpty()) return@LazyRow
-        item { FilterChip(selected = filter == GalleryFilter.All, onClick = { onFilter(GalleryFilter.All) }, label = { Text(tr("All")) }) }
-        items(projects.filter { !it.archived || (filter as? GalleryFilter.Project)?.id == it.id }, key = { it.id }) { p ->
-            FilterChip(
-                selected = (filter as? GalleryFilter.Project)?.id == p.id,
-                onClick = { onFilter(GalleryFilter.Project(p.id)) },
-                label = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp)) },
-                leadingIcon = { Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(16.dp)) }
-            )
-        }
-        item {
-            FilterChip(
-                selected = filter == GalleryFilter.Unfiled,
-                onClick = { onFilter(GalleryFilter.Unfiled) },
-                label = { Text(tr("No project")) },
-                leadingIcon = { Icon(Icons.Outlined.FolderOff, contentDescription = null, modifier = Modifier.size(16.dp)) }
-            )
         }
     }
 
@@ -178,6 +170,14 @@ fun GalleryFilterRow(
             dismissButton = { TextButton(onClick = { pickDates = false }) { Text(tr("Cancel")) } }
         ) { DateRangePicker(picker, showModeToggle = false, modifier = Modifier.weight(1f)) }
     }
+}
+
+@Composable
+private fun MenuChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) }, onClick = onClick,
+        trailingIcon = if (selected) ({ Icon(Icons.Outlined.Check, contentDescription = tr("Selected"), modifier = Modifier.size(18.dp)) }) else null
+    )
 }
 
 private fun utcDay(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
@@ -243,7 +243,7 @@ fun ExportProgressDialog(state: ExportState, onShare: (ExportState.Ready) -> Uni
             onDismissRequest = onDismiss,
             title = { Text(tr("Export failed")) },
             text = { Text(state.message) },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(tr("OK")) } }
+            confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } }
         )
         is ExportState.Ready -> AlertDialog(
             onDismissRequest = onDismiss,
@@ -376,7 +376,7 @@ fun ManageProjectsDialog(
             title = { Text(tr("Delete {0}?", p.name)) },
             text = { Text(trn(p.photoCount, "Only the project is deleted. Its {0} photo stays in your gallery, without a project.", "Only the project is deleted. Its {0} photos stay in your gallery, without a project.")) },
             confirmButton = { TextButton(onClick = { onDelete(p.id); deleting = null }) { Text(tr("Delete project")) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Cancel")) } }
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Keep")) } }
         )
     }
 }

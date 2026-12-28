@@ -9,6 +9,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.geotagcamera.geotagginglocationonphoto.data.AppTheme
+import com.geotagcamera.geotagginglocationonphoto.data.BatterySaver
 import com.geotagcamera.geotagginglocationonphoto.stamp.StampFields
 import com.geotagcamera.geotagginglocationonphoto.stamp.StampPreferences
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +94,26 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     val lowLightBoost: StateFlow<Boolean> = capturePreferences.lowLightBoost
         .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val theme: StateFlow<AppTheme> = capturePreferences.theme
+        .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppTheme.PHONE)
+    val cleanCopy: StateFlow<Boolean> = capturePreferences.cleanCopy
+        .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val batterySaver: StateFlow<BatterySaver> = capturePreferences.batterySaver
+        .safeStateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BatterySaver.AUTO)
+
+    fun setBatterySaver(mode: BatterySaver) {
+        viewModelScope.launchSafely(tag = "Settings") { capturePreferences.setBatterySaver(mode) }
+    }
+
+    fun setTheme(theme: AppTheme) {
+        viewModelScope.launchSafely(tag = "Settings") { capturePreferences.setTheme(theme) }
+    }
+
+    fun setCleanCopy(on: Boolean) {
+        viewModelScope.launchSafely(tag = "Settings") { capturePreferences.setCleanCopy(on) }
+    }
 
     fun setBestQuality(on: Boolean) {
         viewModelScope.launchSafely(tag = "Settings") { capturePreferences.setBestQuality(on) }

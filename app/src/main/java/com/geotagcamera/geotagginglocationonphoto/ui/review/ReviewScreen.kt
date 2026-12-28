@@ -42,12 +42,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.geotagcamera.geotagginglocationonphoto.ui.theme.rememberPressScale
+import com.geotagcamera.geotagginglocationonphoto.ui.theme.pressScale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -62,9 +65,8 @@ private val Outline = ChromeTokens.OutlineSoft
 private val AccentVerified = ProofColors.Verified
 
 /**
- * Post-capture review takeover (design section 04). Share is the only filled
- * control — the entire point of the app is getting proof into WhatsApp or a
- * report in seconds. Retake discards the photo just saved; Done keeps it.
+ * Post-capture review takeover. Done is the main button, Share and Retake stand
+ * beside it. Retake discards the photo just saved; Done keeps it.
  * The SIGNED chip is always present because signing completes inside the
  * save pipeline, before this screen appears.
  *
@@ -157,53 +159,47 @@ private fun ColumnScope.Actions(
     onShare: () -> Unit
 ) {
     Text(
-        review.filename,
-        color = Ink,
-        fontSize = 13.sp,
-        maxLines = 1,
-        overflow = TextOverflow.MiddleEllipsis,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-    )
-    Text(
         tr("{0} · saved to Pictures/GeoTagCamera", ReviewFilename.formatSize(review.sizeBytes)),
         color = Muted,
-        fontSize = 11.5.sp,
+        fontSize = 12.sp,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 14.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)
     )
+    // In a series of photos "next" is the common action, so Done is the main button.
     Row(
         modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        OutlinedButton(
-            onClick = onRetake,
-            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-            border = BorderStroke(1.5.dp, Outline)
-        ) {
-            Icon(Icons.Filled.Refresh, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(tr("Retake"), color = Ink)
-        }
-        OutlinedButton(
+        SideAction(Icons.Filled.Refresh, tr("Retake"), onRetake, Modifier.weight(1f))
+        SideAction(Icons.Filled.Share, tr("Share"), onShare, Modifier.weight(1f))
+        val press = remember { MutableInteractionSource() }
+        Button(
             onClick = onDone,
-            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-            border = BorderStroke(1.5.dp, Outline)
+            interactionSource = press,
+            modifier = Modifier.pressScale(rememberPressScale(press, 0.975f)).weight(1.4f).heightIn(min = 54.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = ChromeTokens.OnInk)
         ) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(tr("Done"), color = Ink)
+            Text(tr("Done"), fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp, maxLines = 1)
         }
     }
-    Spacer(Modifier.height(10.dp))
-    Button(
-        onClick = onShare,
-        modifier = Modifier.fillMaxWidth().height(54.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = ChromeTokens.OnInk)
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun SideAction(icon: ImageVector, text: String, onClick: () -> Unit, modifier: Modifier) {
+    val press = remember { MutableInteractionSource() }
+    OutlinedButton(
+        onClick = onClick,
+        interactionSource = press,
+        modifier = Modifier.pressScale(rememberPressScale(press, 0.975f)).then(modifier).heightIn(min = 54.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        border = BorderStroke(1.5.dp, Outline)
     ) {
-        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(tr("Share"), fontWeight = FontWeight.Medium, fontSize = 15.5.sp)
+        Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = Ink, maxLines = 1)
     }
-    Spacer(Modifier.height(8.dp))
 }

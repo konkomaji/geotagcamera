@@ -58,6 +58,7 @@ data class StampFields(
     val showAddress: Boolean = true,
     val showCoordinates: Boolean = true,
     val showTimestamp: Boolean = true,
+    val showSeconds: Boolean = false,
     val showGmtOffset: Boolean = true,
     val dateFormat: StampDateFormat = StampDateFormat.PHONE,
     val showAltitude: Boolean = false,

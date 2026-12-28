@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -74,7 +75,8 @@ fun CaptureContextRow(project: ProjectEntity?, note: String, onClick: () -> Unit
             .border(BorderStroke(1.dp, ChromeTokens.GlassBorder), RoundedCornerShape(50))
             .background(ChromeTokens.Glass)
             .clickable(onClickLabel = tr("Change project and note"), onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Pill(if (project != null) Icons.Outlined.Folder else Icons.Outlined.FolderOff, project?.name ?: tr("No project"), project != null, Modifier.weight(1f, fill = false))

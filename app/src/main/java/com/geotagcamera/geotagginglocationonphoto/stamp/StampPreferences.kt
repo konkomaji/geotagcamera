@@ -40,6 +40,7 @@ class StampPreferences(private val context: Context) {
         val COORDINATES = booleanPreferencesKey("show_coordinates")
         val ADDRESS = booleanPreferencesKey("show_address")
         val TIMESTAMP = booleanPreferencesKey("show_timestamp")
+        val SECONDS = booleanPreferencesKey("show_seconds")
         val GMT_OFFSET = booleanPreferencesKey("show_gmt_offset")
         val DATE_FORMAT = stringPreferencesKey("date_format")
         val ALTITUDE = booleanPreferencesKey("show_altitude")
@@ -73,6 +74,7 @@ class StampPreferences(private val context: Context) {
             showAddress = prefs[Keys.ADDRESS] ?: true,
             showCoordinates = prefs[Keys.COORDINATES] ?: true,
             showTimestamp = prefs[Keys.TIMESTAMP] ?: true,
+            showSeconds = prefs[Keys.SECONDS] ?: false,
             showGmtOffset = prefs[Keys.GMT_OFFSET] ?: true,
             dateFormat = prefs[Keys.DATE_FORMAT]?.let { runCatching { StampDateFormat.valueOf(it) }.getOrNull() }
                 ?: StampDateFormat.PHONE,
@@ -130,6 +132,7 @@ class StampPreferences(private val context: Context) {
         prefs[Keys.COORDINATES] = fields.showCoordinates
         prefs[Keys.ADDRESS] = fields.showAddress
         prefs[Keys.TIMESTAMP] = fields.showTimestamp
+        prefs[Keys.SECONDS] = fields.showSeconds
         prefs[Keys.GMT_OFFSET] = fields.showGmtOffset
         prefs[Keys.DATE_FORMAT] = fields.dateFormat.name
         prefs[Keys.ALTITUDE] = fields.showAltitude

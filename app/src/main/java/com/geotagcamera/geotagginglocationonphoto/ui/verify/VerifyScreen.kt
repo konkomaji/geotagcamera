@@ -139,7 +139,7 @@ private fun EmptyPrompt() {
             Text(tr("Check a photo's proof"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(
-                tr("Pick any photo, including one someone sent you. GeoTag Camera checks whether it still matches the signature it was saved with. Nothing is uploaded."),
+                tr("Pick any photo, including one you received. GeoTag Camera checks whether it still matches the signature it was saved with. Nothing is uploaded."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

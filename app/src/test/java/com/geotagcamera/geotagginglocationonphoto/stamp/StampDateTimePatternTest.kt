@@ -61,6 +61,15 @@ class StampDateTimePatternTest {
         assertTrue(format(Locale.GERMANY, StampDateFormat.YMD).startsWith("Mittwoch, 2026-10-14, 23:36"))
     }
 
+    @Test fun secondsFollowTheMinutesInEveryLanguage() {
+        for (l in Locale.getAvailableLocales()) for (o in StampDateFormat.entries) {
+            val pattern = stampDateTimePattern(l, o, seconds = true)
+            assertEquals("$l $pattern", 1, Regex("m[:.]ss").findAll(pattern).count())
+            SimpleDateFormat(pattern, l).format(t)
+        }
+        assertTrue(stampDateTimePattern(Locale.GERMANY, seconds = true).endsWith("HH:mm:ss"))
+    }
+
     @Test fun phoneOrderIsTheDefault() {
         assertEquals(stampDateTimePattern(Locale.US), stampDateTimePattern(Locale.US, StampDateFormat.PHONE))
     }

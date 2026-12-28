@@ -122,7 +122,7 @@ fun PermissionPrimerScreen(onContinue: () -> Unit) {
 
 @Composable
 private fun ProfileStep(selected: UserProfile, onSelect: (UserProfile) -> Unit, onNext: () -> Unit) {
-    Text(tr("How will you use it?"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+    Text(tr("What are your photos for?"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(6.dp))
     Text(tr("This only sets defaults. You can change it any time in Settings."), color = Muted, fontSize = 13.sp)
     Spacer(Modifier.height(Spacing.XL))
@@ -171,9 +171,9 @@ private fun ProfileOption(profile: UserProfile, icon: ImageVector, selected: Boo
 
 @Composable
 private fun PermissionStep(onContinue: () -> Unit) {
-    Text(tr("Before your first shot"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+    Text(tr("Two permissions. One reason each."), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(6.dp))
-    Text(tr("What each permission is for, and where it stops."), color = Muted, fontSize = 13.sp)
+    Text(tr("Android asks you next. The app uses both only while it is open."), color = Muted, fontSize = 13.sp)
     Spacer(Modifier.height(Spacing.XL))
 
     PermissionRow(tr("Camera"), tr("To take the photo. Nothing else."))
@@ -182,7 +182,7 @@ private fun PermissionStep(onContinue: () -> Unit) {
         tr("To stamp where the photo was taken. Only while the camera is open, never in the background. Precise or approximate both work.")
     )
     PermissionRow(
-        tr("Network"),
+        tr("Internet, no permission needed"),
         tr("For the small map on the stamp (OpenStreetMap, drawn on your phone and kept for offline use), the optional weather, and your phone's own address lookup. Taking, stamping and signing photos works offline.")
     )
 
@@ -191,7 +191,7 @@ private fun PermissionStep(onContinue: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(tr("No ads. No paywall. No accounts."), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(tr("No ads. No account. No paywall."), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Text(
             // The Play build has consent-gated usage statistics; never claim "no analytics" there.
             if (com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable)

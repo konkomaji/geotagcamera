@@ -190,8 +190,8 @@ fun OfflineMapsScreen(onBack: () -> Unit, viewModel: OfflineMapsViewModel = view
             icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
             title = { Text(tr("Delete {0}?", area.name)) },
             text = { Text(tr("The stamp map won't work offline in this area until you download it again. Photos are not affected.")) },
-            confirmButton = { TextButton(onClick = { viewModel.delete(area.id); confirmDelete = null }) { Text(tr("Delete")) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("Cancel")) } }
+            confirmButton = { TextButton(onClick = { viewModel.delete(area.id); confirmDelete = null }) { Text(tr("Delete map")) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("Keep")) } }
         )
     }
 
@@ -256,7 +256,7 @@ private fun SaveAreaCard(
                     Text(
                         when {
                             hasLocation -> tr("Location unavailable. Turn on location, then try again.")
-                            permanentlyDenied -> tr("Location access is off for this app. Allow it in Settings > Permissions > Location.")
+                            permanentlyDenied -> tr("Location access is off for this app. Allow it in Android settings > Permissions > Location.")
                             else -> tr("Allow location access to save the area around you.")
                         },
                         style = MaterialTheme.typography.bodyMedium

@@ -211,7 +211,7 @@ fun ReportProblemScreen(
                 )
                 if (sentId != null) {
                     Text(
-                        if (sentHasThread) tr("Sent. Thank you, the developer reads every report. You'll get a notification when they answer, and can reply under Settings > My reports. Reference: {0}", sentId)
+                        if (sentHasThread) tr("Sent. Thank you, the developer reads every report. You'll get a notification when they answer, and can reply under Settings > Help and reports. Reference: {0}", sentId)
                         else tr("Sent. Thank you, the developer reads every report. Reference: {0}", sentId),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,

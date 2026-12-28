@@ -85,8 +85,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.geotagcamera.geotagginglocationonphoto.data.MAX_LATER_NOTE_CHARS
 import com.geotagcamera.geotagginglocationonphoto.export.ExportFiles
+import com.geotagcamera.geotagginglocationonphoto.storage.MediaStoreImageSaver
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
 import com.geotagcamera.geotagginglocationonphoto.ui.common.ProofCard
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.SettingsCard
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -137,6 +139,7 @@ fun PhotoDetailScreen(
     }
 
     val photo = state.photo
+    val cleanCopy = remember(photo?.filePath) { photo?.let { MediaStoreImageSaver.cleanCopyOf(context, it.filePath) } }
     AppScaffold(
         title = tr("Photo"),
         onBack = onBack,
@@ -146,17 +149,23 @@ fun PhotoDetailScreen(
                 Box {
                     IconButton(
                         enabled = !makingCopy,
-                        onClick = { if (photo.laterNote == null) shareImage(context, photo.filePath) else shareMenu = true }
+                        onClick = { if (photo.laterNote == null && cleanCopy == null) shareImage(context, photo.filePath) else shareMenu = true }
                     ) {
                         if (makingCopy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         else Icon(Icons.Outlined.Share, contentDescription = tr("Share"))
                     }
                     DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
-                        ShareChoice(tr("Share original"), tr("Can be verified. Without the added note.")) {
+                        ShareChoice(tr("Share original"), if (photo.laterNote == null) tr("With the stamp. Can be verified.") else tr("Can be verified. Without the added note.")) {
                             shareMenu = false
                             shareImage(context, photo.filePath)
                         }
-                        ShareChoice(tr("Share with note"), tr("A copy with the note below the photo. Can't be verified.")) {
+                        cleanCopy?.let { copy ->
+                            ShareChoice(tr("Share without stamp"), tr("Location and time stay inside the file. Can't be verified.")) {
+                                shareMenu = false
+                                shareImage(context, copy)
+                            }
+                        }
+                        if (photo.laterNote != null) ShareChoice(tr("Share with note"), tr("A copy with the note below the photo. Can't be verified.")) {
                             shareMenu = false
                             viewModel.makeNoteCopy()
                         }
@@ -197,38 +206,38 @@ fun PhotoDetailScreen(
                         .clickable(onClickLabel = tr("View full screen"), onClick = onFullScreen)
                 )
 
-                state.outcome?.let { ProofCard(it, deviceKey) }
-
                 val lat = state.exifLat ?: photo.latitude
                 val lng = state.exifLng ?: photo.longitude
-                DetailsCard {
-                    val taken = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Lang.locale)
-                        .format(Date(photo.capturedAtEpochMs))
-                    DetailRow(Icons.Outlined.Schedule, tr("Taken"), taken)
+                SettingsCard(tr("When and where")) {
+                    photo.placeName?.takeIf { it.isNotBlank() }?.let { DetailRow(tr("Place"), it) }
+                    photo.address?.let {
+                        DetailRow(tr("Address"), it + if (photo.addressFromCache) "\n" + tr("(from offline cache)") else "")
+                    }
                     DetailRow(
-                        Icons.Outlined.MyLocation, tr("Coordinates"),
-                        String.format(Locale.US, "%.6f, %.6f", lat, lng) +
-                            (photo.accuracyMeters?.let { "  ·  ±${it.toInt()} m" } ?: ""),
+                        tr("Taken"),
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Lang.locale).format(Date(photo.capturedAtEpochMs))
+                    )
+                    DetailRow(
+                        tr("Coordinates"),
+                        String.format(Locale.US, "%.6f, %.6f", lat, lng) + (photo.accuracyMeters?.let { ", ±${it.toInt()} m" } ?: ""),
                         copyable = true
                     )
-                    photo.altitudeMeters?.let {
-                        DetailRow(Icons.Outlined.Terrain, tr("Altitude"), String.format(Locale.US, "%.0f m", it))
+                    photo.altitudeMeters?.let { DetailRow(tr("Altitude"), String.format(Locale.US, "%.0f m", it)) }
+                    photo.bearingDegrees?.let { DetailRow(tr("Direction"), com.geotagcamera.geotagginglocationonphoto.location.formatBearing(it)) }
+                }
+                SettingsCard(tr("Job")) {
+                    DetailRow(tr("Project"), state.projectName ?: tr("No project"))
+                    photo.note?.takeIf { it.isNotBlank() }?.let { DetailRow(tr("Note on the stamp"), it) }
+                    DetailRow(tr("Added after capture"), photo.laterNote ?: tr("Add a note"), onEdit = { noteDraft = photo.laterNote.orEmpty() })
+                    photo.orgLabel?.let { DetailRow(tr("Organisation"), it) }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.outcome?.let { ProofCard(it, deviceKey) }
+                    SettingsCard {
+                        if (photo.fieldWorkerSignature) DetailRow(tr("Signature"), tr("Field worker signature attached"))
+                        state.fileName?.let { DetailRow(tr("File name"), it, copyable = true) }
+                        if (cleanCopy != null) DetailRow(tr("Copy"), tr("Also saved without the stamp"))
                     }
-                    photo.bearingDegrees?.let {
-                        DetailRow(Icons.Outlined.Explore, tr("Bearing"), com.geotagcamera.geotagginglocationonphoto.location.formatBearing(it))
-                    }
-                    photo.placeName?.takeIf { it.isNotBlank() }?.let { DetailRow(Icons.Outlined.LocationCity, tr("Place"), it) }
-                    photo.address?.let {
-                        DetailRow(Icons.Outlined.Place, tr("Address"), it + if (photo.addressFromCache) "\n" + tr("(from offline cache)") else "")
-                    }
-                    state.projectName?.let { DetailRow(Icons.Outlined.Folder, tr("Project"), it) }
-                    photo.note?.takeIf { it.isNotBlank() }?.let { DetailRow(Icons.AutoMirrored.Outlined.Notes, tr("Note"), it) }
-                    DetailRow(
-                        Icons.Outlined.EditNote, tr("Added after capture"), photo.laterNote ?: tr("Add a note"),
-                        onEdit = { noteDraft = photo.laterNote.orEmpty() }
-                    )
-                    photo.orgLabel?.let { DetailRow(Icons.Outlined.Business, tr("Organisation"), it) }
-                    if (photo.fieldWorkerSignature) DetailRow(Icons.Outlined.Draw, tr("Signature"), tr("Field worker signature attached"))
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -280,9 +289,9 @@ fun PhotoDetailScreen(
                 TextButton(onClick = {
                     confirmDelete = false
                     viewModel.delete()
-                }) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) }
+                }) { Text(tr("Delete photo"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Keep")) } }
         )
     }
 }
@@ -326,18 +335,7 @@ private fun ShareChoice(title: String, detail: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DetailsCard(content: @Composable () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(vertical = 6.dp)
-    ) { content() }
-}
-
-@Composable
-private fun DetailRow(icon: ImageVector, label: String, value: String, copyable: Boolean = false, onEdit: (() -> Unit)? = null) {
+private fun DetailRow(label: String, value: String, copyable: Boolean = false, onEdit: (() -> Unit)? = null) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     Row(
@@ -349,7 +347,6 @@ private fun DetailRow(icon: ImageVector, label: String, value: String, copyable:
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.bodyMedium)

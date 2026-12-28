@@ -251,7 +251,7 @@ fun ReportThreadScreen(id: String, onBack: () -> Unit) {
                 scope.launch(Dispatchers.IO) { ReportThreads.remove(app, id) }
                 onBack()
             }) { Text(tr("Remove")) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Keep")) } }
         )
     }
 }

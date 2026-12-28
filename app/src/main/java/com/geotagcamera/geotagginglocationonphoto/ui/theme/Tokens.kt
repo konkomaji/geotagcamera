@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.theme
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -82,6 +83,8 @@ object Radii {
 object Motion {
     const val QUICK = 120
     const val STANDARD = 220
+    /** Fast start, soft end. Nothing bounces: this is a work tool. */
+    val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 }
 
 val GeoTagShapes = Shapes(

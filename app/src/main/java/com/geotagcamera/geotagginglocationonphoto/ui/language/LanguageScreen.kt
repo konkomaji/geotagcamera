@@ -75,7 +75,7 @@ fun LanguageScreen(onBack: () -> Unit, viewModel: LanguageViewModel = viewModel(
                     Note(tr("Couldn't load the language list. Check your connection."))
                     TextButton(onClick = viewModel::load, modifier = Modifier.padding(horizontal = 8.dp)) { Text(tr("Try again")) }
                 }
-                Note(tr("The stamp and PDF reports use this language too. Legal pages stay in English. Found a wrong word? Tell us in Settings > Report a problem."))
+                Note(tr("The stamp and PDF reports use this language too. Legal pages stay in English. Found a wrong word? Tell us in Settings > Help and reports."))
             }
         }
     }

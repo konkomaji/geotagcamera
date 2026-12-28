@@ -67,10 +67,23 @@ object MediaStoreImageSaver {
         wrote
     }.getOrDefault(false)
 
+    /** Saves the photo without the stamp beside [galleryUri] and remembers it, so sharing and deleting find it. */
+    fun saveClean(context: Context, sourceFile: File, displayName: String, galleryUri: Uri): Boolean {
+        val uri = save(context, sourceFile, displayName) ?: return false
+        cleanCopies(context).edit().putString(galleryUri.toString(), uri.toString()).apply()
+        return true
+    }
+
+    /** The copy without the stamp of this gallery photo, or null. */
+    fun cleanCopyOf(context: Context, galleryUri: String): String? = cleanCopies(context).getString(galleryUri, null)
+
+    private fun cleanCopies(context: Context) =
+        context.applicationContext.getSharedPreferences("clean_copies", Context.MODE_PRIVATE)
+
     private fun copies(context: Context) =
         context.applicationContext.getSharedPreferences("folder_copies", Context.MODE_PRIVATE)
 
-    /** Removes the folder copies of these gallery photos, if any were made. Missing copies are ignored. */
+    /** Removes the folder copies and the copies without a stamp of these gallery photos, if any were made. Missing copies are ignored. */
     fun deleteCopies(context: Context, galleryUris: List<Uri>) {
         val prefs = copies(context)
         val edit = prefs.edit()
@@ -80,9 +93,18 @@ object MediaStoreImageSaver {
             edit.remove(uri.toString())
         }
         edit.apply()
+        val clean = cleanCopies(context)
+        for (uri in galleryUris) {
+            val copy = clean.getString(uri.toString(), null) ?: continue
+            runCatching { context.contentResolver.delete(Uri.parse(copy), null, null) }
+            clean.edit().remove(uri.toString()).apply()
+        }
     }
 
-    /** Forget every recorded copy (the files stay): used when the user stops copying or wipes app data. */
+    /** Used when the user wipes app data; the files stay. */
+    fun forgetCleanCopies(context: Context) = cleanCopies(context).edit().clear().apply()
+
+    /** Forget every recorded folder copy (the files stay): used when the user stops copying or wipes app data. */
     fun forgetCopies(context: Context) = copies(context).edit().clear().apply()
 
     /**

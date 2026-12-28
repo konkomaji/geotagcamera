@@ -10,9 +10,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.geotagcamera.geotagginglocationonphoto.data.AppTheme
+import com.geotagcamera.geotagginglocationonphoto.data.CapturePreferences
+import com.geotagcamera.geotagginglocationonphoto.ui.common.LocalPowerSaving
+import com.geotagcamera.geotagginglocationonphoto.util.PowerState
+import com.geotagcamera.geotagginglocationonphoto.util.powerState
 import com.geotagcamera.geotagginglocationonphoto.ui.nav.GeoTagCameraApp
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.GeoTagCameraTheme
 
@@ -42,14 +51,19 @@ class MainActivity : ComponentActivity() {
             openThread = savedInstanceState.getString("openThread")
         }
         setContent {
-            GeoTagCameraTheme {
+            val theme by remember { CapturePreferences(applicationContext).theme }.collectAsStateWithLifecycle(AppTheme.PHONE)
+            val power by remember { powerState(applicationContext) }.collectAsStateWithLifecycle(PowerState())
+            // The battery saver makes every page dark, like Android's own one does on many phones.
+            val dark = power.saving || theme == AppTheme.NIGHT || (theme == AppTheme.PHONE && isSystemInDarkTheme())
+            CompositionLocalProvider(LocalPowerSaving provides power.saving) { GeoTagCameraTheme(darkTheme = dark) {
                 GeoTagCameraApp(
                     shareUri = shareUri,
                     onShareConsumed = { shareUri = null },
                     openThread = openThread,
-                    onThreadConsumed = { openThread = null }
+                    onThreadConsumed = { openThread = null },
+                    darkPages = dark
                 )
-            }
+            } }
         }
     }
 

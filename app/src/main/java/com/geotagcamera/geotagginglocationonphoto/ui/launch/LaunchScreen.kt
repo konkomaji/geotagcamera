@@ -97,7 +97,7 @@ fun LaunchScreen(onNavigateToOnboarding: () -> Unit, onNavigateToCapture: () -> 
                 Text("GeoTag Camera", color = Ink, fontSize = 22.sp)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    tr("No ads. No paywall. We know, it's suspicious."),
+                    tr("No ads. No account. No paywall."),
                     color = Ink.copy(alpha = 0.55f),
                     fontSize = 12.5.sp,
                     textAlign = TextAlign.Center

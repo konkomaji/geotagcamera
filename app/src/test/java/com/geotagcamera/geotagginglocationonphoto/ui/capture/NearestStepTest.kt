@@ -7,7 +7,7 @@ class NearestStepTest {
     @Test
     fun `the default shutter shows 1-60 also when the sensor has no 1 s step`() {
         val steps = listOf(8000, 4000, 2000, 1000, 500, 250, 125, 60, 30, 15, 8, 4, 2).map { 1_000_000_000L / it }
-        assertEquals("1/60 s", shutterLabel(steps[nearestStep(steps, ProState().shutterNs)]))
+        assertEquals("1/60", shutterLabel(steps[nearestStep(steps, ProState().shutterNs)]))
     }
 
     @Test

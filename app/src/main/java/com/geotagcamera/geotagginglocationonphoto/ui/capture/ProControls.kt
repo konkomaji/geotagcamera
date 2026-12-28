@@ -3,40 +3,18 @@ package com.geotagcamera.geotagginglocationonphoto.ui.capture
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraMetadata
+import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.interop.applyCamera2InteropAsync
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
+import androidx.camera.core.Preview
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -96,7 +74,7 @@ fun whiteBalanceLabel(mode: Int): String = when (mode) {
 
 fun shutterLabel(ns: Long): String =
     if (ns >= 500_000_000L) String.format(Locale.US, "%.1f s", ns / 1e9).replace(".0 s", " s")
-    else "1/${(1e9 / ns).roundToInt()} s"
+    else "1/${(1e9 / ns).roundToInt()}"
 
 fun focusLabel(diopters: Float): String =
     if (diopters <= 0.01f) tr("Infinity") else String.format(Locale.US, "%.2f m", 1f / diopters)
@@ -153,97 +131,70 @@ fun applyPro(cam: Camera, state: ProState, caps: ProCaps) {
     }
 }
 
-/** Bottom sheet with the manual controls; the preview stays visible behind it. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ProControlsSheet(caps: ProCaps, state: ProState, onChange: (ProState) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        scrimColor = Color.Transparent
-    ) {
-        Column(
-            Modifier.padding(horizontal = 20.dp).navigationBarsPadding().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Pro controls"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                if (!state.isAuto) TextButton(onClick = { onChange(ProState()) }) { Text(tr("Reset to auto")) }
-            }
-
-            if (caps.whiteBalance.size > 1) {
-                Text(tr("White balance"), style = MaterialTheme.typography.labelLarge)
-                // Opens scrolled to the chosen mode, so a mode at the end of the row is never cut off.
-                val selectedIndex = caps.whiteBalance.indexOf(state.whiteBalance).coerceAtLeast(0)
-                LazyRow(
-                    state = rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex - 1).coerceAtLeast(0)),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(caps.whiteBalance) { mode ->
-                        FilterChip(
-                            selected = state.whiteBalance == mode,
-                            onClick = { onChange(state.copy(whiteBalance = mode)) },
-                            label = { Text(whiteBalanceLabel(mode), maxLines = 1) }
-                        )
-                    }
-                }
-            }
-
-            if (caps.manualExposure) {
-                SwitchLine(tr("Manual exposure"), tr("Flash does not fire"), state.manualExposure) { onChange(state.copy(manualExposure = it)) }
-                if (state.manualExposure) {
-                    StepSlider("ISO", caps.isoSteps, state.iso, { it.toString() }) { onChange(state.copy(iso = it)) }
-                    StepSlider(tr("Shutter"), caps.shutterSteps, state.shutterNs, ::shutterLabel) { onChange(state.copy(shutterNs = it)) }
-                }
-            }
-
-            if (caps.manualFocus) {
-                SwitchLine(tr("Manual focus"), tr("Tap to focus is off"), state.manualFocus) { onChange(state.copy(manualFocus = it)) }
-                if (state.manualFocus) {
-                    Text(tr("Focus  {0}", focusLabel(state.focusDiopters)), style = MaterialTheme.typography.bodyMedium)
-                    Slider(
-                        value = state.focusDiopters,
-                        onValueChange = { onChange(state.copy(focusDiopters = it)) },
-                        valueRange = 0f..caps.minFocusDiopters
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-    }
+/** What the camera's automatic control uses now. Written on the camera thread for each preview frame. */
+class AutoValues {
+    @Volatile var iso: Int? = null
+    @Volatile var shutterNs: Long? = null
+    @Volatile var focusDiopters: Float? = null
 }
 
-@Composable
-private fun SwitchLine(title: String, note: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.labelLarge)
-            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+/** Reports the values of each preview frame to [auto]. Plain camera only. */
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+fun Preview.Builder.report(auto: AutoValues): Preview.Builder = apply {
+    Camera2Interop.Extender(this).setSessionCaptureCallback(object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
+            auto.iso = result.get(CaptureResult.SENSOR_SENSITIVITY)
+            auto.shutterNs = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)
+            auto.focusDiopters = result.get(CaptureResult.LENS_FOCUS_DISTANCE)
         }
-        // The default off colors almost vanish on the dark sheet: give the off thumb and border real contrast.
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        )
-    }
+    })
 }
+
+private const val FOCUS_STEPS = 20
+
+/** Exposure compensation in the camera's own steps. */
+class EvControl(val range: IntRange, val stepEv: Float, val index: Int, val onChange: (Int) -> Unit)
+
+/** The values of Pro mode. ISO and shutter leave Auto together, because Android needs both. */
+internal fun proDials(caps: ProCaps, state: ProState, auto: AutoValues, ev: EvControl?, onChange: (ProState) -> Unit): List<ProDial> = buildList {
+    val autoLabel = tr("Auto")
+    // The picture must not jump when a person takes control: both values start from what Auto used.
+    fun manual() = if (state.manualExposure) state else state.copy(
+        manualExposure = true, iso = auto.iso ?: state.iso, shutterNs = auto.shutterNs ?: state.shutterNs
+    )
+    if (caps.manualExposure) {
+        add(ProDial(
+            "ISO", listOf(autoLabel) + caps.isoSteps.map { it.toString() },
+            if (state.manualExposure) nearestStep(caps.isoSteps, state.iso) + 1 else 0, home = 0,
+            start = { nearestStep(caps.isoSteps, auto.iso ?: state.iso) + 1 }
+        ) { i -> onChange(if (i == 0) state.copy(manualExposure = false) else manual().copy(iso = caps.isoSteps[i - 1])) })
+        add(ProDial(
+            tr("Shutter"), listOf(autoLabel) + caps.shutterSteps.map(::shutterLabel),
+            if (state.manualExposure) nearestStep(caps.shutterSteps, state.shutterNs) + 1 else 0, home = 0,
+            stepWidth = 54.dp,
+            start = { nearestStep(caps.shutterSteps, auto.shutterNs ?: state.shutterNs) + 1 }
+        ) { i -> onChange(if (i == 0) state.copy(manualExposure = false) else manual().copy(shutterNs = caps.shutterSteps[i - 1])) })
+    }
+    if (ev != null) add(ProDial(
+        "EV", ev.range.map { evLabel(it * ev.stepEv) }, ev.index - ev.range.first, home = -ev.range.first,
+        enabled = !state.manualExposure
+    ) { i -> ev.onChange(ev.range.first + i) })
+    if (caps.manualFocus) {
+        val steps = (0..FOCUS_STEPS).map { caps.minFocusDiopters * it / FOCUS_STEPS }
+        add(ProDial(
+            tr("Focus"), listOf(autoLabel) + steps.map(::focusLabel),
+            if (state.manualFocus) nearestStep(steps, state.focusDiopters) + 1 else 0, home = 0, stepWidth = 62.dp,
+            start = { nearestStep(steps, auto.focusDiopters ?: 0f) + 1 }
+        ) { i -> onChange(if (i == 0) state.copy(manualFocus = false) else state.copy(manualFocus = true, focusDiopters = steps[i - 1])) })
+    }
+    if (caps.whiteBalance.size > 1) add(ProDial(
+        tr("White"), caps.whiteBalance.map(::whiteBalanceLabel), caps.whiteBalance.indexOf(state.whiteBalance).coerceAtLeast(0),
+        home = 0, stepWidth = 86.dp
+    ) { i -> onChange(state.copy(whiteBalance = caps.whiteBalance[i])) })
+}
+
+private fun evLabel(ev: Float): String = if (kotlin.math.abs(ev) < 0.05f) "0" else String.format(Locale.US, "%+.1f", ev)
 
 /** The step the camera really uses for [value]: the same nearest-step rule as [applyPro]. */
 internal fun <T : Number> nearestStep(steps: List<T>, value: T): Int =
     steps.indices.minBy { kotlin.math.abs(steps[it].toDouble() - value.toDouble()) }
-
-@Composable
-private fun <T : Number> StepSlider(label: String, steps: List<T>, value: T, format: (T) -> String, onChange: (T) -> Unit) {
-    val index = nearestStep(steps, value)
-    Text("$label  ${format(steps[index])}", style = MaterialTheme.typography.bodyMedium)
-    Slider(
-        value = index.toFloat(),
-        onValueChange = { onChange(steps[it.roundToInt().coerceIn(0, steps.lastIndex)]) },
-        valueRange = 0f..steps.lastIndex.toFloat(),
-        steps = (steps.size - 2).coerceAtLeast(0)
-    )
-}

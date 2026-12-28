@@ -80,7 +80,7 @@ fun AboutLegalScreen(
             if (com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable) {
                 Body(tr("Free and open source. No ads, no accounts."))
                 Section(tr("Usage statistics (Google Play version)")) {
-                    Body(tr("Only if you agree: anonymous usage statistics through Google Analytics, and optionally approximate demographics. Off until you choose; change it in Settings > Usage statistics. Never your photos, locations, addresses or anything you type. The GitHub and F-Droid versions have no analytics at all."))
+                    Body(tr("Only if you agree: anonymous usage statistics through Google Analytics, and optionally approximate demographics. Off until you choose; change it in Settings > Help and reports. Never your photos, locations, addresses or anything you type. The GitHub and F-Droid versions have no analytics at all."))
                 }
             } else {
                 Body(tr("Free and open source. No ads, no accounts, no tracking."))

@@ -1,5 +1,23 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.nav
 
+import android.os.Build
+import android.view.RoundedCorner
+import androidx.activity.BackEventCompat
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavGraphBuilder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.geotagcamera.geotagginglocationonphoto.data.PhotoEntity
@@ -9,7 +27,6 @@ import com.geotagcamera.geotagginglocationonphoto.ui.gallery.PhotoMapScreen
 import com.geotagcamera.geotagginglocationonphoto.i18n.LangStore
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import androidx.lifecycle.Lifecycle
-import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ExitTransition
@@ -18,23 +35,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +44,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import com.geotagcamera.geotagginglocationonphoto.ui.common.LocalPowerSaving
+import com.geotagcamera.geotagginglocationonphoto.ui.theme.Motion
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.AppearanceScreen
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.BatterySaverScreen
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.CameraSavingScreen
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.HelpScreen
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.ProfileScreen
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.SettingsPage
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.StampSettingsScreen
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -63,20 +76,20 @@ import com.geotagcamera.geotagginglocationonphoto.ui.verify.VerifyScreen
 
 /**
  * Route layout, per the plan at docs/progress.md (session 3, Phase 0):
- * launch (start) -> onboarding (first-run only) -> the 3-tab shell (bottom
- * bar shown only for these) -> sibling top-level destinations for photo
- * detail, verify, and about/legal, none of which show the bottom bar.
+ * launch (start) -> onboarding (first-run only) -> the camera, which is home.
+ * The thumbnail opens the gallery, the gear opens Settings, and Back always
+ * returns to where the person came from. There is no bottom bar.
  */
-private sealed class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
-    data object Capture : Tab("capture", trKey("Capture"), Icons.Outlined.PhotoCamera, Icons.Filled.PhotoCamera)
-    data object Gallery : Tab("gallery", trKey("Gallery"), Icons.Outlined.PhotoLibrary, Icons.Filled.PhotoLibrary)
-    data object Settings : Tab("settings", trKey("Settings"), Icons.Outlined.Settings, Icons.Filled.Settings)
-}
-
-private val tabs = listOf(Tab.Capture, Tab.Gallery, Tab.Settings)
-private val tabRoutes = tabs.map { it.route }.toSet()
-
 private object Routes {
+    const val CAPTURE = "capture"
+    const val GALLERY = "gallery"
+    const val SETTINGS = "settings"
+    const val STAMP = "stampSettings"
+    const val PROFILE = "profile"
+    const val CAMERA_SAVING = "cameraSaving"
+    const val BATTERY = "batterySaver"
+    const val APPEARANCE = "appearance"
+    const val HELP = "help"
     const val LAUNCH = "launch"
     const val ONBOARDING = "onboarding"
     const val PHOTO_DETAIL = "photoDetail/{photoId}"
@@ -104,19 +117,15 @@ fun GeoTagCameraApp(
     onShareConsumed: () -> Unit = {},
     /** A report conversation to open, from a "developer answered" notification. */
     openThread: String? = null,
-    onThreadConsumed: () -> Unit = {}
+    onThreadConsumed: () -> Unit = {},
+    darkPages: Boolean = isSystemInDarkTheme()
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    // Capture is the immersive dark camera layer — the light tab bar would clash
-    // over it, so it's hidden there; Gallery/Settings still show it (with a
-    // Capture tab to return), and Capture reaches them via its own controls.
-    val showBottomBar = currentRoute in tabRoutes && currentRoute != Tab.Capture.route
-
-    // Launch, onboarding and the camera are always dark; everything else follows the system theme.
-    val chromeRoute = currentRoute == null || currentRoute in setOf(Routes.LAUNCH, Routes.ONBOARDING, Tab.Capture.route)
-    SystemBarIcons(darkBackground = chromeRoute || isSystemInDarkTheme())
+    // Launch, onboarding and the camera are always dark; everything else follows Settings > Appearance.
+    val chromeRoute = currentRoute == null || currentRoute in setOf(Routes.LAUNCH, Routes.ONBOARDING, Routes.CAPTURE)
+    SystemBarIcons(darkBackground = chromeRoute || darkPages)
 
     // After a crash, offer (never force) to email the details, once the camera is up.
     val appContext = androidx.compose.ui.platform.LocalContext.current
@@ -124,7 +133,7 @@ fun GeoTagCameraApp(
     // Google Play build: ask about usage statistics once, on the camera after onboarding.
     val analyticsConsent by com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.consent.collectAsState()
     val consentShowing = com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable &&
-        !analyticsConsent.asked && currentRoute == Tab.Capture.route
+        !analyticsConsent.asked && currentRoute == Routes.CAPTURE
     if (consentShowing) {
         com.geotagcamera.geotagginglocationonphoto.ui.consent.AnalyticsConsentDialog(onDone = {})
     }
@@ -140,8 +149,8 @@ fun GeoTagCameraApp(
     }
     var crashOffer by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     // Never stacked on the consent dialog: the crash offer waits until consent is answered.
-    androidx.compose.runtime.LaunchedEffect(currentRoute == Tab.Capture.route && !consentShowing) {
-        if (currentRoute == Tab.Capture.route && !consentShowing &&
+    androidx.compose.runtime.LaunchedEffect(currentRoute == Routes.CAPTURE && !consentShowing) {
+        if (currentRoute == Routes.CAPTURE && !consentShowing &&
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 com.geotagcamera.geotagginglocationonphoto.support.CrashCatcher.pending(appContext)
             } != null
@@ -150,7 +159,7 @@ fun GeoTagCameraApp(
     if (crashOffer && !consentShowing) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
-            title = { androidx.compose.material3.Text(tr("GeoTag Camera closed or froze unexpectedly")) },
+            title = { androidx.compose.material3.Text(tr("The app closed by mistake")) },
             text = { androidx.compose.material3.Text(tr("Send the crash details to the developer? You'll see the report before anything is sent. Your photos and locations are not included.")) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = { crashOffer = false; navController.navigate(Routes.report(crash = true)) }) {
@@ -170,18 +179,30 @@ fun GeoTagCameraApp(
     // the verify destination once, then cleared.
     var pendingVerifyUri by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Tabs share one back stack rooted at Capture. Launch is popped on the way
-    // in, so it can't be the popUpTo target (navigation would silently push a
-    // second Capture on every round trip, each with its own camera binding).
     // A second tap while a page is sliding out would close the page below it too, down to an empty screen.
     val back: () -> Unit = {
         if (navController.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) navController.popBackStack()
     }
-    fun goToTab(route: String) = navController.navigate(route) {
-        popUpTo(Tab.Capture.route) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    // The camera is at the bottom of the back stack, once: a second entry would bind the camera twice.
+    val toCamera: () -> Unit = { navController.popBackStack(Routes.CAPTURE, inclusive = false) }
+    fun fromCamera(route: String) = navController.navigate(route) { launchSingleTop = true }
+    val openSettingsPage: (SettingsPage) -> Unit = { page ->
+        navController.navigate(
+            when (page) {
+                SettingsPage.STAMP -> Routes.STAMP
+                SettingsPage.PROFILE -> Routes.PROFILE
+                SettingsPage.CAMERA -> Routes.CAMERA_SAVING
+                SettingsPage.OFFLINE_MAPS -> Routes.OFFLINE_MAPS
+                SettingsPage.APPEARANCE -> Routes.APPEARANCE
+                SettingsPage.VERIFY -> Routes.verify()
+                SettingsPage.HELP -> Routes.HELP
+                SettingsPage.ABOUT -> Routes.ABOUT_LEGAL
+            }
+        )
     }
+    val calm = LocalPowerSaving.current
+    val shift = with(LocalDensity.current) { PAGE_SHIFT.roundToPx() }
+    val cardShift = with(LocalDensity.current) { CARD_SHIFT.roundToPx() }
     // Launch (and first-run onboarding) navigate on with popUpTo(inclusive), which would pop
     // anything pushed on top of them meanwhile. So a notification or a shared image opens only
     // once they have handed over to the app proper (on a warm start that is immediately).
@@ -200,223 +221,223 @@ fun GeoTagCameraApp(
         }
     }
 
-    // The outer Scaffold only owns the tab bar. Each destination pads itself by
-    // the safe-drawing insets (AppScaffold, or Capture's own layout), and the
-    // tab bar's height is consumed here so nothing counts the nav bar twice.
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = {
-            // Shown or hidden at once: animating its height would re-lay out the page on
-            // every frame of the page transition (visible as a jump on Settings).
-            if (showBottomBar) {
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        val selected = currentRoute == tab.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { goToTab(tab.route) },
-                            icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            label = { Text(tr(tab.label), style = MaterialTheme.typography.labelLarge) }
-                        )
+    NavHost(
+        navController = navController,
+        startDestination = Routes.LAUNCH,
+        modifier = Modifier.background(MaterialTheme.colorScheme.background),
+        // A page moves as one: in from the right, Back from the left. To and from the
+        // dark camera there is no movement, and with the battery saver there is none anywhere.
+        enterTransition = { if (isCameraSwitch()) EnterTransition.None else pageIn(if (calm) 0 else shift) },
+        exitTransition = { if (isCameraSwitch()) ExitTransition.None else fadeOut(tween(Motion.QUICK)) },
+        popEnterTransition = { if (isCameraSwitch()) EnterTransition.None else pageIn(if (calm) 0 else -shift) },
+        popExitTransition = { if (isCameraSwitch()) ExitTransition.None else fadeOut(tween(Motion.QUICK)) },
+        // The back swipe: the page follows the finger as a card, and the page below is already there.
+        predictivePopEnterTransition = { EnterTransition.None },
+        predictivePopExitTransition = { edge -> if (calm) fadeOut(tween(Motion.QUICK)) else cardOut(if (edge == BackEventCompat.EDGE_RIGHT) -cardShift else cardShift) }
+    ) {
+        composable(Routes.LAUNCH) {
+            LaunchScreen(
+                onNavigateToOnboarding = {
+                    navController.navigate(Routes.ONBOARDING) {
+                        popUpTo(Routes.LAUNCH) { inclusive = true }
+                    }
+                },
+                onNavigateToCapture = {
+                    navController.navigate(Routes.CAPTURE) {
+                        popUpTo(Routes.LAUNCH) { inclusive = true }
                     }
                 }
-            }
+            )
         }
-    ) { padding ->
-        val contentModifier = Modifier.padding(padding).consumeWindowInsets(padding)
-
-        NavHost(
-            navController = navController,
-            startDestination = Routes.LAUNCH,
-            modifier = contentModifier,
-            // Tabs cross-fade quickly with no gap (a gap shows the window colour as a flash
-            // between the dark camera and the light pages); a page opened on top slides in
-            // from the end and slides back out on Back.
-            enterTransition = {
-                if (isCameraSwitch()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
-                else slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(MOTION_MS)) { it / 5 } + fadeIn(tween(MOTION_MS))
-            },
-            exitTransition = {
-                if (isCameraSwitch()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
-                else slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(MOTION_MS)) { it / 10 } + fadeOut(tween(MOTION_SHORT_MS))
-            },
-            popEnterTransition = {
-                if (isCameraSwitch()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(TAB_FADE_MS))
-                else slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(MOTION_MS)) { it / 10 } + fadeIn(tween(MOTION_MS))
-            },
-            popExitTransition = {
-                if (isCameraSwitch()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(TAB_FADE_MS))
-                else slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(MOTION_MS)) { it / 5 } + fadeOut(tween(MOTION_SHORT_MS))
-            }
-        ) {
-            composable(Routes.LAUNCH) {
-                LaunchScreen(
-                    onNavigateToOnboarding = {
-                        navController.navigate(Routes.ONBOARDING) {
-                            popUpTo(Routes.LAUNCH) { inclusive = true }
-                        }
-                    },
-                    onNavigateToCapture = {
-                        navController.navigate(Tab.Capture.route) {
-                            popUpTo(Routes.LAUNCH) { inclusive = true }
-                        }
+        composable(Routes.ONBOARDING) {
+            PermissionPrimerScreen(
+                onContinue = {
+                    navController.navigate(Routes.CAPTURE) {
+                        popUpTo(Routes.ONBOARDING) { inclusive = true }
                     }
-                )
-            }
-            composable(Routes.ONBOARDING) {
-                PermissionPrimerScreen(
-                    onContinue = {
-                        navController.navigate(Tab.Capture.route) {
-                            popUpTo(Routes.ONBOARDING) { inclusive = true }
-                        }
-                    }
-                )
-            }
-            composable(Tab.Capture.route) {
-                CaptureScreen(
-                    onOpenGallery = { goToTab(Tab.Gallery.route) },
-                    onOpenSettings = { goToTab(Tab.Settings.route) }
-                )
-            }
-            composable(Tab.Gallery.route) {
-                GalleryScreen(
-                    onOpenPhoto = { id -> navController.navigate(Routes.photoDetail(id)) },
-                    onOpenCamera = { goToTab(Tab.Capture.route) },
-                    onOpenMap = { navController.navigate(Routes.PHOTO_MAP) },
-                    onVerifyExternal = { uriStr ->
-                        pendingVerifyUri = uriStr
-                        navController.navigate(Routes.verify())
-                    }
-                )
-            }
-            composable(Tab.Settings.route) {
-                SettingsScreen(
-                    onOpenVerify = { navController.navigate(Routes.verify()) },
-                    onOpenAboutLegal = { navController.navigate(Routes.ABOUT_LEGAL) },
-                    onOpenOfflineMaps = { navController.navigate(Routes.OFFLINE_MAPS) },
-                    onOpenReport = { navController.navigate(Routes.report()) },
-                    onOpenLanguage = { navController.navigate(Routes.LANGUAGE) },
-                    onOpenMyReports = { navController.navigate(Routes.MY_REPORTS) }
-                )
-            }
-            composable(
-                route = Routes.PHOTO_DETAIL,
-                arguments = listOf(navArgument("photoId") { type = NavType.LongType })
-            ) { entry ->
-                val photoId = entry.arguments?.getLong("photoId") ?: return@composable
-                // The gallery below shares its list, so a swipe goes to the next photo of that list.
-                val gallery = remember(entry) { runCatching { navController.getBackStackEntry(Tab.Gallery.route) }.getOrNull() }
-                val shown = gallery?.let { viewModel<GalleryViewModel>(it).shown.collectAsStateWithLifecycle().value }
-                // Fixed while the page is open: a photo that stops matching must not shift the pages.
-                var photos by remember(entry) { mutableStateOf<List<PhotoEntity>?>(null) }
-                if (photos == null) photos = shown?.photos?.takeIf { list -> list.any { it.id == photoId } }
-                val list = photos
-                val openVerify: (String) -> Unit = { uriStr ->
+                }
+            )
+        }
+        composable(Routes.CAPTURE) {
+            CaptureScreen(
+                onOpenGallery = { fromCamera(Routes.GALLERY) },
+                onOpenSettings = { fromCamera(Routes.SETTINGS) }
+            )
+        }
+        page(Routes.GALLERY) {
+            GalleryScreen(
+                onOpenPhoto = { id -> navController.navigate(Routes.photoDetail(id)) },
+                onBack = toCamera,
+                onOpenMap = { navController.navigate(Routes.PHOTO_MAP) },
+                onVerifyExternal = { uriStr ->
                     pendingVerifyUri = uriStr
                     navController.navigate(Routes.verify())
                 }
-                // Not `back`: that one ignores calls while a system prompt is in front, and this comes only once.
-                val onDeleted: () -> Unit = { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() }
-                if (list != null) {
-                    PhotoPager(list, photoId, onBack = back, onDeleted = onDeleted, onVerify = openVerify)
-                } else if (gallery == null || shown != null) {
-                    PhotoDetailScreen(photoId = photoId, onBack = back, onDeleted = onDeleted, onVerify = openVerify)
+            )
+        }
+        page(Routes.SETTINGS) {
+            SettingsScreen(onBack = back, onOpen = openSettingsPage)
+        }
+        page(Routes.STAMP) { StampSettingsScreen(onBack = back) }
+        page(Routes.PROFILE) { ProfileScreen(onBack = back) }
+        page(Routes.CAMERA_SAVING) { CameraSavingScreen(onBack = back, onOpenBattery = { navController.navigate(Routes.BATTERY) }) }
+        page(Routes.BATTERY) { BatterySaverScreen(onBack = back) }
+        page(Routes.APPEARANCE) { AppearanceScreen(onBack = back, onOpenLanguage = { navController.navigate(Routes.LANGUAGE) }) }
+        page(Routes.HELP) {
+            HelpScreen(onBack = back, onReport = { navController.navigate(Routes.report()) }, onMyReports = { navController.navigate(Routes.MY_REPORTS) })
+        }
+        page(
+            route = Routes.PHOTO_DETAIL,
+            arguments = listOf(navArgument("photoId") { type = NavType.LongType })
+        ) { entry ->
+            val photoId = entry.arguments?.getLong("photoId") ?: return@page
+            // The gallery below shares its list, so a swipe goes to the next photo of that list.
+            val gallery = remember(entry) { runCatching { navController.getBackStackEntry(Routes.GALLERY) }.getOrNull() }
+            val shown = gallery?.let { viewModel<GalleryViewModel>(it).shown.collectAsStateWithLifecycle().value }
+            // Fixed while the page is open: a photo that stops matching must not shift the pages.
+            var photos by remember(entry) { mutableStateOf<List<PhotoEntity>?>(null) }
+            if (photos == null) photos = shown?.photos?.takeIf { list -> list.any { it.id == photoId } }
+            val list = photos
+            val openVerify: (String) -> Unit = { uriStr ->
+                pendingVerifyUri = uriStr
+                navController.navigate(Routes.verify())
+            }
+            // Not `back`: that one ignores calls while a system prompt is in front, and this comes only once.
+            val onDeleted: () -> Unit = { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() }
+            if (list != null) {
+                PhotoPager(list, photoId, onBack = back, onDeleted = onDeleted, onVerify = openVerify)
+            } else if (gallery == null || shown != null) {
+                PhotoDetailScreen(photoId = photoId, onBack = back, onDeleted = onDeleted, onVerify = openVerify)
+            }
+        }
+        page(Routes.PHOTO_MAP) { entry ->
+            val gallery = remember(entry) { navController.getBackStackEntry(Routes.GALLERY) }
+            PhotoMapScreen(
+                viewModel = viewModel(gallery),
+                onBack = back,
+                onOpenPhoto = { id -> navController.navigate(Routes.photoDetail(id)) }
+            )
+        }
+        page(
+            route = Routes.VERIFY,
+            arguments = listOf(navArgument("uri") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            })
+        ) { entry ->
+            // A pending (shared or picked) Uri is consumed once, so opening Verify
+            // later from Settings doesn't re-check an old file whose grant is gone.
+            val uri = remember(entry) {
+                entry.arguments?.getString("uri") ?: pendingVerifyUri.also { pendingVerifyUri = null }
+            }
+            VerifyScreen(uri = uri, onBack = back)
+        }
+        page(Routes.ABOUT_LEGAL) {
+            AboutLegalScreen(
+                onBack = back,
+                onOpenDoc = { navController.navigate(Routes.legal(it)) },
+                onReport = { navController.navigate(Routes.report()) }
+            )
+        }
+        page(Routes.LEGAL_DOC) { entry ->
+            val doc = com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDoc.fromName(entry.arguments?.getString("doc"))
+                ?: com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDoc.PRIVACY
+            com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDocScreen(doc, onBack = back)
+        }
+        page(
+            route = Routes.REPORT,
+            arguments = listOf(androidx.navigation.navArgument("crash") { type = androidx.navigation.NavType.BoolType; defaultValue = false })
+        ) { entry ->
+            com.geotagcamera.geotagginglocationonphoto.support.ReportProblemScreen(
+                onBack = back,
+                fromCrash = entry.arguments?.getBoolean("crash") == true,
+                onOpenThread = { id ->
+                    navController.navigate(Routes.reportThread(id)) { popUpTo(Routes.REPORT) { inclusive = true } }
                 }
-            }
-            composable(Routes.PHOTO_MAP) { entry ->
-                val gallery = remember(entry) { navController.getBackStackEntry(Tab.Gallery.route) }
-                PhotoMapScreen(
-                    viewModel = viewModel(gallery),
-                    onBack = back,
-                    onOpenPhoto = { id -> navController.navigate(Routes.photoDetail(id)) }
-                )
-            }
-            composable(
-                route = Routes.VERIFY,
-                arguments = listOf(navArgument("uri") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                })
-            ) { entry ->
-                // A pending (shared or picked) Uri is consumed once, so opening Verify
-                // later from Settings doesn't re-check an old file whose grant is gone.
-                val uri = remember(entry) {
-                    entry.arguments?.getString("uri") ?: pendingVerifyUri.also { pendingVerifyUri = null }
-                }
-                VerifyScreen(uri = uri, onBack = back)
-            }
-            composable(Routes.ABOUT_LEGAL) {
-                AboutLegalScreen(
-                    onBack = back,
-                    onOpenDoc = { navController.navigate(Routes.legal(it)) },
-                    onReport = { navController.navigate(Routes.report()) }
-                )
-            }
-            composable(Routes.LEGAL_DOC) { entry ->
-                val doc = com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDoc.fromName(entry.arguments?.getString("doc"))
-                    ?: com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDoc.PRIVACY
-                com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDocScreen(doc, onBack = back)
-            }
-            composable(
-                route = Routes.REPORT,
-                arguments = listOf(androidx.navigation.navArgument("crash") { type = androidx.navigation.NavType.BoolType; defaultValue = false })
-            ) { entry ->
-                com.geotagcamera.geotagginglocationonphoto.support.ReportProblemScreen(
-                    onBack = back,
-                    fromCrash = entry.arguments?.getBoolean("crash") == true,
-                    onOpenThread = { id ->
-                        navController.navigate(Routes.reportThread(id)) { popUpTo(Routes.REPORT) { inclusive = true } }
-                    }
-                )
-            }
-            composable(Routes.MY_REPORTS) {
-                com.geotagcamera.geotagginglocationonphoto.support.MyReportsScreen(
-                    onBack = back,
-                    onOpen = { id -> navController.navigate(Routes.reportThread(id)) },
-                    onNewReport = { navController.navigate(Routes.report()) }
-                )
-            }
-            composable(
-                route = Routes.REPORT_THREAD,
-                arguments = listOf(androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.StringType })
-            ) { entry ->
-                com.geotagcamera.geotagginglocationonphoto.support.ReportThreadScreen(
-                    id = entry.arguments?.getString("id").orEmpty(),
-                    onBack = back
-                )
-            }
-            if (LangStore.ENABLED) composable(Routes.LANGUAGE) {
-                com.geotagcamera.geotagginglocationonphoto.ui.language.LanguageScreen(onBack = back)
-            }
-            composable(Routes.OFFLINE_MAPS) {
-                com.geotagcamera.geotagginglocationonphoto.ui.maps.OfflineMapsScreen(onBack = back)
-            }
+            )
+        }
+        page(Routes.MY_REPORTS) {
+            com.geotagcamera.geotagginglocationonphoto.support.MyReportsScreen(
+                onBack = back,
+                onOpen = { id -> navController.navigate(Routes.reportThread(id)) },
+                onNewReport = { navController.navigate(Routes.report()) }
+            )
+        }
+        page(
+            route = Routes.REPORT_THREAD,
+            arguments = listOf(androidx.navigation.navArgument("id") { type = androidx.navigation.NavType.StringType })
+        ) { entry ->
+            com.geotagcamera.geotagginglocationonphoto.support.ReportThreadScreen(
+                id = entry.arguments?.getString("id").orEmpty(),
+                onBack = back
+            )
+        }
+        if (LangStore.ENABLED) page(Routes.LANGUAGE) {
+            com.geotagcamera.geotagginglocationonphoto.ui.language.LanguageScreen(onBack = back)
+        }
+        page(Routes.OFFLINE_MAPS) {
+            com.geotagcamera.geotagginglocationonphoto.ui.maps.OfflineMapsScreen(onBack = back)
         }
     }
 }
 
-/** Page motion, in ms: long enough to read as movement, short enough never to wait on. */
-private const val MOTION_MS = 260
-private const val MOTION_SHORT_MS = 160
+/**
+ * A page that can be swiped back. While it leaves, it has the corners of the phone's own screen,
+ * so it starts exactly at the glass and never looks like a square box, plus a thin edge that
+ * separates it from the page below in the dark theme.
+ */
+private fun NavGraphBuilder.page(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit
+) = composable(route, arguments) { entry ->
+    val corner = screenCorner()
+    val edge = MaterialTheme.colorScheme.outlineVariant
+    val leaving = transition.targetState == EnterExitState.PostExit
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                clip = leaving
+                shape = if (leaving) RoundedCornerShape(corner) else RectangleShape
+                shadowElevation = if (leaving) 12.dp.toPx() else 0f
+            }
+            .drawWithContent {
+                drawContent()
+                if (leaving) drawRoundRect(edge, cornerRadius = CornerRadius(corner), style = Stroke(2.dp.toPx()))
+            }
+    ) { content(entry) }
+}
 
-private const val TAB_FADE_MS = 150
+/** The corner radius of this phone's screen in pixels, or 24 dp when Android does not tell. */
+@Composable
+private fun screenCorner(): Float {
+    val fallback = with(LocalDensity.current) { 24.dp.toPx() }
+    val insets = LocalView.current.rootWindowInsets
+    val radius = if (Build.VERSION.SDK_INT >= 31) insets?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0 else 0
+    return if (radius > 0) radius.toFloat() else fallback
+}
 
-/** Both ends are tabs (Capture, Gallery, Settings), including Back from a tab to Capture. */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
-    initialState.destination.route in tabRoutes && targetState.destination.route in tabRoutes
+private const val CARD_MS = 300
+private val CARD_SHIFT = 16.dp
+
+/** Follows the back swipe. It fades only at the very end, so a person who holds still sees both pages clearly. */
+private fun cardOut(towards: Int): ExitTransition =
+    scaleOut(tween(CARD_MS, easing = Motion.EaseOut), targetScale = 0.88f) +
+        slideOutHorizontally(tween(CARD_MS, easing = Motion.EaseOut)) { towards } +
+        fadeOut(tween(CARD_MS / 5, delayMillis = CARD_MS * 4 / 5))
+
+/** How far a page travels when it opens. */
+private val PAGE_SHIFT = 24.dp
+
+private fun pageIn(from: Int): EnterTransition =
+    fadeIn(tween(Motion.STANDARD)) + slideInHorizontally(tween(Motion.STANDARD, easing = Motion.EaseOut)) { from }
 
 /**
- * To or from the camera tab: instant, like the stock camera opening its gallery. Blending the
+ * To or from the camera: instant, like the stock camera opening its gallery. Blending the
  * live viewfinder with another page cost 28-37 ms frames (measured); the camera's saved last
  * frame already covers the moment the camera needs to start.
  */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.isCameraSwitch(): Boolean =
-    isTabSwitch() && (initialState.destination.route == Tab.Capture.route || targetState.destination.route == Tab.Capture.route)
+    initialState.destination.route == Routes.CAPTURE || targetState.destination.route == Routes.CAPTURE

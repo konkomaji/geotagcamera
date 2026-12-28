@@ -59,7 +59,7 @@ class AboutLegalViewModel(application: Application) : AndroidViewModel(applicati
                         )
                     }
                 }
-                runCatching { MediaStoreImageSaver.forgetCopies(context) }
+                runCatching { MediaStoreImageSaver.forgetCopies(context); MediaStoreImageSaver.forgetCleanCopies(context) }
                 runCatching { ReportThreads.clearAll(context) }.onFailure { ok = false }
                 runCatching { CrashCatcher.clear(context) }
                 runCatching { AppLog.clear() }
