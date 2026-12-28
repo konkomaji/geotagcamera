@@ -64,7 +64,6 @@
   "Area too large ({0} tiles max). Choose a smaller area.": "এলাকা খুব বড়ো (সর্বাধিক {0}টি টাইল)। ছোটো এলাকা বাছুন।",
   "Not enough storage space. Free some space and try again.": "যথেষ্ট স্টোরেজ নেই। কিছুটা খালি করে আবার চেষ্টা করুন।",
   "Area too large. Choose a smaller area.": "এলাকা খুব বড়ো। ছোটো এলাকা বাছুন।",
-  "The download stopped unexpectedly. Tap Resume to try again.": "ডাউনলোড হঠাৎ থেমে গেছে। আবার চেষ্টা করতে \"চালিয়ে যান\"-এ ট্যাপ করুন।",
   "Saved area": "সেভ করা এলাকা",
   "CLEAR": "পরিষ্কার",
   "PARTLY CLOUDY": "আংশিক মেঘলা",
@@ -306,7 +305,7 @@
   "Time": "সময়",
   "(from offline cache)": "(অফলাইন ক্যাশ থেকে)",
   "Position": "অবস্থান",
-  "Copy": "কপি",
+  "Copy": "কপি করুন",
   "Accuracy": "অ্যাকিউরেসি",
   "Direction": "দিক",
   "Altitude": "উচ্চতা",
@@ -656,9 +655,9 @@
   "The app's photo list couldn't be updated. Try again.": "অ্যাপের ছবির তালিকা আপডেট করা যায়নি। আবার চেষ্টা করুন।",
   "Couldn't save that change. Check your phone's free storage and try again.": "ওই বদলটি সেভ করা যায়নি। ফোনের স্টোরেজ কতটা খালি দেখে আবার চেষ্টা করুন।",
   "Android didn't allow that. Check the app's permissions.": "Android এটির অনুমতি দেয়নি। অ্যাপের অনুমতিগুলি দেখুন।",
-  "Task": "কাজ",
-  "Flow": "ফ্লো",
-  "Take a photo": "ছবি তুলুন"
+  "Take a photo": "ছবি তুলুন",
+  "The download stopped unexpectedly. Tap Continue to try again.": "ডাউনলোড হঠাৎ থেমে গেছে। আবার চেষ্টা করতে \"চালিয়ে যান\"-এ ট্যাপ করুন।",
+  "Second photo": "দ্বিতীয় ছবি"
  },
  "plurals": {
   "{0} photos stamped": {

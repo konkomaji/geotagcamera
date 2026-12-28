@@ -211,7 +211,7 @@ fun PhotoDetailScreen(
                 }
                 SettingsCard(tr("File")) {
                     state.fileName?.let { name -> KeyValue(tr("Name"), name, Icons.Outlined.ContentCopy, tr("Copy")) { copy(name) } }
-                    if (cleanCopy != null) KeyValue(tr("Copy"), tr("Also saved without the stamp"))
+                    if (cleanCopy != null) KeyValue(tr("Second photo"), tr("Also saved without the stamp"))
                 }
                 MainButton(tr("Open in maps"), { openInMaps(context, lat, lng) }, icon = Icons.Outlined.Map, quiet = true)
             }

@@ -35,67 +35,103 @@
 
 <p align="center">
   <a href="https://konkomaji.com/geotagcamera/">Website</a> ·
-  <a href="#install">Install</a> ·
+  <a href="#screens">Screens</a> ·
   <a href="#features">Features</a> ·
+  <a href="#install">Install</a> ·
   <a href="#how-photo-verification-works">Verification</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="#support-the-project">Donate</a>
 </p>
 
-## Star history
-
 <p align="center">
-<a href="https://www.star-history.com/#konkomaji/geotagcamera&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=konkomaji/geotagcamera&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=konkomaji/geotagcamera&type=Date" />
-    <img width="600" alt="Star history chart for konkomaji/geotagcamera" src="https://api.star-history.com/svg?repos=konkomaji/geotagcamera&type=Date" />
-  </picture>
-</a>
+  <img src="assets/readme/demo.gif" alt="Taking a photo: the location stamp is live in the camera, the photo is saved, and its signature is checked" width="300">
 </p>
 
-<p align="center">
-<sub>If GeoTag Camera is useful to you, a star helps other people find it.</sub>
-</p>
+GeoTag Camera shows **where and when a photo was taken**. The place, the time and a small map are printed on the photo and written into its file. The app then signs the photo on your phone, so anyone can check later whether it was changed.
 
-## Overview
+It is made for site inspections, surveys, construction, utility work, NGOs and students. It does not ask for money, an account or permissions it does not need.
 
-Most geotagging camera apps make you sit through ads before the camera opens, lock basic stamp fields behind a subscription, ask for permissions that have nothing to do with taking a photo, and stop working when the signal drops. Field surveyors, inspectors, college students and NGO teams need to show where and when a photo was taken, without paying for it or handing over their data. GeoTag Camera does that in the open, so anyone can read the code and check it.
-
-| Area | What you get |
+| | |
 |---|---|
-| **Stamp** | Place, address with Plus Code, coordinates, date and time with GMT offset, accuracy, altitude, bearing, weather and a small map |
-| **Proof** | Every photo is hashed with SHA-256 and signed in the Android Keystore; any copy of the app can verify it offline |
-| **Offline** | Capture, stamp, sign and verify with no signal; save map areas before a trip |
-| **Export** | CSV, KML (Google Earth), GeoJSON (QGIS, ArcGIS) and PDF site reports |
-| **Privacy** | No ads or account. GitHub and F-Droid versions: no analytics or trackers at all. The developer only gets the problem reports you send |
-| **Freedom** | GPL-3.0-or-later, no Google Play services, reproducible builds |
+| **Stamp** | Place, address with Plus Code, coordinates, date and time, accuracy, altitude, direction, weather, and a small map that shows where the camera pointed |
+| **Proof** | Every photo is signed with a key that stays in your phone. Any copy of the app can check it, without internet |
+| **Offline** | Take, stamp, sign and check photos with no signal. Save map areas up to 300 km before a trip |
+| **Reports** | PDF site reports, and locations as CSV, KML (Google Earth) or GeoJSON (QGIS, ArcGIS) |
+| **Privacy** | No ads and no account. The GitHub and F-Droid versions have no analytics or trackers |
+| **Languages** | English, বাংলা, தமிழ், 简体中文, 日本語, 한국어, Bahasa Indonesia, Tiếng Việt, Español, Português, Français, Deutsch, Italiano, Русский, Türkçe |
 
-## Screenshots
+## Screens
 
 <table align="center">
   <tr>
-    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Camera with the live location stamp" width="220"></td>
-    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Review screen after a capture, signed with SHA-256" width="220"></td>
-    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Photo details with verification result" width="220"></td>
+    <td align="center" width="33%"><img src="assets/readme/camera.webp" alt="Camera with the live stamp" width="240"></td>
+    <td align="center" width="33%"><img src="assets/readme/pro.webp" alt="Pro mode with the exposure graph" width="240"></td>
+    <td align="center" width="33%"><img src="assets/readme/photo.webp" alt="Photo page: Not changed" width="240"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Camera with live stamp</sub></td>
-    <td align="center"><sub>Signed right after capture</sub></td>
-    <td align="center"><sub>Photo details and verification</sub></td>
+    <td align="center"><sub>Camera with the live stamp</sub></td>
+    <td align="center"><sub>Pro mode with the exposure graph</sub></td>
+    <td align="center"><sub>Photo page: "Not changed"</sub></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="First launch: choose Field or Professional" width="220"></td>
-    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" alt="Gallery grouped by day" width="220"></td>
-    <td align="center" width="33%"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" alt="Settings with live stamp preview" width="220"></td>
+    <td align="center" width="33%"><img src="assets/readme/gallery.webp" alt="Gallery with projects" width="240"></td>
+    <td align="center" width="33%"><img src="assets/readme/map.webp" alt="Your photos on a map" width="240"></td>
+    <td align="center" width="33%"><img src="assets/readme/stamp.webp" alt="Choose what the stamp shows" width="240"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Field or Professional setup</sub></td>
-    <td align="center"><sub>Gallery grouped by day</sub></td>
-    <td align="center"><sub>Settings with stamp preview</sub></td>
+    <td align="center"><sub>Gallery with projects</sub></td>
+    <td align="center"><sub>Your photos on a map</sub></td>
+    <td align="center"><sub>Choose what the stamp shows</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="assets/readme/offline.webp" alt="Save a map area" width="240"></td>
+    <td align="center" width="33%"><img src="assets/readme/language.webp" alt="15 languages" width="240"></td>
+    <td align="center" width="33%"><img src="assets/readme/night.webp" alt="Night pages" width="240"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Save a map area</sub></td>
+    <td align="center"><sub>15 languages</sub></td>
+    <td align="center"><sub>Night pages</sub></td>
   </tr>
 </table>
+
+<p align="center"><sub>Real screens of version 1.4.7, with a sample photo and a test location in Kolkata.</sub></p>
+
+## Features
+
+### Camera
+- **The stamp is live.** What you see in the camera is what is printed on the photo. Hold it and drag to move it.
+- **Fast photos in a row.** The camera is ready again while the last photos are stamped, signed and saved.
+- **Pro mode** where the camera allows it: ISO, shutter speed, exposure, focus and white balance, with an exposure graph.
+- **Photo shapes** 4:3, 16:9, 1:1 and Full, up to 12 megapixels. The saved photo matches the frame you see.
+- **Your phone's own modes** (Night, HDR, Portrait) and its real lenses, where the phone offers them to apps.
+- Tap to focus, focus lock, grid, level, torch, self-timer, and the volume keys as shutter.
+
+### Stamp
+- **Two styles:** Bar shows every field you turn on. Minimal is a small label.
+- **Direction:** degrees and compass letters (245° SW), and a cone on the small map.
+- **Your details:** organization name and logo, a note such as "Pole 12, north wall", a fixed text line, and a signature by hand.
+- **A second photo without the stamp**, if you want one, with the same location data in its file.
+
+### In the field
+- **No signal:** everything on the phone keeps working. The stamp uses the nearest saved address, and the Plus Code is worked out on the phone.
+- **Offline maps:** move the map under a frame, choose the size from 2 to 300 km, and save it.
+- **No GPS yet:** the photo waits and is saved when the location arrives. A location older than 30 seconds is never used.
+- **Battery saver:** starts at 15% by itself, if you like. Photo quality and the signature stay the same.
+- **Shortcuts and a widget** open the camera from the home screen.
+
+### Gallery and reports
+- **Projects** for a site, a job or an assignment. Search, filter by date, and see your photos on a map.
+- **Notes after the shot**, kept beside the photo and marked as added later.
+- **Photos from other camera apps:** the app makes a stamped copy from the location in the photo and marks it "not verified".
+- **PDF report** with a map, an index and a fresh check of every photo.
+- **Locations** as CSV, KML or GeoJSON, with each photo's SHA-256.
+
+### Made for you
+- **Field or Professional:** a simple start, or every detail. Change it any time.
+- **Day, night, or the same as your phone.**
+- **15 languages.** The app downloads the one you choose, once.
 
 ## Install
 
@@ -134,89 +170,12 @@ Requires Android 10 or newer. The GitHub and F-Droid versions don't need Google 
 
 **About the download badges.** GitHub counts every download of a release file. The F-Droid number is a minimum: a [weekly job](.github/workflows/fdroid-downloads.yml) adds up F-Droid's [public metrics](https://fdroid.gitlab.io/metrics/), which leave out mirrors and any file with fewer than 100 requests on a server in a week. The app itself reports nothing.
 
-## Using the app
+## First steps
 
-1. **Frame the photo.** The live stamp on the viewfinder is exactly what will be burned into the photo. Pick a ratio from the top bar.
-2. **Move the stamp if needed.** Long-press it and drag.
-3. **Take the photo.** Wait for **Location locked** in the corner of the frame; it shows the GPS accuracy.
-4. **Review.** Share it, keep it with Done, or Retake (which deletes that photo).
-5. **Projects and notes.** Tap the row under the viewfinder to pick or create a project and set a note. Both stay until you change them.
-6. **Later.** The Gallery shows every photo with its verified badge. The menu exports locations (CSV, KML, GeoJSON) or builds a PDF report of what is shown or selected.
-7. **Check a photo someone sent you.** Settings → Verify a photo, or share the photo to GeoTag Camera from any app.
-
-Settings is where you switch between Field and Professional, choose the stamp style and fields, add your organization's name and logo, save offline map areas and turn on weather.
-
-## Features
-
-Open a group for the full list.
-
-<details>
-<summary><b>Capture</b></summary>
-
-- Camera built on CameraX that adapts to the phone: zoom presets come from the real lenses (0.5x only with an ultra-wide lens), the flash button only shows when there is a flash, and the phone maker's Auto, Night, HDR, Portrait and Retouch modes appear when the phone offers them through CameraX Extensions
-- Tap-to-focus with exposure compensation, pinch zoom, rule-of-thirds grid, front and back camera. Front-camera photos match the mirrored preview
-- Volume keys take the photo (handy with gloves or on a tripod), plus a 3 or 10 second self-timer
-- Focus and exposure lock, a level indicator that turns green when the horizon is straight (the tilt is saved in the photo's XMP), and a torch for dark spaces
-- Pro controls where the camera allows them: white balance presets, ISO, shutter speed and manual focus, with AE/AF lock; a Best photo quality option and low-light boost on phones that support it
-- Photos keep the camera's own EXIF details: lens, aperture, shutter speed, ISO, focal length
-- 4:3, 16:9, 1:1 and Full ratios with a smooth switch. The saved photo matches the on-screen frame exactly and stays upright however you hold the phone. Captures are capped at about 12 MP
-- Live stamp preview in the viewfinder, drawn by the same code that burns the stamp into the photo
-- Two stamp styles. **Bar** (default) is a full-width strip along the top or bottom edge with every field you turn on, about a sixth of a portrait photo. **Minimal** is a small coordinates-and-time label
-- Long-press and drag the stamp to move it. Bar snaps to the top or bottom edge, Minimal to one of nine positions
-- GPS position, altitude, accuracy, direction, capture time and time-zone offset are also written to EXIF, so GIS and photo tools read them automatically
-- Photos go straight to your gallery in Pictures/GeoTagCamera, and can also be copied to any folder you pick, such as one on an SD card
-- After each shot: Retake (discards the photo), Share or Done. The review can close on its own if you turn that on
-
-</details>
-
-<details>
-<summary><b>Built for the field</b></summary>
-
-- Capturing, stamping, signing and verifying all work with no network
-- The stamp map is drawn on the phone from OpenStreetMap data, with no API key. Places you have shot stay available offline, and **Settings → Offline maps** saves a whole area (2 to 30 km) before a trip
-- No GPS fix when you press the shutter? The photo is held and saved as soon as a fix arrives
-- Location is tracked only while the camera screen is visible, and a fix older than 30 seconds is never used
-- With no signal, the stamp uses the nearest address already cached on the phone. The Plus Code is always worked out on the device
-
-</details>
-
-<details>
-<summary><b>Gallery, projects and reports</b></summary>
-
-- Photos grouped by day, each with a badge showing whether it still verifies
-- Multi-select to share or delete; open a location in a maps app or copy the coordinates
-- Shoot into a project (a site, job or assignment), filter the gallery by project and move photos between projects
-- A sticky note on the stamp (for example "Pole 12, north wall") and an optional fixed custom line (contract number, inspector)
-- Export locations as CSV, KML or GeoJSON with time, place, note and each photo's SHA-256
-- PDF site report: overview map with numbered pins, an index, and two photos per page with details and a fresh verification result
-
-</details>
-
-<details>
-<summary><b>For your organization</b></summary>
-
-- **Field** (students, NGO and field staff: simple and quick) or **Professional** (surveyors and inspectors: altitude, bearing, required signature, every setting), chosen on first launch and changeable any time
-- Pick exactly which fields show on the stamp, with a live preview
-- Your college, company or project name and logo on the stamp, free
-- Optional hand-drawn signature on the photo before saving; Settings can make it required
-
-</details>
-
-<details>
-<summary><b>Trust and verification</b></summary>
-
-- Every photo is signed on the device. The signature covers the image and the capture latitude, longitude and time, so rewriting the GPS or time in EXIF fails verification
-- Verify any GeoTag Camera photo, including one someone sent you, from **Verify a photo** or with **Share → Verify with GeoTag Camera**. The result shows the signing key's fingerprint and whether it is this phone's key
-- Exactly what this proves and what it does not: [How photo verification works](#how-photo-verification-works)
-
-</details>
-
-<details>
-<summary><b>Optional, off by default</b></summary>
-
-- Current-weather chip from Open-Meteo. It needs a connection, and a capture never waits for it
-
-</details>
+1. **Allow the camera and the location.** The app tells you why it needs each one.
+2. **Wait for "Location locked"** in the corner of the picture. It shows the accuracy.
+3. **Take the photo.** It goes to your gallery, in Pictures/GeoTagCamera.
+4. **Check a photo someone sent you:** Settings > Verify a photo, or share the photo to GeoTag Camera.
 
 ## How photo verification works
 
@@ -251,7 +210,7 @@ Everything stays on your phone unless you share it or turn on an optional online
 - Your settings and organization logo
 - The signing key, inside the Android Keystore
 
-App data is excluded from Android backup, cloud backup and device-to-device transfer. **About & legal → Delete all data** removes the database, projects, settings, logo, caches, offline map areas and report conversations. Photos already in your gallery stay until you delete them.
+App data is excluded from Android backup, cloud backup and device-to-device transfer. **Settings > About > Delete app data** removes the database, projects, settings, logo, caches, offline map areas and report conversations. Photos already in your gallery stay until you delete them.
 
 **What leaves your device, and when**
 
@@ -259,6 +218,7 @@ App data is excluded from Android backup, cloud backup and device-to-device tran
 |---|---|---|---|
 | Stamp map | On (can be turned off) | Map tile numbers (an area a few km across) and your IP address | OpenFreeMap |
 | Weather | Off | Latitude and longitude rounded to about 1 km, and your IP address | Open-Meteo |
+| Language | Off (English is built in) | The name of the language file you choose, and your IP address | konkomaji.com |
 | Address lookup | On | Coordinates, through the phone's built-in Android Geocoder (on most phones run by Google) | Your phone's geocoder provider |
 | Location | While camera is open | Handled by Android's own location services, which may use Wi-Fi and cell data | Android |
 | Sharing a photo | When you choose | The file with its EXIF (exact GPS, altitude, time), stamp and proof | Whoever you send it to |
@@ -267,7 +227,7 @@ There are no ads and no automatic crash reporting. The GitHub and F-Droid versio
 
 The **Google Play version** (coming soon) adds one thing: anonymous usage statistics through Google Analytics for Firebase, **only if you agree** when the app asks. Both options (usage, and approximate demographics) start switched off, and you can change them in Settings. Photos, locations, addresses and anything you type are never sent. Details: [PRIVACY.md](PRIVACY.md#google-play-version-usage-statistics).
 
-**Problem reports** go to the developer only when you press Send, and you see what's included first. Screenshots are cleaned of hidden data (including GPS) before sending. The developer can answer: while a report is open, the app checks the same website every few hours and shows a notification, and you reply under **Settings → My reports**. Only your phone can read that conversation.
+**Problem reports** go to the developer only when you press Send, and you see what's included first. Screenshots are cleaned of hidden data (including GPS) before sending. The developer can answer: while a report is open, the app checks the same website every few hours and shows a notification, and you reply under **Settings > Help and reports**. Only your phone can read that conversation.
 
 ## Permissions
 
@@ -283,44 +243,34 @@ The **Google Play version** (coming soon) adds one thing: anonymous usage statis
 
 That is the complete list. No contacts, no broad storage access on modern Android, no background location.
 
-## Roadmap
+## Next
 
-**Next**
-- Quick-capture shortcut from the home screen
-- Batch mode with auto-numbered notes
-- Proof pack: photos, a manifest and signatures in one zip
-- A web page that verifies a photo without the app
-- Before and after photo pairing
-- Hindi and Bengali
+- Satellite picture on the stamp's map, if a free source with a fitting licence allows it
+- Batch mode with numbered notes
+- A web page that checks a photo without the app
+- Before and after photo pairs
 
-**Later**
-- Video geotagging
-- Track log and distance/area tool
-- Voice notes attached to photos
-- Home screen widget
-- Biometric app lock
-- Manual local backup and restore
-- Material You dynamic theming
+Ideas are welcome in the [issues](https://github.com/konkomaji/geotagcamera/issues).
 
 ## Building from source
 
 **Built with:** Kotlin · Jetpack Compose · Material 3 · CameraX and CameraX Extensions · Android location services (no Google Play services) · Android Geocoder · Room and DataStore · Android Keystore · Coil · MapLibre Native with OpenFreeMap vector tiles
 
-You need JDK 17 and the Android SDK with platform 37.
+You need JDK 17 and the Android SDK with platform 37.1.
 
 ```
 git clone https://github.com/konkomaji/geotagcamera.git
 cd geotagcamera
-./gradlew lintDebug testDebugUnitTest assembleDebug
+./gradlew lintFossDebug testFossDebugUnitTest assembleFossDebug
 ```
 
-The debug APKs are in `app/build/outputs/apk/debug/`. Minimum SDK 29 (Android 10), target SDK 36. Gradle 9.9.3 (wrapper), Android Gradle Plugin 9.5.3, Kotlin 2.4. No API keys are needed.
+The debug APKs are in `app/build/outputs/apk/foss/debug/`. Minimum SDK 29 (Android 10), target SDK 36. Gradle 9.9.4 (wrapper), Android Gradle Plugin 9.5.3, Kotlin 2.5. No API keys are needed.
 
 Release builds are reproducible: building a tagged version from source gives a byte-identical APK. CI checks every release on Debian with OpenJDK 17 and 21 ([reproducible.yml](.github/workflows/reproducible.yml)).
 
 ## Contributing
 
-Found a bug? Use **Report a problem** in the app (it goes straight to the developer, screenshots and screen recordings welcome), or [open an issue](https://github.com/konkomaji/geotagcamera/issues).
+Found a bug? Use **Settings > Help and reports** in the app (it goes straight to the developer, screenshots and screen recordings welcome), or [open an issue](https://github.com/konkomaji/geotagcamera/issues).
 
 Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, and for a larger change open an issue so we can agree on the approach before you put the work in. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -333,6 +283,22 @@ Fonts, map data and libraries are credited in [THIRD_PARTY_NOTICES.md](THIRD_PAR
 GeoTag Camera is free, with no ads and no paid version, built by one person in their spare time. If it's useful to you, a coffee helps keep it going. It's optional and doesn't unlock anything.
 
 <a href="https://www.buymeacoffee.com/konko" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="60" width="217"></a>
+
+## Star history
+
+<p align="center">
+<a href="https://www.star-history.com/#konkomaji/geotagcamera&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=konkomaji/geotagcamera&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=konkomaji/geotagcamera&type=Date" />
+    <img width="600" alt="Star history chart for konkomaji/geotagcamera" src="https://api.star-history.com/svg?repos=konkomaji/geotagcamera&type=Date" />
+  </picture>
+</a>
+</p>
+
+<p align="center">
+<sub>If GeoTag Camera is useful to you, a star helps other people find it.</sub>
+</p>
 
 ## License
 

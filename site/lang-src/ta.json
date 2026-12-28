@@ -64,7 +64,6 @@
   "Area too large ({0} tiles max). Choose a smaller area.": "பகுதி மிகப் பெரியது (அதிகபட்சம் {0} டைல்கள்). சிறிய பகுதியைத் தேர்ந்தெடுக்கவும்.",
   "Not enough storage space. Free some space and try again.": "போதிய ஸ்டோரேஜ் இல்லை. சிறிது இடத்தைக் காலியாக்கி மீண்டும் முயலவும்.",
   "Area too large. Choose a smaller area.": "பகுதி மிகப் பெரியது. சிறிய பகுதியைத் தேர்ந்தெடுக்கவும்.",
-  "The download stopped unexpectedly. Tap Resume to try again.": "பதிவிறக்கம் எதிர்பாராமல் நின்றது. மீண்டும் முயல \"தொடர்\" என்பதைத் தட்டவும்.",
   "Saved area": "சேமித்த பகுதி",
   "CLEAR": "தெளிவான வானம்",
   "PARTLY CLOUDY": "ஓரளவு மேகமூட்டம்",
@@ -305,8 +304,8 @@
   "When and where": "எப்போது, எங்கே",
   "Time": "நேரம்",
   "(from offline cache)": "(ஆஃப்லைனில் சேமித்திருந்தது)",
-  "Position": "கோஆர்டினேட்ஸ்",
-  "Copy": "நகல்",
+  "Position": "GPS",
+  "Copy": "காப்பி செய்",
   "Accuracy": "துல்லியம்",
   "Direction": "திசை",
   "Altitude": "உயரம்",
@@ -656,9 +655,9 @@
   "The app's photo list couldn't be updated. Try again.": "ஆப்பின் படப் பட்டியலைப் புதுப்பிக்க முடியவில்லை. மீண்டும் முயலவும்.",
   "Couldn't save that change. Check your phone's free storage and try again.": "அந்த மாற்றத்தைச் சேமிக்க முடியவில்லை. ஃபோனின் காலி ஸ்டோரேஜைச் சரிபார்த்து மீண்டும் முயலவும்.",
   "Android didn't allow that. Check the app's permissions.": "Android அதை அனுமதிக்கவில்லை. ஆப்பின் அனுமதிகளைச் சரிபார்க்கவும்.",
-  "Task": "பணி",
-  "Flow": "ஓட்டம்",
-  "Take a photo": "படம் எடு"
+  "Take a photo": "படம் எடு",
+  "The download stopped unexpectedly. Tap Continue to try again.": "பதிவிறக்கம் எதிர்பாராமல் நின்றது. மீண்டும் முயல \"தொடர்\" என்பதைத் தட்டவும்.",
+  "Second photo": "இரண்டாவது படம்"
  },
  "plurals": {
   "{0} photos stamped": {
@@ -690,8 +689,8 @@
    "other": "இதன் {0} படங்கள், புராஜெக்ட் இல்லாமல் கேலரியில் இருக்கும்."
   },
   "{0} selected": {
-   "one": "{0} தேர்ந்தெடுக்கப்பட்டது",
-   "other": "{0} தேர்ந்தெடுக்கப்பட்டன"
+   "one": "தேர்வு: {0}",
+   "other": "தேர்வு: {0}"
   },
   "Add a stamp to {0} photos?": {
    "one": "{0} படத்துக்கு ஸ்டாம்ப் சேர்க்கவா?",

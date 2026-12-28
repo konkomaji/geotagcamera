@@ -47,7 +47,7 @@ object AppErrors {
 /** [launch] that logs and reports failures instead of crashing. */
 fun CoroutineScope.launchSafely(
     context: CoroutineContext = EmptyCoroutineContext,
-    tag: String = tr("Task"),
+    tag: String = "Task",
     onError: ((Throwable) -> Unit)? = null,
     block: suspend CoroutineScope.() -> Unit
 ): Job = launch(context) {
@@ -64,7 +64,7 @@ fun CoroutineScope.launchSafely(
 }
 
 /** [stateIn] whose upstream failure (a database or settings read) leaves [initial] in place instead of crashing. */
-fun <T> Flow<T>.safeStateIn(scope: CoroutineScope, started: SharingStarted, initial: T, tag: String = tr("Flow")): StateFlow<T> =
+fun <T> Flow<T>.safeStateIn(scope: CoroutineScope, started: SharingStarted, initial: T, tag: String = "Flow"): StateFlow<T> =
     catch { e ->
         AppLog.e(tag, "data stream failed", e)
         AppErrors.report(AppErrors.messageFor(e))

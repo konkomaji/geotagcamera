@@ -1,0 +1,116 @@
+{
+ "languages": [
+  {
+   "code": "bn",
+   "name": "বাংলা (ভারত)",
+   "english": "Bengali (India)",
+   "version": 1,
+   "bytes": 73750,
+   "sha256": "3ad3cbca8557412dce68df0ec6fa22bd187e24c1a6aa5efd10558aac27acd351"
+  },
+  {
+   "code": "zh-CN",
+   "name": "简体中文",
+   "english": "Chinese (Simplified)",
+   "version": 1,
+   "bytes": 42213,
+   "sha256": "bc304825f5b009ed456471f169d19ab9e692ad5f76a72fae86d3a23751f66585"
+  },
+  {
+   "code": "fr",
+   "name": "Français",
+   "english": "French",
+   "version": 1,
+   "bytes": 48602,
+   "sha256": "0d5ef9f398d561fce243a18fcbd4ab1ca8e26ef7dc6c0f36ba12cde8811cc6e7"
+  },
+  {
+   "code": "de",
+   "name": "Deutsch",
+   "english": "German",
+   "version": 1,
+   "bytes": 47153,
+   "sha256": "905c788f0d74fc7174e6668f68ec866600f5b5909406edfe8392389a85359fcb"
+  },
+  {
+   "code": "id",
+   "name": "Bahasa Indonesia",
+   "english": "Indonesian",
+   "version": 1,
+   "bytes": 43835,
+   "sha256": "80d06ab724f5718e981f75267274db23e95a2b5e71ab050a3f5f1557a2ae490b"
+  },
+  {
+   "code": "it",
+   "name": "Italiano",
+   "english": "Italian",
+   "version": 1,
+   "bytes": 45855,
+   "sha256": "d3f9d60c570b9c366f41023496421114586deffa4391226a3f0ba1fd316821e0"
+  },
+  {
+   "code": "ja",
+   "name": "日本語",
+   "english": "Japanese",
+   "version": 1,
+   "bytes": 50933,
+   "sha256": "79563607c81302e937e1f6eadc803697342cb52ad1f422d3a8dd36b24f7edb3c"
+  },
+  {
+   "code": "ko",
+   "name": "한국어",
+   "english": "Korean",
+   "version": 1,
+   "bytes": 47972,
+   "sha256": "b4af8bd1f2de366d860b02258db93b5a871e86406a27521ce196ecd1d0ff1e6c"
+  },
+  {
+   "code": "pt-BR",
+   "name": "Português (Brasil)",
+   "english": "Portuguese (Brazil)",
+   "version": 1,
+   "bytes": 45907,
+   "sha256": "bc7d2bb0ac0a97591fca4bd8d36773d842af17cdd321f07b4da4f85450f18c3b"
+  },
+  {
+   "code": "ru",
+   "name": "Русский",
+   "english": "Russian",
+   "version": 1,
+   "bytes": 62699,
+   "sha256": "b19f8c3748243b22440798010595df64b2ab7172039b0077d95b564cc876ebb4"
+  },
+  {
+   "code": "es",
+   "name": "Español",
+   "english": "Spanish",
+   "version": 1,
+   "bytes": 45926,
+   "sha256": "d14204c1cd125d6361b552308c034c3040a208f92d660f624e9a585d90bbbe3b"
+  },
+  {
+   "code": "ta",
+   "name": "தமிழ்",
+   "english": "Tamil",
+   "version": 3,
+   "bytes": 86867,
+   "sha256": "4374ebae0c19a5b517039d8ec6b88adc5277be79aba68f7aa22847a65451d55b"
+  },
+  {
+   "code": "tr",
+   "name": "Türkçe",
+   "english": "Turkish",
+   "version": 1,
+   "bytes": 45636,
+   "sha256": "2e0299a258ff55637eee252c8a52d2aff618955b752fee5c5153b3108d602603"
+  },
+  {
+   "code": "vi",
+   "name": "Tiếng Việt",
+   "english": "Vietnamese",
+   "version": 1,
+   "bytes": 49525,
+   "sha256": "6d48dc77673a03c8174c860549ace41b394e8f383e588fdc981bae82a3129239"
+  }
+ ]
+}

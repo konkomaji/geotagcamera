@@ -64,7 +64,6 @@
   "Area too large ({0} tiles max). Choose a smaller area.": "Área grande demais (máximo de {0} partes do mapa). Escolha uma área menor.",
   "Not enough storage space. Free some space and try again.": "Não há espaço suficiente. Libere espaço e tente de novo.",
   "Area too large. Choose a smaller area.": "Área grande demais. Escolha uma área menor.",
-  "The download stopped unexpectedly. Tap Resume to try again.": "O download parou inesperadamente. Toque em Continuar para tentar de novo.",
   "Saved area": "Área salva",
   "CLEAR": "CÉU LIMPO",
   "PARTLY CLOUDY": "PARC. NUBLADO",
@@ -656,9 +655,9 @@
   "The app's photo list couldn't be updated. Try again.": "Não foi possível atualizar a lista de fotos do app. Tente de novo.",
   "Couldn't save that change. Check your phone's free storage and try again.": "Não foi possível salvar essa alteração. Verifique o espaço livre do celular e tente de novo.",
   "Android didn't allow that. Check the app's permissions.": "O Android não permitiu isso. Verifique as permissões do app.",
-  "Task": "Tarefa",
-  "Flow": "Fluxo",
-  "Take a photo": "Tirar uma foto"
+  "Take a photo": "Tirar uma foto",
+  "The download stopped unexpectedly. Tap Continue to try again.": "O download parou inesperadamente. Toque em Continuar para tentar de novo.",
+  "Second photo": "Segunda foto"
  },
  "plurals": {
   "{0} photos stamped": {

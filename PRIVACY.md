@@ -68,7 +68,7 @@ Anyone who receives the file can read all of this. If you don't want to share yo
 
 ### Problem reports (only when you send one)
 
-Report a problem (Settings, or About & legal) shows you everything a report will contain before anything is sent. Nothing is sent until you press **Send report**. You can instead send it from your own email app.
+Help and reports (Settings) shows you everything a report will contain before anything is sent. Nothing is sent until you press **Send report**. You can instead send it from your own email app.
 
 **What a report contains:** what you typed; if you leave the box ticked, basic device facts (app version and build, Android version, phone model, CPU type, screen size); and only if you choose them:
 - **Crash details**, from the last time the app closed or froze unexpectedly: what went wrong and where in the app's code (for a crash in native code, the error signal and the list of code locations that led to it). These are kept on the phone until you send or delete them; nothing is sent on its own.
@@ -129,7 +129,7 @@ The GitHub and F-Droid versions contain no analytics code at all.
 
 ## Deleting your data
 
-- The **Delete all data** option on the About & legal screen removes the app's capture list, projects, address cache, map tile cache, saved offline map areas, all settings (including the copy-to-folder choice and its folder access), the organization logo, your report conversations, any pending crash details and the app's own log. In the Google Play version it also resets your usage statistics choice, so the app asks again.
+- **Delete app data** (Settings, About) removes the app's capture list, projects, address cache, map tile cache, saved offline map areas, all settings (including the copy-to-folder choice and its folder access), the organization logo, your report conversations, any pending crash details and the app's own log. In the Google Play version it also resets your usage statistics choice, so the app asks again.
 - Uninstalling the app removes all of the above and the signing key.
 - Photos already saved to your gallery are yours. They stay until you delete them yourself.
 

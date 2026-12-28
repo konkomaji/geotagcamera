@@ -1,0 +1,8 @@
+New design for every page, with day and night
+14 languages
+Sharper photos, and fast photos in a row
+Pro mode with an exposure graph
+Direction cone on the stamp's map, seconds, a copy without the stamp
+Offline areas chosen on a map, up to 300 km
+Battery saver, home screen widget and shortcuts
+Fixed: wrong direction in some positions, cut map credit, camera permission asked twice

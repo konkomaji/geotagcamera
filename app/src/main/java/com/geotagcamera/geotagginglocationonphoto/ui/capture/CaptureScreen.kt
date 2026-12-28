@@ -1823,7 +1823,7 @@ private fun ShutterControl(enabled: Boolean, scale: () -> Float, onShutter: () -
         modifier = Modifier
             // Fixed touch target: a tight parent must never shrink the shutter.
             .requiredSize(76.dp)
-            .semantics { contentDescription = tr("Shutter") }
+            .semantics { contentDescription = tr("Take a photo") }
             .clip(CircleShape)
             .border(BorderStroke(3.5.dp, Color.White), CircleShape)
             .drawWithContent {

@@ -284,7 +284,7 @@ private fun ChoiceRow(title: String, subtitle: String, selected: Boolean, onClic
 @Composable
 fun AppearanceScreen(onBack: () -> Unit, onOpenLanguage: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
-    AppScaffold(title = tr("Appearance"), onBack = onBack) { padding ->
+    AppScaffold(title = if (LangStore.ENABLED) tr("Appearance and language") else tr("Appearance"), onBack = onBack) { padding ->
         Page(padding) {
             if (LangStore.ENABLED) SettingsCard {
                 // Always also in English, so a wrong choice can be undone.

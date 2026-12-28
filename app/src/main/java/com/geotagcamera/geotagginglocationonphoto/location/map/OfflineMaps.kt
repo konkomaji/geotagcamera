@@ -324,7 +324,7 @@ object OfflineMaps {
             "space" in r || "disk" in r || "full" in r || "sqlite" in r -> tr("Not enough storage space. Free some space and try again.")
             "connect" in r || "network" in r || "timeout" in r || "host" in r -> tr("No connection. Download resumes when you're back online.")
             "limit" in r -> tr("Area too large. Choose a smaller area.")
-            else -> tr("The download stopped unexpectedly. Tap Resume to try again.")
+            else -> tr("The download stopped unexpectedly. Tap Continue to try again.")
         }
     }
 

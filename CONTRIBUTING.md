@@ -30,6 +30,10 @@ The stamp map needs no API key: it draws OpenFreeMap vector tiles with MapLibre 
 - Comments should explain why, not restate what the code says.
 - Pure logic (hashing, EXIF encoding, parsing) belongs in plain Kotlin with no Android dependency where possible, so it can be unit tested on the JVM.
 
+## Translations
+
+The texts of all languages are in [`site/lang-src/`](site/lang-src/README.md), with the rules for a good translation. If you change an English text in the app, run `python site/tools/lang.py extract` and `check`.
+
 ## Before you open a pull request
 
 Run these and make sure they pass:
