@@ -52,6 +52,13 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- Exported: the home screen sends the update broadcast. It carries no data. -->
+        <receiver android:name=".widget.CaptureWidget" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_capture_info" />
+        </receiver>
         <!-- Shares exported CSV/KML/GeoJSON and PDF reports from cache/exports only. -->
         <provider
             android:name="androidx.core.content.FileProvider"

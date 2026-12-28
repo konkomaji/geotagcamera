@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GeoTag Camera</string>
+    <!-- Shown by Android itself, before the app has run. -->
+    <string name="widget_take_photo">Take a photo</string>
+    <string name="widget_gallery">Gallery</string>
+    <string name="widget_description">Open the camera or the gallery with one tap</string>
 </resources>

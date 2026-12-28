@@ -31,7 +31,10 @@ object ExifWriter {
         ExifInterface.TAG_METERING_MODE, ExifInterface.TAG_WHITE_BALANCE, ExifInterface.TAG_LIGHT_SOURCE,
         ExifInterface.TAG_FLASH, ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
         ExifInterface.TAG_DIGITAL_ZOOM_RATIO, ExifInterface.TAG_SCENE_CAPTURE_TYPE, ExifInterface.TAG_SUBJECT_DISTANCE_RANGE,
-        ExifInterface.TAG_BRIGHTNESS_VALUE, ExifInterface.TAG_COLOR_SPACE
+        ExifInterface.TAG_BRIGHTNESS_VALUE, ExifInterface.TAG_COLOR_SPACE,
+        ExifInterface.TAG_SUBJECT_DISTANCE, ExifInterface.TAG_SENSING_METHOD, ExifInterface.TAG_CUSTOM_RENDERED,
+        ExifInterface.TAG_GAIN_CONTROL, ExifInterface.TAG_CONTRAST, ExifInterface.TAG_SATURATION, ExifInterface.TAG_SHARPNESS,
+        ExifInterface.TAG_IMAGE_UNIQUE_ID
     )
 
     /** The camera's own tags from a freshly captured JPEG; empty if unreadable. */
@@ -56,6 +59,9 @@ object ExifWriter {
         val dateTimeFormat = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US)
         exif.setAttribute(ExifInterface.TAG_DATETIME, dateTimeFormat.format(capturedAtEpochMs))
         exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, dateTimeFormat.format(capturedAtEpochMs))
+        exif.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, dateTimeFormat.format(capturedAtEpochMs))
+        val millis = "%03d".format(Locale.US, capturedAtEpochMs % 1000)
+        for (tag in listOf(ExifInterface.TAG_SUBSEC_TIME, ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, ExifInterface.TAG_SUBSEC_TIME_DIGITIZED)) exif.setAttribute(tag, millis)
 
         val gpsDateFormat = SimpleDateFormat("yyyy:MM:dd", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
@@ -73,6 +79,7 @@ object ExifWriter {
         val offset = SimpleDateFormat("XXX", Locale.US).format(capturedAtEpochMs).replace("Z", "+00:00") // EXIF has no "Z" for UTC
         exif.setAttribute(ExifInterface.TAG_OFFSET_TIME, offset)
         exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, offset)
+        exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_DIGITIZED, offset)
         // Horizontal accuracy, and the compass direction the camera faced (true north).
         fix.accuracyMeters?.takeIf { it.isFinite() && it >= 0f }?.let {
             exif.setAttribute(ExifInterface.TAG_GPS_H_POSITIONING_ERROR, "${(it * 100).toInt()}/100")

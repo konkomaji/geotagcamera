@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
-import java.io.File
 
 /**
  * Publishes a fully processed (stamped, EXIF-tagged, signed) JPEG into the
@@ -20,7 +19,7 @@ import java.io.File
 object MediaStoreImageSaver {
     private const val RELATIVE_DIR = "GeoTagCamera"
 
-    fun save(context: Context, sourceFile: File, displayName: String): Uri? {
+    fun save(context: Context, jpeg: ByteArray, displayName: String): Uri? {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
@@ -32,7 +31,7 @@ object MediaStoreImageSaver {
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
 
         val wrote = runCatching {
-            resolver.openOutputStream(uri)?.use { out -> sourceFile.inputStream().use { it.copyTo(out) } }
+            resolver.openOutputStream(uri)?.use { it.write(jpeg) }
                 ?: error("no output stream")
             // Publishing can fail too (no free name left): the hidden file must not stay behind.
             values.clear()
@@ -48,19 +47,19 @@ object MediaStoreImageSaver {
     }
 
     /**
-     * Writes a copy of [sourceFile] into the folder the user picked (a tree Uri
+     * Writes a copy of the photo into the folder the user picked (a tree Uri
      * from the system folder picker, so it can be an SD card). Returns false
      * if the folder is gone, unwritable or full; the photo is already safe in
      * the gallery, so callers only tell the user. The copy is remembered
      * against [galleryUri] so deleting the photo (retake, gallery delete)
      * removes the copy too.
      */
-    fun copyToFolder(context: Context, treeUri: Uri, sourceFile: File, displayName: String, galleryUri: Uri? = null): Boolean = runCatching {
+    fun copyToFolder(context: Context, treeUri: Uri, jpeg: ByteArray, displayName: String, galleryUri: Uri? = null): Boolean = runCatching {
         val resolver = context.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
         val doc = DocumentsContract.createDocument(resolver, parent, "image/jpeg", displayName) ?: return false
         val wrote = runCatching {
-            resolver.openOutputStream(doc)?.use { out -> sourceFile.inputStream().use { it.copyTo(out) } } != null
+            resolver.openOutputStream(doc)?.use { it.write(jpeg) } != null
         }.getOrDefault(false)
         if (!wrote) runCatching { DocumentsContract.deleteDocument(resolver, doc) }
         if (wrote && galleryUri != null) copies(context).edit().putString(galleryUri.toString(), doc.toString()).apply()
@@ -68,8 +67,8 @@ object MediaStoreImageSaver {
     }.getOrDefault(false)
 
     /** Saves the photo without the stamp beside [galleryUri] and remembers it, so sharing and deleting find it. */
-    fun saveClean(context: Context, sourceFile: File, displayName: String, galleryUri: Uri): Boolean {
-        val uri = save(context, sourceFile, displayName) ?: return false
+    fun saveClean(context: Context, jpeg: ByteArray, displayName: String, galleryUri: Uri): Boolean {
+        val uri = save(context, jpeg, displayName) ?: return false
         cleanCopies(context).edit().putString(galleryUri.toString(), uri.toString()).apply()
         return true
     }

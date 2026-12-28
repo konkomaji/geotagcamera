@@ -119,6 +119,9 @@ fun GeoTagCameraApp(
     /** A report conversation to open, from a "developer answered" notification. */
     openThread: String? = null,
     onThreadConsumed: () -> Unit = {},
+    /** From an app-icon shortcut or the widget. */
+    openPage: com.geotagcamera.geotagginglocationonphoto.widget.QuickPage? = null,
+    onPageConsumed: () -> Unit = {},
     darkPages: Boolean = isSystemInDarkTheme()
 ) {
     val navController = rememberNavController()
@@ -206,6 +209,13 @@ fun GeoTagCameraApp(
             onThreadConsumed()
         }
     }
+    LaunchedEffect(openPage, handedOver) {
+        if (openPage != null && handedOver) {
+            toCamera()
+            if (openPage == com.geotagcamera.geotagginglocationonphoto.widget.QuickPage.GALLERY) fromCamera(Routes.GALLERY)
+            onPageConsumed()
+        }
+    }
     LaunchedEffect(shareUri, handedOver) {
         if (!shareUri.isNullOrBlank() && handedOver) {
             pendingVerifyUri = shareUri
@@ -230,6 +240,7 @@ fun GeoTagCameraApp(
     ) {
         composable(Routes.LAUNCH) {
             LaunchScreen(
+                quick = openPage != null,
                 onNavigateToOnboarding = {
                     navController.navigate(Routes.ONBOARDING) {
                         popUpTo(Routes.LAUNCH) { inclusive = true }

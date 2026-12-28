@@ -36,6 +36,7 @@ class GeoTagCameraApp : Application() {
                 cacheDir.listFiles { f -> f.name.startsWith("capture_") && f.lastModified() < cutoff }?.forEach { it.delete() }
             }
         }
+        appScope.launch(Dispatchers.IO) { runCatching { com.geotagcamera.geotagginglocationonphoto.widget.setQuickShortcuts(this@GeoTagCameraApp) } }
         // Answers to the user's own reports: keep the background check scheduled while a
         // conversation is open, and look once now that the app is open.
         appScope.launch(Dispatchers.IO) {

@@ -24,12 +24,14 @@ import com.geotagcamera.geotagginglocationonphoto.util.PowerState
 import com.geotagcamera.geotagginglocationonphoto.util.powerState
 import com.geotagcamera.geotagginglocationonphoto.ui.nav.GeoTagCameraApp
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.GeoTagCameraTheme
+import com.geotagcamera.geotagginglocationonphoto.widget.QuickPage
 
 class MainActivity : ComponentActivity() {
 
     // Held above the nav graph so a "verify this photo" share can be consumed exactly once.
     private var shareUri by mutableStateOf<String?>(null)
     private var openThread by mutableStateOf<String?>(null)
+    private var openPage by mutableStateOf<QuickPage?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Every screen draws behind the system bars and pads itself by their
@@ -47,6 +49,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             shareUri = extractSharedImageUri(intent)
             openThread = extractThread(intent)
+            openPage = extractPage(intent)
         } else {
             // Not opened yet when the phone was turned (during the first-run pages).
             shareUri = savedInstanceState.getString("shareUri")
@@ -63,6 +66,8 @@ class MainActivity : ComponentActivity() {
                     onShareConsumed = { shareUri = null },
                     openThread = openThread,
                     onThreadConsumed = { openThread = null },
+                    openPage = openPage,
+                    onPageConsumed = { openPage = null },
                     darkPages = dark
                 )
             } }
@@ -106,12 +111,21 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         shareUri = extractSharedImageUri(intent)
         extractThread(intent)?.let { openThread = it }
+        extractPage(intent)?.let { openPage = it }
     }
 
     /** Report id from our own notification; checked so another app can't inject a route. */
     private fun extractThread(intent: Intent?): String? =
         intent?.getStringExtra(com.geotagcamera.geotagginglocationonphoto.support.ReplyCheckWorker.EXTRA_THREAD)
             ?.takeIf { it.matches(Regex("""\d{8}-\d{6}-[0-9a-f]{6}""")) }
+
+    /** From the app-icon shortcuts and the widget. Anything else is ignored. */
+    private fun extractPage(intent: Intent?): QuickPage? =
+        intent?.getStringExtra(EXTRA_PAGE)?.let { name -> QuickPage.entries.firstOrNull { it.name == name } }
+
+    companion object {
+        const val EXTRA_PAGE = "page"
+    }
 
     private fun extractSharedImageUri(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_SEND) return null

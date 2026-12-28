@@ -6,4 +6,10 @@
     <color name="chrome_ink">#F5F7F8</color>
     <color name="adaptive_icon_bg">#0C0E10</color>
     <color name="accent_verified">#56CB98</color>
+
+    <!-- Home-screen widget; night colours are in values-night. -->
+    <color name="widget_surface">#F7F6F3</color>
+    <color name="widget_ink">#16181A</color>
+    <color name="widget_button">#16181A</color>
+    <color name="widget_on_button">#FFFFFF</color>
 </resources>

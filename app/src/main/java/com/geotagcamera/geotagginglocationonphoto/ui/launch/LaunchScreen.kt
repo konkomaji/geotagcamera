@@ -57,7 +57,7 @@ private val AccentVerified = ProofColors.Verified
  * structurally incapable of taking a photo — and never blocks on the warm.
  */
 @Composable
-fun LaunchScreen(onNavigateToOnboarding: () -> Unit, onNavigateToCapture: () -> Unit) {
+fun LaunchScreen(quick: Boolean, onNavigateToOnboarding: () -> Unit, onNavigateToCapture: () -> Unit) {
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
@@ -68,7 +68,8 @@ fun LaunchScreen(onNavigateToOnboarding: () -> Unit, onNavigateToCapture: () -> 
             runCatching { ProcessCameraProvider.getInstance(context) }
         }
         val hasCompleted = withContext(Dispatchers.IO) { OnboardingPreferences(context).hasCompletedOnboarding.catch { emit(true) }.first() }
-        kotlinx.coroutines.delay(700)
+        // A shortcut or the widget means "now": no opening then.
+        if (!quick) kotlinx.coroutines.delay(700)
         if (hasCompleted) onNavigateToCapture() else onNavigateToOnboarding()
     }
 

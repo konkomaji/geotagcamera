@@ -140,6 +140,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -203,6 +204,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import android.os.SystemClock
 import com.geotagcamera.geotagginglocationonphoto.data.BatterySaver
@@ -231,8 +233,8 @@ private val AccentPending = ProofColors.Pending
 private val AccentTamper = ProofColors.Tamper
 
 /** Caps the saved photo at ~12 MP: plenty for evidence, and a 50 MP decode would not fit in memory. */
-private val MAX_CAPTURE_4_3 = Size(4032, 3024)
-private val MAX_CAPTURE_16_9 = Size(4032, 2268)
+private val MAX_CAPTURE_4_3 = Size(4096, 3072)
+private val MAX_CAPTURE_16_9 = Size(4096, 2304)
 
 /** Zoom chip + shutter row, with breathing room. The frame shrinks before these do. */
 private val MIN_CONTROLS_HEIGHT = 196.dp
@@ -331,7 +333,7 @@ private fun CameraContent(
     // Not read here: with the bearing on it changes at every degree, and reading it here redrew the whole camera screen.
     val liveSpecState = viewModel.liveSpec.collectAsStateWithLifecycle()
     val lastCaptureUri by viewModel.lastCaptureUri.collectAsStateWithLifecycle()
-    val autoDismiss by viewModel.autoDismissReview.collectAsStateWithLifecycle()
+    val saving by viewModel.saving.collectAsStateWithLifecycle()
     val activeProject by viewModel.activeProject.collectAsStateWithLifecycle()
     val captureNote by viewModel.captureNote.collectAsStateWithLifecycle()
     val projects by viewModel.projects.collectAsStateWithLifecycle()
@@ -438,6 +440,8 @@ private fun CameraContent(
                 if (bestQuality == true) ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
                 else ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
             )
+            // Only a step on the way: the saved photo is compressed once more, after the stamp.
+            .setJpegQuality(100)
             .build()
     }
 
@@ -662,20 +666,6 @@ private fun CameraContent(
         }
     }
 
-    // Auto-dismiss the review takeover if the user turned it on (off by default).
-    LaunchedEffect(uiState, autoDismiss) {
-        if (autoDismiss && uiState is CaptureUiState.Review) {
-            // Count only time this screen is in front: the share sheet pauses it,
-            // and closing the review under an open share sheet lost the photo's context.
-            lifecycleOwner.lifecycle.currentStateFlow.collectLatest { state ->
-                if (state.isAtLeast(Lifecycle.State.RESUMED)) {
-                    delay(4000)
-                    viewModel.dismissReview()
-                }
-            }
-        }
-    }
-
     fun applyZoom(target: Float) {
         val clamped = target.coerceIn(minZoom, maxZoom)
         zoomRatio = clamped
@@ -822,7 +812,7 @@ private fun CameraContent(
             CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
     }
     // A resting camera still takes the photo: the shutter wakes it first.
-    val shutterEnabled = uiState is CaptureUiState.Idle && (camera != null || resting || waking)
+    val shutterEnabled = uiState is CaptureUiState.Idle && saving < MAX_SAVING && (camera != null || resting || waking)
     // Night/HDR: the camera's own processing progress, drawn round the shutter.
     val shutterRing = shotProgress?.takeIf { it >= 0 && cameraMode != ExtensionMode.NONE }?.let { it / 100f }
 
@@ -915,6 +905,7 @@ private fun CameraContent(
             onEditStamp = { showStampSheet = true },
             onSwipe = onSwipe,
             holdStill = cameraMode != ExtensionMode.NONE,
+            showHistogram = proOn,
             onTap = tap@{ offset ->
                 // The tap that wakes the camera, or closes the choices, does nothing else.
                 if (waking || barOpen != null) { barOpen = null; return@tap }
@@ -1256,8 +1247,18 @@ private fun Viewfinder(
     onEditStamp: () -> Unit = {},
     /** A sideways swipe on the picture: 1 = next mode, -1 = the one before. */
     onSwipe: (Int) -> Unit = {},
-    holdStill: Boolean = false
+    holdStill: Boolean = false,
+    /** Pro mode: how the brightness is spread, and a warning when detail is lost. */
+    showHistogram: Boolean = false
 ) {
+    val brightness by produceState<Histogram?>(null, showHistogram, resting) {
+        value = null
+        while (showHistogram && !resting) {
+            // The view is read here, on the main thread; the counting is done off it.
+            previewView.sample()?.let { pixels -> value = withContext(kotlinx.coroutines.Dispatchers.Default) { histogram(pixels) } }
+            delay(if (power.saving) 1_000L else 250L)
+        }
+    }
     val currentAngle by rememberUpdatedState(stampAngle)
     val currentOnPinch by rememberUpdatedState(onPinch)
     val currentOnTap by rememberUpdatedState(onTap)
@@ -1373,6 +1374,12 @@ private fun Viewfinder(
                     Modifier.align(if (chipAlignment == Alignment.TopStart) Alignment.TopEnd else if (chipAlignment == Alignment.TopEnd) Alignment.BottomEnd else Alignment.BottomEnd).padding(12.dp)
                 )
                 val stampOnTop = chipAlignment == Alignment.BottomStart
+                brightness?.let {
+                    HistogramCard(
+                        it, Modifier.align(when (chipAlignment) { Alignment.TopStart -> Alignment.TopEnd; Alignment.TopEnd -> Alignment.TopStart; else -> Alignment.BottomEnd })
+                            .padding(horizontal = 12.dp, vertical = if (power.saving) 52.dp else 12.dp)
+                    )
+                }
                 TimedVisibility(editSince, Modifier.align(if (stampOnTop) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = 132.dp)) {
                     if (!resting && !permissionOff) FrameButton(Icons.Outlined.Edit, tr("Edit stamp"), onEditStamp)
                 }
@@ -2274,8 +2281,17 @@ private fun shareImage(context: Context, uriString: String) {
  * reading it back, so it costs a quarter of a full copy to read and to draw; behind the
  * moving controls nobody sees the difference.
  */
+private fun PreviewView.texture() = (0 until childCount).map { getChildAt(it) }.filterIsInstance<android.view.TextureView>().firstOrNull()
+
+/** A few thousand pixels of the picture on screen: enough for a histogram, and cheap to read. */
+private fun PreviewView.sample(): IntArray? = runCatching {
+    texture()?.getBitmap(SAMPLE_W, SAMPLE_H)?.let { b -> IntArray(SAMPLE_W * SAMPLE_H).also { b.getPixels(it, 0, SAMPLE_W, 0, 0, SAMPLE_W, SAMPLE_H); b.recycle() } }
+}.getOrNull()
+private const val SAMPLE_W = 48
+private const val SAMPLE_H = 64
+
 private fun PreviewView.halfSizeFrame(): ImageBitmap? = runCatching {
-    val texture = (0 until childCount).map { getChildAt(it) }.filterIsInstance<android.view.TextureView>().firstOrNull()
+    val texture = texture()
     // CameraX lays the texture out in the sensor's shape and corrects it with the view's scale, which
     // getBitmap leaves out: without it the frozen picture is squashed.
     val w = texture?.let { (it.width * kotlin.math.abs(it.scaleX) / 2).roundToInt() } ?: 0

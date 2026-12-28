@@ -206,7 +206,7 @@ fun CameraSavingScreen(onBack: () -> Unit, onOpenBattery: () -> Unit, viewModel:
             SettingsCard { NavRow(Icons.Outlined.BatterySaver, tr("Battery saver"), saverHint(saver), onClick = onOpenBattery) }
             SettingsCard(tr("When you take a photo")) {
                 SwitchRow(tr("Ask for a signature"), tr("Before each photo is saved"), fields.requireSignature) { on -> viewModel.update { it.copy(requireSignature = on) } }
-                SwitchRow(tr("Return to camera"), tr("4 seconds after each photo"), autoDismiss, onChange = viewModel::setAutoDismissReview)
+                SwitchRow(tr("Return to camera"), tr("At once, while the photo is saved"), autoDismiss, onChange = viewModel::setAutoDismissReview)
                 SwitchRow(tr("Best quality"), tr("The shutter takes a moment longer"), bestQuality, onChange = viewModel::setBestQuality)
                 SwitchRow(tr("Low-light boost"), tr("On phones that support it, with the flash off"), lowLight, onChange = viewModel::setLowLightBoost)
             }

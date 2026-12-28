@@ -4,7 +4,6 @@ import com.geotagcamera.geotagginglocationonphoto.support.AppLog
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.geotagcamera.geotagginglocationonphoto.exif.JpegCanonical
-import java.io.File
 import java.security.InvalidKeyException
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -47,7 +46,7 @@ object PhotoIntegrity {
     private const val KEYSTORE = "AndroidKeyStore"
 
     /**
-     * Signs [file]. A failure is retried once with the same key, because a busy
+     * Signs [jpeg]. A failure is retried once with the same key, because a busy
      * Keystore recovers by itself. The key is replaced only when Android says the
      * key itself is unusable (invalidated or corrupt): a new key means older
      * photos stop showing "Signed on this device" and the fingerprint the user
@@ -55,8 +54,8 @@ object PhotoIntegrity {
      * its own public key. Throws when the Keystore can't sign; the caller then
      * saves the photo unsigned rather than losing it.
      */
-    fun sign(file: File, claims: ProofClaims): IntegrityResult {
-        val hash = JpegCanonical.canonicalDigest(file.readBytes())
+    fun sign(jpeg: ByteArray, claims: ProofClaims): IntegrityResult {
+        val hash = JpegCanonical.canonicalDigest(jpeg)
         val hashHex = hash.joinToString("") { "%02x".format(it) }
         val signatureBytes = try {
             runCatching { signWith(getOrCreateKeyPair(), claims, hashHex) }
@@ -77,8 +76,8 @@ object PhotoIntegrity {
     }
 
     /** The canonical hash alone, for a photo that has to be saved unsigned. */
-    fun hashOnly(file: File): String =
-        JpegCanonical.canonicalDigest(file.readBytes()).joinToString("") { "%02x".format(it) }
+    fun hashOnly(jpeg: ByteArray): String =
+        JpegCanonical.canonicalDigest(jpeg).joinToString("") { "%02x".format(it) }
 
     private fun signWith(privateKey: PrivateKey, claims: ProofClaims, hashHex: String): ByteArray =
         Signature.getInstance("SHA256withECDSA").run {

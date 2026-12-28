@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import com.geotagcamera.geotagginglocationonphoto.exif.ExifWriter
+import com.geotagcamera.geotagginglocationonphoto.exif.JpegSplice
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import com.geotagcamera.geotagginglocationonphoto.location.AddressParts
@@ -108,17 +109,20 @@ class ExistingPhotoStamper(private val context: Context) {
             importedFrom = from
         )
         if (stamped !== image) image.recycle()
-        val complete = file.outputStream().use { stamped.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+        val encoded = java.io.ByteArrayOutputStream()
+        val complete = stamped.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, encoded)
         stamped.recycle()
         if (!complete) return Outcome.FAILED
-        ExifWriter.write(file, fix, takenAt, userComment = "Imported from $from. Stamp added by GeoTag Camera; not taken or verified by it.", cameraTags = cameraTags)
+        val jpeg = JpegSplice.withMetadata(encoded.toByteArray(), File(file.path + ".meta")) {
+            ExifWriter.write(it, fix, takenAt, userComment = "Imported from $from. Stamp added by GeoTag Camera; not taken or verified by it.", cameraTags = cameraTags)
+        }
 
         // Cancel must not leave a saved copy that the list doesn't know about.
         return withContext(NonCancellable) {
             // The code keeps a burst apart: Android refuses a name after about 32 numbered copies of it.
             val suffix = "imported_" + source.removePrefix(SOURCE_PREFIX).take(6)
             val name = ReviewFilename.generate(address?.place.takeIf { fields.showPlace }, takenAt, projectId?.let { db.projectDao().nameOf(it) }, suffix)
-            val saved = MediaStoreImageSaver.save(context, file, name) ?: return@withContext Outcome.FAILED
+            val saved = MediaStoreImageSaver.save(context, jpeg, name) ?: return@withContext Outcome.FAILED
             db.photoDao().insert(
                 PhotoEntity(
                     filePath = saved.toString(),
@@ -131,7 +135,7 @@ class ExistingPhotoStamper(private val context: Context) {
                     address = address?.addressLine,
                     addressFromCache = address?.fromCache ?: false,
                     orgLabel = fields.orgLabel.ifBlank { null },
-                    sha256Hash = PhotoIntegrity.hashOnly(file),
+                    sha256Hash = PhotoIntegrity.hashOnly(jpeg),
                     signatureBase64 = "",
                     signingKeyAlias = source,
                     fieldWorkerSignature = false,
@@ -140,7 +144,7 @@ class ExistingPhotoStamper(private val context: Context) {
                 )
             )
             val folder = CapturePreferences(context).copyFolder.first()
-            if (folder == null || MediaStoreImageSaver.copyToFolder(context, Uri.parse(folder), file, name, saved)) Outcome.ADDED
+            if (folder == null || MediaStoreImageSaver.copyToFolder(context, Uri.parse(folder), jpeg, name, saved)) Outcome.ADDED
             else Outcome.ADDED_WITHOUT_FOLDER_COPY
         }
     }
@@ -174,7 +178,7 @@ class ExistingPhotoStamper(private val context: Context) {
 
         /** In the row's key alias: "not signed, made from this file", which also stops a second copy of one photo. */
         const val SOURCE_PREFIX = "external:"
-        private const val JPEG_QUALITY = 92
+        private const val JPEG_QUALITY = 95
         private const val SAME_PLACE_M = 20f
 
         fun summary(outcomes: List<Outcome>): String = buildList {
