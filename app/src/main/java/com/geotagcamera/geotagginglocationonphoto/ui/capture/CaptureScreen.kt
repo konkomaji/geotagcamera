@@ -1,5 +1,8 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.capture
 
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Ask
+import com.geotagcamera.geotagginglocationonphoto.ui.common.MainButton
+import com.geotagcamera.geotagginglocationonphoto.ui.common.EmptyPage
 import androidx.compose.runtime.derivedStateOf
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.ui.common.thumbnailRequest
@@ -58,6 +61,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.pressScale
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.rememberPressScale
@@ -117,17 +121,14 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.NoPhotography
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -176,7 +177,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -248,6 +248,7 @@ private val TOP_BAR_HEIGHT = 52.dp
 fun CaptureScreen(
     onOpenGallery: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenBattery: () -> Unit = {},
     viewModel: CaptureViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -273,7 +274,11 @@ fun CaptureScreen(
     // repeated prompts turn a single "no" into a permanent block on API 30+.
     var askedForPermissions by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!askedForPermissions && (!hasCamera || !hasLocation)) {
+        // Not again right after a refusal: Android takes a second one as final and blocks the camera.
+        val refused = context.findActivity()?.let { activity ->
+            CAPTURE_PERMISSIONS.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+        } == true
+        if (!askedForPermissions && !refused && (!hasCamera || !hasLocation)) {
             askedForPermissions = true
             launcher.launch(CAPTURE_PERMISSIONS)
         }
@@ -293,7 +298,8 @@ fun CaptureScreen(
                     if (locationBlocked) openAppSettings(context) else launcher.launch(CAPTURE_PERMISSIONS)
                 },
                 onOpenGallery = onOpenGallery,
-                onOpenSettings = onOpenSettings
+                onOpenSettings = onOpenSettings,
+                onOpenBattery = onOpenBattery
             )
         } else {
             CameraPermissionScreen(
@@ -313,7 +319,8 @@ private fun CameraContent(
     hasLocation: Boolean,
     onRequestLocation: () -> Unit,
     onOpenGallery: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenBattery: () -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -903,6 +910,7 @@ private fun CameraContent(
             power = power,
             saverMode = saverMode,
             onSaverMode = viewModel::setBatterySaver,
+            onSaverDetails = onOpenBattery,
             editSince = exposureVisibleAt,
             onEditStamp = { showStampSheet = true },
             onSwipe = onSwipe,
@@ -1178,30 +1186,13 @@ private fun CameraContent(
 
         (uiState as? CaptureUiState.AwaitingLocation)?.let { waiting ->
             BackHandler { viewModel.discardHeldShot() }
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = {},
-                icon = { Icon(if (waiting.timedOut) Icons.Filled.LocationOff else Icons.Filled.MyLocation, contentDescription = null) },
-                title = { Text(if (waiting.timedOut) tr("Still no GPS fix") else tr("Finding your location. Your photo is safe.")) },
-                text = {
-                    Column {
-                        Text(
-                            if (waiting.timedOut) tr("The photo is kept. Move to open sky and keep waiting, or discard it. If the location comes this late, the photo is saved without a signature.")
-                            else tr("Your photo is safe. It will be stamped and saved as soon as your location is found.")
-                        )
-                        if (!waiting.timedOut) {
-                            Spacer(Modifier.height(16.dp))
-                            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-                        }
-                    }
-                },
-                confirmButton = {
-                    if (waiting.timedOut) {
-                        androidx.compose.material3.TextButton(onClick = { viewModel.keepWaitingForLocation() }) { Text(tr("Keep waiting")) }
-                    }
-                },
-                dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { viewModel.discardHeldShot() }) { Text(tr("Discard photo")) }
-                }
+            Ask(
+                if (waiting.timedOut) tr("No location yet") else tr("Finding your location"),
+                if (waiting.timedOut) tr("Move to open sky, then keep waiting. Your photo is safe. A late location means the photo is saved without a signature.")
+                else tr("Your photo is safe. The app saves it when the location arrives."),
+                onDismiss = {}, quiet = tr("Discard photo"), onQuiet = { viewModel.discardHeldShot() },
+                main = if (waiting.timedOut) tr("Keep waiting") else null, onMain = { viewModel.keepWaitingForLocation() },
+                content = if (waiting.timedOut) null else ({ androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) })
             )
         }
 
@@ -1259,6 +1250,7 @@ private fun Viewfinder(
     power: PowerState = PowerState(),
     saverMode: BatterySaver = BatterySaver.AUTO,
     onSaverMode: (BatterySaver) -> Unit = {},
+    onSaverDetails: () -> Unit,
     /** When the picture was last tapped: the "Edit stamp" button shows for 3 s after it. */
     editSince: Long = 0L,
     onEditStamp: () -> Unit = {},
@@ -1377,7 +1369,7 @@ private fun Viewfinder(
         RotatedFrame(stampAngle, Modifier.fillMaxSize().padding(contentPadding)) {
             Box(Modifier.fillMaxSize()) {
                 if (power.saving) BatteryChip(
-                    Icons.Outlined.BatterySaver, power.percent, onSaverMode, saverMode,
+                    Icons.Outlined.BatterySaver, power.percent, onSaverMode, onSaverDetails, saverMode,
                     Modifier.align(if (chipAlignment == Alignment.TopStart) Alignment.TopEnd else if (chipAlignment == Alignment.TopEnd) Alignment.BottomEnd else Alignment.BottomEnd).padding(12.dp)
                 )
                 val stampOnTop = chipAlignment == Alignment.BottomStart
@@ -1413,7 +1405,8 @@ private fun Viewfinder(
             modifier = Modifier.align(Alignment.Center)
         ) { SavingIndicator(if (holdStill) shotProgress else null, if (holdStill) holdSeconds else null) }
 
-        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(contentPadding).padding(12.dp))
+        // Under the location chip: at the bottom it would cover the stamp.
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.TopCenter).padding(contentPadding).padding(top = 48.dp, start = 4.dp, end = 4.dp))
     }
 }
 
@@ -1493,7 +1486,7 @@ private fun StatusLabel(text: String, color: Color) {
     Text(
         text,
         color = color,
-        fontSize = 12.sp,
+        style = MaterialTheme.typography.bodySmall,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier.clip(CircleShape).background(Glass).padding(horizontal = 10.dp, vertical = 4.dp)
     )
@@ -1529,7 +1522,7 @@ private fun SavingIndicator(shotProgress: Int?, holdSeconds: Int? = null) {
                 shotProgress >= 0 -> tr("Hold still · {0}%", shotProgress)
                 else -> tr("Hold still")
             },
-            color = Ink, fontSize = 13.sp
+            color = Ink, style = MaterialTheme.typography.bodyMedium
         )
     }
 }
@@ -1611,7 +1604,7 @@ private fun GlassTextButton(text: String, description: String, onClick: () -> Un
             .clickable(press, ripple(), role = Role.Button, onClickLabel = description, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = contentModifier)
+        Text(text, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = contentModifier)
     }
 }
 
@@ -1649,7 +1642,7 @@ private fun LocationChip(state: LocationChipState, onClick: () -> Unit, modifier
             tint = dot,
             modifier = Modifier.size(14.dp)
         )
-        Text(label, color = Ink, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = Ink, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1714,7 +1707,7 @@ private fun ZoomPresets(ratio: Float, min: Float, max: Float, vertical: Boolean,
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, color = textColor, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, fontWeight = FontWeight.Medium)
+                Text(label, color = textColor, style = MaterialTheme.typography.bodySmall, maxLines = 1, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -1753,7 +1746,7 @@ private fun ModePicker(modes: List<Int>, selected: Int, onSelect: (Int) -> Unit)
                 Text(
                     modeLabel(mode),
                     color = textColor,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     softWrap = false,
@@ -1885,38 +1878,15 @@ private fun CameraPermissionScreen(
     onOpenSettings: () -> Unit,
     onOpenGallery: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ChromeBase)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(28.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.NoPhotography, contentDescription = null, tint = InkMuted, modifier = Modifier.size(48.dp))
-            Spacer(Modifier.height(20.dp))
-            Text(tr("Camera access needed"), color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (blocked) tr("Camera access was turned off for GeoTag Camera. Turn it on in Settings to take photos.")
-                else tr("GeoTag Camera uses the camera only to take the photo you stamp. Nothing else."),
-                color = InkMuted,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(28.dp))
-            Button(
-                onClick = if (blocked) onOpenSettings else onRequest,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = ChromeBase)
-            ) { Text(if (blocked) tr("Open settings") else tr("Allow camera"), fontWeight = FontWeight.Medium) }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = onOpenGallery,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                border = BorderStroke(1.dp, GlassBorder)
-            ) { Text(tr("Go to gallery"), color = Ink) }
+    GeoTagChromeTheme {
+        EmptyPage(
+            if (blocked) tr("The camera is switched off.") else tr("The camera needs your permission."),
+            if (blocked) tr("Android is blocking it for this app. Open the phone settings, tap Permissions, then allow Camera.")
+            else tr("GeoTag Camera uses the camera only to take the photo you stamp. Nothing else."),
+            Modifier.background(ChromeBase).windowInsetsPadding(WindowInsets.safeDrawing)
+        ) {
+            MainButton(if (blocked) tr("Open phone settings") else tr("Allow camera"), if (blocked) onOpenSettings else onRequest)
+            MainButton(tr("Go to gallery"), onOpenGallery, quiet = true)
         }
     }
 }

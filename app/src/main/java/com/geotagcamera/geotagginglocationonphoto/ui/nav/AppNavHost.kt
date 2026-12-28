@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.nav
 
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Ask
 import android.os.Build
 import android.view.RoundedCorner
 import androidx.activity.BackEventCompat
@@ -96,11 +97,11 @@ private object Routes {
     const val VERIFY = "verify?uri={uri}"
     const val ABOUT_LEGAL = "aboutLegal"
     const val OFFLINE_MAPS = "offlineMaps"
+    const val CHOOSE_AREA = "chooseArea"
     const val LANGUAGE = "language"
     const val PHOTO_MAP = "photoMap"
     const val LEGAL_DOC = "legal/{doc}"
     const val REPORT = "report?crash={crash}"
-    const val MY_REPORTS = "myReports"
     const val REPORT_THREAD = "reportThread/{id}"
     fun reportThread(id: String) = "reportThread/$id"
 
@@ -123,8 +124,8 @@ fun GeoTagCameraApp(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    // Launch, onboarding and the camera are always dark; everything else follows Settings > Appearance.
-    val chromeRoute = currentRoute == null || currentRoute in setOf(Routes.LAUNCH, Routes.ONBOARDING, Routes.CAPTURE)
+    // Launch and the camera are always dark; everything else follows Settings > Appearance.
+    val chromeRoute = currentRoute == null || currentRoute in setOf(Routes.LAUNCH, Routes.CAPTURE)
     SystemBarIcons(darkBackground = chromeRoute || darkPages)
 
     // After a crash, offer (never force) to email the details, once the camera is up.
@@ -157,20 +158,12 @@ fun GeoTagCameraApp(
         ) crashOffer = true
     }
     if (crashOffer && !consentShowing) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = {},
-            title = { androidx.compose.material3.Text(tr("The app closed by mistake")) },
-            text = { androidx.compose.material3.Text(tr("Send the crash details to the developer? You'll see the report before anything is sent. Your photos and locations are not included.")) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { crashOffer = false; navController.navigate(Routes.report(crash = true)) }) {
-                    androidx.compose.material3.Text(tr("Write report"))
-                }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { crashOffer = false; com.geotagcamera.geotagginglocationonphoto.support.CrashCatcher.clear(appContext) }) {
-                    androidx.compose.material3.Text(tr("No, delete it"))
-                }
-            }
+        Ask(
+            tr("The app closed by mistake"),
+            tr("Send the details, so it can be fixed? You read the report first. Your photos and locations are not in it."),
+            onDismiss = {},
+            quiet = tr("No, delete it"), onQuiet = { crashOffer = false; com.geotagcamera.geotagginglocationonphoto.support.CrashCatcher.clear(appContext) },
+            main = tr("Read the report"), onMain = { crashOffer = false; navController.navigate(Routes.report(crash = true)) }
         )
     }
 
@@ -261,7 +254,8 @@ fun GeoTagCameraApp(
         composable(Routes.CAPTURE) {
             CaptureScreen(
                 onOpenGallery = { fromCamera(Routes.GALLERY) },
-                onOpenSettings = { fromCamera(Routes.SETTINGS) }
+                onOpenSettings = { fromCamera(Routes.SETTINGS) },
+                onOpenBattery = { fromCamera(Routes.BATTERY) }
             )
         }
         page(Routes.GALLERY) {
@@ -269,6 +263,7 @@ fun GeoTagCameraApp(
                 onOpenPhoto = { id -> navController.navigate(Routes.photoDetail(id)) },
                 onBack = toCamera,
                 onOpenMap = { navController.navigate(Routes.PHOTO_MAP) },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onVerifyExternal = { uriStr ->
                     pendingVerifyUri = uriStr
                     navController.navigate(Routes.verify())
@@ -284,7 +279,7 @@ fun GeoTagCameraApp(
         page(Routes.BATTERY) { BatterySaverScreen(onBack = back) }
         page(Routes.APPEARANCE) { AppearanceScreen(onBack = back, onOpenLanguage = { navController.navigate(Routes.LANGUAGE) }) }
         page(Routes.HELP) {
-            HelpScreen(onBack = back, onReport = { navController.navigate(Routes.report()) }, onMyReports = { navController.navigate(Routes.MY_REPORTS) })
+            HelpScreen(onBack = back, onReport = { navController.navigate(Routes.report()) }, onOpenThread = { navController.navigate(Routes.reportThread(it)) })
         }
         page(
             route = Routes.PHOTO_DETAIL,
@@ -305,9 +300,9 @@ fun GeoTagCameraApp(
             // Not `back`: that one ignores calls while a system prompt is in front, and this comes only once.
             val onDeleted: () -> Unit = { if (navController.currentBackStackEntry?.id == entry.id) navController.popBackStack() }
             if (list != null) {
-                PhotoPager(list, photoId, onBack = back, onDeleted = onDeleted, onVerify = openVerify)
+                PhotoPager(list, photoId, onBack = back, onDeleted = onDeleted)
             } else if (gallery == null || shown != null) {
-                PhotoDetailScreen(photoId = photoId, onBack = back, onDeleted = onDeleted, onVerify = openVerify)
+                PhotoDetailScreen(photoId = photoId, onBack = back, onDeleted = onDeleted)
             }
         }
         page(Routes.PHOTO_MAP) { entry ->
@@ -336,14 +331,13 @@ fun GeoTagCameraApp(
         page(Routes.ABOUT_LEGAL) {
             AboutLegalScreen(
                 onBack = back,
-                onOpenDoc = { navController.navigate(Routes.legal(it)) },
-                onReport = { navController.navigate(Routes.report()) }
+                onOpenDoc = { navController.navigate(Routes.legal(it)) }
             )
         }
         page(Routes.LEGAL_DOC) { entry ->
             val doc = com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDoc.fromName(entry.arguments?.getString("doc"))
                 ?: com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDoc.PRIVACY
-            com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDocScreen(doc, onBack = back)
+            com.geotagcamera.geotagginglocationonphoto.ui.legal.LegalDocScreen(doc, onBack = back, onOpenDoc = { navController.navigate(Routes.legal(it)) })
         }
         page(
             route = Routes.REPORT,
@@ -355,13 +349,6 @@ fun GeoTagCameraApp(
                 onOpenThread = { id ->
                     navController.navigate(Routes.reportThread(id)) { popUpTo(Routes.REPORT) { inclusive = true } }
                 }
-            )
-        }
-        page(Routes.MY_REPORTS) {
-            com.geotagcamera.geotagginglocationonphoto.support.MyReportsScreen(
-                onBack = back,
-                onOpen = { id -> navController.navigate(Routes.reportThread(id)) },
-                onNewReport = { navController.navigate(Routes.report()) }
             )
         }
         page(
@@ -377,7 +364,11 @@ fun GeoTagCameraApp(
             com.geotagcamera.geotagginglocationonphoto.ui.language.LanguageScreen(onBack = back)
         }
         page(Routes.OFFLINE_MAPS) {
-            com.geotagcamera.geotagginglocationonphoto.ui.maps.OfflineMapsScreen(onBack = back)
+            com.geotagcamera.geotagginglocationonphoto.ui.maps.OfflineMapsScreen(onBack = back, onChoose = { navController.navigate(Routes.CHOOSE_AREA) })
+        }
+        page(Routes.CHOOSE_AREA) { entry ->
+            val maps = remember(entry) { navController.getBackStackEntry(Routes.OFFLINE_MAPS) }
+            com.geotagcamera.geotagginglocationonphoto.ui.maps.ChooseAreaScreen(onBack = back, viewModel = viewModel(maps))
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.settings
 
+import com.geotagcamera.geotagginglocationonphoto.ui.common.rowLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -48,6 +48,7 @@ import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import com.geotagcamera.geotagginglocationonphoto.stamp.StampTemplate
 import com.geotagcamera.geotagginglocationonphoto.support.ReportThreads
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
+import com.geotagcamera.geotagginglocationonphoto.ui.common.LocalPowerSaving
 
 /** The pages behind the rows of Settings. */
 enum class SettingsPage { STAMP, PROFILE, CAMERA, OFFLINE_MAPS, APPEARANCE, VERIFY, HELP, ABOUT }
@@ -89,29 +90,24 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsPage) -> Unit, viewModel
             SettingsCard {
                 NavRow(
                     Icons.Outlined.Person, tr("Profile"),
-                    tr(profile.title) + ". " + fields.orgLabel.ifBlank { tr("Add your name or organisation") }
+                    tr(profile.title) + ". " + fields.orgLabel.ifBlank { tr("Add your name") }
                 ) { onOpen(SettingsPage.PROFILE) }
-                RowDivider()
                 NavRow(
                     Icons.Outlined.PhotoCamera, tr("Camera and saving"),
                     if (cleanCopy) tr("Also saves a copy without the stamp") else tr("Battery, quality, signature, copies")
                 ) { onOpen(SettingsPage.CAMERA) }
-                RowDivider()
                 NavRow(Icons.Outlined.Map, tr("Offline maps"), tr("The stamp map without a signal")) { onOpen(SettingsPage.OFFLINE_MAPS) }
-                RowDivider()
                 NavRow(
                     Icons.Outlined.WbSunny, if (LangStore.ENABLED) tr("Appearance and language") else tr("Appearance"),
-                    themeLabel(theme) + if (LangStore.ENABLED) ", " + Lang.locale.getDisplayLanguage(Lang.locale) else ""
+                    if (LocalPowerSaving.current) tr("Dark now, for the battery saver") else themeLabel(theme) + if (LangStore.ENABLED) ", " + Lang.locale.getDisplayLanguage(Lang.locale) else ""
                 ) { onOpen(SettingsPage.APPEARANCE) }
             }
             SettingsCard {
                 NavRow(Icons.Outlined.VerifiedUser, tr("Verify a photo"), tr("See if a photo was changed")) { onOpen(SettingsPage.VERIFY) }
-                RowDivider()
                 NavRow(
                     Icons.AutoMirrored.Outlined.HelpOutline, tr("Help and reports"), tr("Write to the developer, read answers"),
                     badge = if (answers > 0) trn(answers, "{0} answer", "{0} answers") else null
                 ) { onOpen(SettingsPage.HELP) }
-                RowDivider()
                 NavRow(Icons.Outlined.Info, tr("About"), tr("Version, privacy, licences")) { onOpen(SettingsPage.ABOUT) }
             }
         }
@@ -129,8 +125,8 @@ internal fun SettingsCard(title: String? = null, content: @Composable ColumnScop
     Column {
         if (title != null) Text(
             title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
@@ -144,13 +140,13 @@ internal fun SettingsCard(title: String? = null, content: @Composable ColumnScop
 
 /** The whole row switches, not only the small switch. */
 @Composable
-internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = subtitle?.let { { Text(it) } },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        trailingContent = { Switch(checked = checked, enabled = enabled, onCheckedChange = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)
+        modifier = Modifier.rowLine(16.dp).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
     )
 }
 
@@ -161,17 +157,17 @@ internal fun NavRow(icon: ImageVector, title: String, subtitle: String, badge: S
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         trailingContent = {
-            if (badge != null) Text(
-                badge,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(horizontal = 10.dp, vertical = 4.dp)
-            ) else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            if (badge != null) Badge(badge) else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick)
+        modifier = Modifier.rowLine(56.dp).clickable(role = Role.Button, onClick = onClick)
     )
 }
 
 @Composable
-internal fun RowDivider() = HorizontalDivider(Modifier.padding(start = 56.dp))
+internal fun Badge(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.labelMedium,
+    color = MaterialTheme.colorScheme.onPrimary,
+    modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(horizontal = 12.dp, vertical = 4.dp)
+)

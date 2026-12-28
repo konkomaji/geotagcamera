@@ -41,6 +41,7 @@ fun AppScaffold(
     backDescription: String = tr("Back"),
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable (PaddingValues) -> Unit
 ) {
@@ -73,6 +74,7 @@ fun AppScaffold(
             )
         },
         floatingActionButton = floatingActionButton,
+        bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,

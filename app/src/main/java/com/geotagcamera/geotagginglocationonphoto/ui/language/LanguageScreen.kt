@@ -1,17 +1,23 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.language
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material.icons.outlined.Check
+import com.geotagcamera.geotagginglocationonphoto.ui.common.rowLine
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.SettingsCard
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,17 +51,19 @@ fun LanguageScreen(onBack: () -> Unit, viewModel: LanguageViewModel = viewModel(
     val rows = if (state.offline) state.rows.filter { it.installed } else state.rows
 
     AppScaffold(title = tr("Language"), onBack = onBack, snackbarHostState = snackbar) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            item {
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp).widthIn(max = 640.dp)) {
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Note(tr("Tap a language to download and use it. It then works offline."))
+                Text(
+                    tr("Tap a language to download it once. Then it works with no signal, in the app, on the stamp and in reports."),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 16.dp)
+                )
+                SettingsCard {
                 LanguageItem(
                     name = "English", detail = tr("Built in"), selected = Lang.code == Lang.ENGLISH,
                     busy = state.busyCode == Lang.ENGLISH, onClick = viewModel::chooseEnglish
                 )
-            }
-            items(rows, key = { it.info.code }) { row ->
-                HorizontalDivider(Modifier.padding(start = 56.dp))
+            rows.forEach { row ->
                 LanguageItem(
                     name = row.info.name,
                     detail = when {
@@ -70,13 +78,12 @@ fun LanguageScreen(onBack: () -> Unit, viewModel: LanguageViewModel = viewModel(
                     onRemove = if (row.installed) ({ viewModel.remove(row) }) else null
                 )
             }
-            item {
+            }
                 if (state.offline) {
                     Note(tr("Couldn't load the language list. Check your connection."))
-                    TextButton(onClick = viewModel::load, modifier = Modifier.padding(horizontal = 8.dp)) { Text(tr("Try again")) }
+                    TextButton(onClick = viewModel::load, modifier = Modifier.padding(horizontal = 4.dp)) { Text(tr("Try again")) }
                 }
-                Note(tr("The stamp and PDF reports use this language too. Legal pages stay in English. Found a wrong word? Tell us in Settings > Help and reports."))
-            }
+                Note(tr("Legal pages stay in English. Found a wrong word? Tell us in Help and reports."))
         }
     }
 }
@@ -85,7 +92,7 @@ fun LanguageScreen(onBack: () -> Unit, viewModel: LanguageViewModel = viewModel(
 private fun Note(text: String) {
     Text(
         text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)
     )
 }
 
@@ -95,16 +102,17 @@ private fun LanguageItem(
     onDownload: (() -> Unit)? = null, onRemove: (() -> Unit)? = null
 ) {
     ListItem(
-        leadingContent = { RadioButton(selected = selected, onClick = null) },
         headlineContent = { Text(name) },
         supportingContent = { Text(detail) },
         trailingContent = {
             when {
                 busy -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                 onDownload != null -> IconButton(onClick = onDownload) { Icon(Icons.Outlined.Download, contentDescription = tr("Download {0}", name)) }
+                selected -> Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                 onRemove != null -> IconButton(onClick = onRemove) { Icon(Icons.Outlined.Delete, contentDescription = tr("Remove {0}", name)) }
             }
         },
-        modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.rowLine(16.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     )
 }

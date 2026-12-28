@@ -1,5 +1,14 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.legal
 
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.SettingsCard
+import com.geotagcamera.geotagginglocationonphoto.ui.common.rowLine
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.i18n.trKey
 import androidx.compose.foundation.background
@@ -46,9 +55,11 @@ import kotlinx.coroutines.withContext
 
 /** The legal documents bundled in the app (copied from the repository at build time). */
 enum class LegalDoc(val title: String, val asset: String) {
+    /** Written in the app itself, so it is translated with it. */
+    SIGNATURE(trKey("What the signature proves"), ""),
     PRIVACY(trKey("Privacy policy"), "legal/PRIVACY.md"),
     TERMS(trKey("Terms of use"), "legal/TERMS.md"),
-    NOTICES(trKey("Open-source notices"), "legal/THIRD_PARTY_NOTICES.md"),
+    NOTICES(trKey("Licences"), "legal/THIRD_PARTY_NOTICES.md"),
     LICENSE(trKey("Licence (GPLv3)"), "legal/LICENSE"),
     APACHE("Apache License 2.0", "legal/licenses/Apache-2.0.txt"),
     OFL("SIL Open Font License 1.1", "legal/licenses/OFL-1.1.txt"),
@@ -61,10 +72,10 @@ enum class LegalDoc(val title: String, val asset: String) {
 
 /** Reads one bundled document and shows it offline. Markdown gets light formatting; licences show as plain text. */
 @Composable
-fun LegalDocScreen(doc: LegalDoc, onBack: () -> Unit) {
+fun LegalDocScreen(doc: LegalDoc, onBack: () -> Unit, onOpenDoc: (LegalDoc) -> Unit) {
     val context = LocalContext.current
     val blocks by produceState<List<MdBlock>?>(null, doc) {
-        value = withContext(Dispatchers.IO) {
+        value = if (doc == LegalDoc.SIGNATURE) signatureText() else withContext(Dispatchers.IO) {
             runCatching { context.assets.open(doc.asset).bufferedReader().use { it.readText() } }
                 .map { text -> if (doc.asset.endsWith(".md")) parseMarkdown(text) else listOf(MdBlock.Plain(text)) }
                 .getOrElse { listOf(MdBlock.Paragraph(tr("This document couldn't be opened. It is also at github.com/konkomaji/geotagcamera."))) }
@@ -82,10 +93,35 @@ fun LegalDocScreen(doc: LegalDoc, onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             items(list) { block -> Box(Modifier.fillMaxWidth().widthIn(max = 720.dp)) { Block(block) } }
+            if (doc == LegalDoc.NOTICES) item {
+                Box(Modifier.widthIn(max = 720.dp).padding(top = Spacing.L)) {
+                    SettingsCard(tr("The full texts")) {
+                        listOf(LegalDoc.LICENSE, LegalDoc.APACHE, LegalDoc.OFL, LegalDoc.MAPLIBRE).forEach { text ->
+                            ListItem(
+                                headlineContent = { Text(tr(text.title)) },
+                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                modifier = Modifier.rowLine(16.dp).clickable(role = Role.Button) { onOpenDoc(text) }
+                            )
+                        }
+                    }
+                }
+            }
             item { Spacer(Modifier.size(Spacing.XXL)) }
         }
     }
 }
+
+private fun signatureText() = listOf(
+    MdBlock.Heading(3, tr("What it proves")),
+    MdBlock.Paragraph(tr("The picture, the stamp, the place and the time are the same as when this phone signed them.")),
+    MdBlock.Heading(3, tr("What it does not prove")),
+    MdBlock.Paragraph(tr("Who took the photo. Or that the phone had the right time and location at that moment. Altitude, direction and camera details are not covered.")),
+    MdBlock.Heading(3, tr("How it works")),
+    MdBlock.Paragraph(tr("The app signs each photo with a key that stays in this phone. If one pixel changes, the signature no longer fits.")),
+    MdBlock.Heading(3, tr("Keep it valid")),
+    MdBlock.Paragraph(tr("Share the original file. Some messaging apps compress photos and remove the signature."))
+)
 
 @Composable
 private fun Block(b: MdBlock) {

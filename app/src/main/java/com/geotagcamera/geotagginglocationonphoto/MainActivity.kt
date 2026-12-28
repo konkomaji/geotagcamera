@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
+        // With the three buttons Android puts a light shade behind them, so page text never runs into them.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = true
         super.onCreate(savedInstanceState)
         // Only on a fresh launch: after rotation the activity is recreated with
         // the same intent, and re-reading it would push Verify a second time.

@@ -1,5 +1,15 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.detail
 
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Image
+import com.geotagcamera.geotagginglocationonphoto.ui.common.RiseRow
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Rise
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Ask
+import com.geotagcamera.geotagginglocationonphoto.ui.common.KeyValue
+import com.geotagcamera.geotagginglocationonphoto.ui.common.MainButton
+import com.geotagcamera.geotagginglocationonphoto.ui.common.EmptyPage
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.NavRow
+import androidx.compose.material.icons.automirrored.outlined.NoteAdd
 import coil.request.ImageRequest
 import com.geotagcamera.geotagginglocationonphoto.ui.common.thumbnailKey
 import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
@@ -19,14 +29,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -34,35 +41,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Draw
-import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.automirrored.outlined.Notes
-import androidx.compose.material.icons.outlined.BrokenImage
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.LocationCity
-import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ClipEntry
 import kotlinx.coroutines.launch
@@ -91,6 +79,7 @@ import com.geotagcamera.geotagginglocationonphoto.ui.common.ProofCard
 import com.geotagcamera.geotagginglocationonphoto.ui.settings.SettingsCard
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.roundToInt
 import java.util.Locale
 
 @Composable
@@ -99,7 +88,6 @@ fun PhotoDetailScreen(
     onBack: () -> Unit,
     /** The photo is gone: close the page, also while a system prompt is still in front. */
     onDeleted: () -> Unit,
-    onVerify: (String) -> Unit = {},
     onFullScreen: () -> Unit = {},
     viewModel: PhotoDetailViewModel = viewModel()
 ) {
@@ -138,6 +126,10 @@ fun PhotoDetailScreen(
         }
     }
 
+    val clipboard = LocalClipboard.current
+    val copyScope = rememberCoroutineScope()
+    fun copy(text: String) { copyScope.launch { clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText(null, text))) } }
+
     val photo = state.photo
     val cleanCopy = remember(photo?.filePath) { photo?.let { MediaStoreImageSaver.cleanCopyOf(context, it.filePath) } }
     AppScaffold(
@@ -146,30 +138,12 @@ fun PhotoDetailScreen(
         snackbarHostState = snackbar,
         actions = {
             if (photo != null && !state.fileMissing) {
-                Box {
-                    IconButton(
-                        enabled = !makingCopy,
-                        onClick = { if (photo.laterNote == null && cleanCopy == null) shareImage(context, photo.filePath) else shareMenu = true }
-                    ) {
-                        if (makingCopy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else Icon(Icons.Outlined.Share, contentDescription = tr("Share"))
-                    }
-                    DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
-                        ShareChoice(tr("Share original"), if (photo.laterNote == null) tr("With the stamp. Can be verified.") else tr("Can be verified. Without the added note.")) {
-                            shareMenu = false
-                            shareImage(context, photo.filePath)
-                        }
-                        cleanCopy?.let { copy ->
-                            ShareChoice(tr("Share without stamp"), tr("Location and time stay inside the file. Can't be verified.")) {
-                                shareMenu = false
-                                shareImage(context, copy)
-                            }
-                        }
-                        if (photo.laterNote != null) ShareChoice(tr("Share with note"), tr("A copy with the note below the photo. Can't be verified.")) {
-                            shareMenu = false
-                            viewModel.makeNoteCopy()
-                        }
-                    }
+                IconButton(
+                    enabled = !makingCopy,
+                    onClick = { if (photo.laterNote == null && cleanCopy == null) shareImage(context, photo.filePath) else shareMenu = true }
+                ) {
+                    if (makingCopy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Outlined.Share, contentDescription = tr("Share"))
                 }
                 IconButton(onClick = { confirmDelete = true }) {
                     Icon(Icons.Outlined.Delete, contentDescription = tr("Delete"))
@@ -182,7 +156,13 @@ fun PhotoDetailScreen(
             photo == null -> Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), Alignment.Center) {
                 Text(tr("This photo is no longer available."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            state.fileMissing -> FileMissing(Modifier.fillMaxSize().padding(padding), onRemove = viewModel::removeEntry)
+            state.fileMissing -> EmptyPage(
+                tr("This photo is not on your phone."), tr("It was deleted or moved outside the app, so it cannot be shown or verified."),
+                Modifier.padding(padding)
+            ) {
+                MainButton(tr("Remove from this list"), viewModel::removeEntry)
+                MainButton(tr("Keep it in the list"), onBack, quiet = true)
+            }
             else -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -208,162 +188,66 @@ fun PhotoDetailScreen(
 
                 val lat = state.exifLat ?: photo.latitude
                 val lng = state.exifLng ?: photo.longitude
+                state.outcome?.let { ProofCard(it, deviceKey) }
                 SettingsCard(tr("When and where")) {
-                    photo.placeName?.takeIf { it.isNotBlank() }?.let { DetailRow(tr("Place"), it) }
-                    photo.address?.let {
-                        DetailRow(tr("Address"), it + if (photo.addressFromCache) "\n" + tr("(from offline cache)") else "")
-                    }
-                    DetailRow(
-                        tr("Taken"),
-                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Lang.locale).format(Date(photo.capturedAtEpochMs))
-                    )
-                    DetailRow(
-                        tr("Coordinates"),
-                        String.format(Locale.US, "%.6f, %.6f", lat, lng) + (photo.accuracyMeters?.let { ", ±${it.toInt()} m" } ?: ""),
-                        copyable = true
-                    )
-                    photo.altitudeMeters?.let { DetailRow(tr("Altitude"), String.format(Locale.US, "%.0f m", it)) }
-                    photo.bearingDegrees?.let { DetailRow(tr("Direction"), com.geotagcamera.geotagginglocationonphoto.location.formatBearing(it)) }
+                    KeyValue(tr("Time"), DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Lang.locale).format(Date(photo.capturedAtEpochMs)))
+                    photo.placeName?.takeIf { it.isNotBlank() }?.let { KeyValue(tr("Place"), it) }
+                    photo.address?.let { KeyValue(tr("Address"), it + if (photo.addressFromCache) "\n" + tr("(from offline cache)") else "") }
+                    val position = String.format(Locale.US, "%.6f, %.6f", lat, lng)
+                    KeyValue(tr("Position"), position, Icons.Outlined.ContentCopy, tr("Copy")) { copy(position) }
+                    photo.accuracyMeters?.let { KeyValue(tr("Accuracy"), "±${it.roundToInt()} m") }
+                    photo.bearingDegrees?.let { KeyValue(tr("Direction"), com.geotagcamera.geotagginglocationonphoto.location.formatBearing(it)) }
+                    photo.altitudeMeters?.let { KeyValue(tr("Altitude"), String.format(Locale.US, "%.0f m", it)) }
                 }
                 SettingsCard(tr("Job")) {
-                    DetailRow(tr("Project"), state.projectName ?: tr("No project"))
-                    photo.note?.takeIf { it.isNotBlank() }?.let { DetailRow(tr("Note on the stamp"), it) }
-                    DetailRow(tr("Added after capture"), photo.laterNote ?: tr("Add a note"), onEdit = { noteDraft = photo.laterNote.orEmpty() })
-                    photo.orgLabel?.let { DetailRow(tr("Organisation"), it) }
+                    KeyValue(tr("Project"), state.projectName ?: tr("No project"))
+                    photo.orgLabel?.let { KeyValue(tr("Name"), it) }
+                    photo.note?.takeIf { it.isNotBlank() }?.let { KeyValue(tr("Note"), it) }
+                    if (photo.fieldWorkerSignature) KeyValue(tr("Signature"), tr("Signed by hand on the phone"))
+                    photo.laterNote?.let { KeyValue(tr("Later note"), it, Icons.Outlined.Edit, tr("Edit")) { noteDraft = it } }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.outcome?.let { ProofCard(it, deviceKey) }
-                    SettingsCard {
-                        if (photo.fieldWorkerSignature) DetailRow(tr("Signature"), tr("Field worker signature attached"))
-                        state.fileName?.let { DetailRow(tr("File name"), it, copyable = true) }
-                        if (cleanCopy != null) DetailRow(tr("Copy"), tr("Also saved without the stamp"))
-                    }
+                if (photo.laterNote == null) SettingsCard {
+                    NavRow(Icons.AutoMirrored.Outlined.NoteAdd, tr("Add a note"), tr("The photo itself does not change")) { noteDraft = "" }
                 }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = { openInMaps(context, lat, lng) }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Outlined.Map, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(tr("Open in maps"))
-                    }
-                    OutlinedButton(onClick = { onVerify(photo.filePath) }, modifier = Modifier.weight(1f)) {
-                        Text(tr("Verify again"))
-                    }
+                SettingsCard(tr("File")) {
+                    state.fileName?.let { name -> KeyValue(tr("Name"), name, Icons.Outlined.ContentCopy, tr("Copy")) { copy(name) } }
+                    if (cleanCopy != null) KeyValue(tr("Copy"), tr("Also saved without the stamp"))
                 }
+                MainButton(tr("Open in maps"), { openInMaps(context, lat, lng) }, icon = Icons.Outlined.Map, quiet = true)
             }
+        }
+    }
+
+    if (shareMenu && photo != null) Rise(tr("Share"), { shareMenu = false }) { close ->
+        RiseRow(Icons.Outlined.Share, tr("Original"), tr("The receiver can verify it")) { close { shareImage(context, photo.filePath) } }
+        if (photo.laterNote != null) RiseRow(Icons.Outlined.Description, tr("Copy with your note"), tr("The note goes below the photo. It cannot be verified")) {
+            close { viewModel.makeNoteCopy() }
+        }
+        cleanCopy?.let { copy ->
+            RiseRow(Icons.Outlined.Image, tr("Without the stamp"), tr("Place and time stay inside the file. It cannot be verified")) { close { shareImage(context, copy) } }
         }
     }
 
     noteDraft?.let { draft ->
-        AlertDialog(
-            onDismissRequest = { noteDraft = null },
-            title = { Text(if (photo?.laterNote == null) tr("Add a note") else tr("Edit note")) },
-            text = {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { noteDraft = it.take(MAX_LATER_NOTE_CHARS) },
-                    label = { Text(tr("Note")) },
-                    supportingText = { Text(tr("Kept in the app and added to exports. The photo and its signature don't change.")) },
-                    minLines = 2,
-                    maxLines = 6,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = { TextButton(onClick = { viewModel.setLaterNote(draft); noteDraft = null }) { Text(tr("Save")) } },
-            dismissButton = { TextButton(onClick = { noteDraft = null }) { Text(tr("Cancel")) } }
-        )
-    }
-
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-            title = { Text(tr("Delete this photo?")) },
-            text = {
-                Text(
-                    if (photo?.signingKeyAlias == "imported") tr("This photo was imported: it only leaves this list, the file stays.")
-                    else tr("It will be removed from this device's gallery as well. This can't be undone.")
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.delete()
-                }) { Text(tr("Delete photo"), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Keep")) } }
-        )
-    }
-}
-
-/** The index still lists the photo but its file was deleted outside the app. */
-@Composable
-private fun FileMissing(modifier: Modifier, onRemove: () -> Unit) {
-    Box(modifier.padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Ask(
+            if (photo?.laterNote == null) tr("Add a note") else tr("Edit note"),
+            tr("Kept beside the photo and in exports. The photo does not change."),
+            { noteDraft = null }, tr("Cancel"), main = tr("Save"), onMain = { viewModel.setLaterNote(draft); noteDraft = null }
         ) {
-            Icon(
-                Icons.Outlined.BrokenImage, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(56.dp)
+            OutlinedTextField(
+                value = draft, onValueChange = { noteDraft = it.take(MAX_LATER_NOTE_CHARS) },
+                label = { Text(tr("Note")) }, placeholder = { Text(tr("What should people know?")) },
+                minLines = 2, maxLines = 6, modifier = Modifier.fillMaxWidth()
             )
-            Text(tr("Photo file missing"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(
-                tr("This photo was deleted or moved outside the app, so it can't be shown or verified. Its entry here can be removed."),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            OutlinedButton(onClick = onRemove) { Text(tr("Remove from gallery")) }
         }
     }
-}
 
-@Composable
-private fun ShareChoice(title: String, detail: String, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = {
-            Column(Modifier.padding(vertical = 6.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        onClick = onClick
+    if (confirmDelete) Ask(
+        tr("Delete this photo?"),
+        if (photo?.signingKeyAlias == "imported") tr("This photo was imported: it only leaves this list, the file stays.")
+        else tr("It also leaves your phone gallery. You cannot undo this."),
+        { confirmDelete = false }, tr("Keep"), main = tr("Delete"), onMain = { confirmDelete = false; viewModel.delete() }, danger = true
     )
-}
-
-@Composable
-private fun DetailRow(label: String, value: String, copyable: Boolean = false, onEdit: (() -> Unit)? = null) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (copyable) Modifier.clickable(onClickLabel = tr("Copy")) { scope.launch { clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText(label, value))) } } else Modifier)
-            .then(if (onEdit != null) Modifier.clickable(onClickLabel = tr("Edit"), onClick = onEdit) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (copyable) {
-            Icon(
-                Icons.Outlined.ContentCopy, contentDescription = tr("Copy"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)
-            )
-        }
-        if (onEdit != null) {
-            Icon(
-                Icons.Outlined.Edit, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)
-            )
-        }
-    }
 }
 
 private fun openInMaps(context: Context, lat: Double, lng: Double) {

@@ -1,5 +1,17 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.verify
 
+import com.geotagcamera.geotagginglocationonphoto.ui.common.MainButton
+import com.geotagcamera.geotagginglocationonphoto.ui.common.KeyValue
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Answer
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.SettingsCard
+import com.geotagcamera.geotagginglocationonphoto.ui.theme.ProofColors
+import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
+import java.text.DateFormat
+import java.util.Date
+import java.util.Locale
 import com.geotagcamera.geotagginglocationonphoto.security.VerificationOutcome
 import com.geotagcamera.geotagginglocationonphoto.security.OriginalBytes
 import androidx.compose.ui.platform.LocalContext
@@ -15,23 +27,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -89,61 +94,50 @@ fun VerifyScreen(
 
     AppScaffold(title = tr("Verify a photo"), onBack = onBack) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 16.dp)
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(Modifier.fillMaxWidth().weight(1f)) {
-                when (val s = state) {
-                    is VerifyUiState.Empty -> EmptyPrompt()
-                    is VerifyUiState.Verifying -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-                    is VerifyUiState.Done -> Column(
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        AsyncImage(
-                            model = s.previewUri,
-                            contentDescription = tr("Photo being verified"),
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 420.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                        )
-                        ProofCard(s.outcome, deviceKey)
-                    }
+            when (val s = state) {
+                is VerifyUiState.Empty -> {
+                    Text(
+                        tr("Has this photo been changed? Choose it and find out. The check happens on this phone."),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    MainButton(tr("Choose a photo"), pickPhoto)
+                    Answers()
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(onClick = pickPhoto, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (state is VerifyUiState.Done) tr("Check another photo") else tr("Choose a photo"))
+                is VerifyUiState.Verifying -> Box(Modifier.fillMaxWidth().height(320.dp), Alignment.Center) { CircularProgressIndicator() }
+                is VerifyUiState.Done -> {
+                    AsyncImage(
+                        model = s.previewUri,
+                        contentDescription = tr("Photo being verified"),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                    )
+                    ProofCard(s.outcome, deviceKey)
+                    (s.outcome as? VerificationOutcome.Untampered)?.payload?.claims?.let { signed ->
+                        SettingsCard {
+                            KeyValue(tr("Signed"), DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Lang.locale).format(Date(signed.epochMs)))
+                            KeyValue(tr("Position"), String.format(Locale.US, "%.6f, %.6f", signed.latitude, signed.longitude))
+                        }
+                    }
+                    MainButton(tr("Check another photo"), pickPhoto, quiet = true)
+                }
             }
         }
     }
 }
 
+/** What the check can say, before the first photo is chosen. */
 @Composable
-private fun EmptyPrompt() {
-    Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
-        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                Icons.Outlined.VerifiedUser, contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(56.dp)
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(tr("Check a photo's proof"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                tr("Pick any photo, including one you received. GeoTag Camera checks whether it still matches the signature it was saved with. Nothing is uploaded."),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
+private fun Answers() {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Text(
+        tr("The answers you can get"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp)
+    )
+    Answer(Icons.Filled.Verified, ProofColors.verified, tr("Not changed"), tr("The picture, its place and its time match the signature made by this phone."))
+    Answer(Icons.Outlined.Info, ink, tr("Not changed, signed by another phone"), tr("The file is intact. The signature cannot say who took the photo."))
+    Answer(Icons.Filled.ErrorOutline, MaterialTheme.colorScheme.error, tr("Changed"), tr("Someone edited, cropped or compressed this photo after it was signed."))
+    Answer(Icons.Outlined.Info, ink, tr("No signature found"), tr("Another app took this photo, or a messaging app removed the signature. Ask for the original file."))
 }

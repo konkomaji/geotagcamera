@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -33,7 +34,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.geotagcamera.geotagginglocationonphoto.location.LocationProvider
 import com.geotagcamera.geotagginglocationonphoto.ui.onboarding.OnboardingPreferences
 import com.geotagcamera.geotagginglocationonphoto.ui.permissions.hasCapturePermissions
@@ -93,13 +93,13 @@ fun LaunchScreen(onNavigateToOnboarding: () -> Unit, onNavigateToCapture: () -> 
                 Box(contentAlignment = Alignment.Center) {
                     BrandMark(pulse)
                 }
-                Spacer(Modifier.height(28.dp))
-                Text("GeoTag Camera", color = Ink, fontSize = 22.sp)
+                Spacer(Modifier.height(24.dp))
+                Text("GeoTag Camera", color = Ink, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     tr("No ads. No account. No paywall."),
                     color = Ink.copy(alpha = 0.55f),
-                    fontSize = 12.5.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center
                 )
             }
@@ -108,7 +108,7 @@ fun LaunchScreen(onNavigateToOnboarding: () -> Unit, onNavigateToCapture: () -> 
 }
 
 @Composable
-private fun BrandMark(pulse: Float) {
+internal fun BrandMark(pulse: Float, ink: Color = Ink) {
     Canvas(modifier = Modifier.size(96.dp)) {
         val w = size.minDimension
         // Pulsing ring: expands and fades out.
@@ -122,7 +122,7 @@ private fun BrandMark(pulse: Float) {
         val inset = w * 0.24f
         val frameSize = w - inset * 2
         drawRoundRect(
-            color = Ink,
+            color = ink,
             topLeft = Offset(inset, inset),
             size = Size(frameSize, frameSize),
             cornerRadius = CornerRadius(frameSize * 0.32f),

@@ -29,7 +29,6 @@ import androidx.core.view.WindowCompat
  */
 private val AccentLive = ProofColors.Live
 private val AccentPending = ProofColors.Pending
-private val AccentTamper = ProofColors.Tamper
 
 private val ChromeBase = ChromeTokens.Base
 private val ChromeRaised = ChromeTokens.Raised
@@ -45,7 +44,14 @@ private val SurfaceInk = Color(0xFF16181A)
 private val SurfaceMuted = Color(0xFF6A6F75)
 private val SurfaceOutline = Color(0xFFD8D5CF)
 
-private val SurfaceLightColors = lightColorScheme(
+/** Edges of controls: the knob of a switch that is off, a text field. Dividers keep the softer outline. */
+private val ControlOnLight = Color(0xFF827F79)
+private val ControlOnDark = Color(0xFF868D94)
+/** The tamper red, darker or lighter so that it reads as text. */
+private val ErrorOnLight = Color(0xFFC93431)
+private val ErrorOnDark = Color(0xFFF0716F)
+
+internal val SurfaceLightColors = lightColorScheme(
     primary = SurfaceInk,
     onPrimary = Color.White,
     primaryContainer = SurfaceCard,
@@ -66,13 +72,17 @@ private val SurfaceLightColors = lightColorScheme(
     surfaceContainerLow = SurfaceCard,
     surfaceContainerHigh = SurfaceCard,
     surfaceContainerHighest = SurfaceDim,
-    outline = SurfaceOutline,
+    // Messages. Left out, Material fills these with its own purple-greys.
+    inverseSurface = SurfaceInk,
+    inverseOnSurface = Color.White,
+    inversePrimary = Color.White,
+    outline = ControlOnLight,
     outlineVariant = SurfaceOutline,
-    error = AccentTamper,
+    error = ErrorOnLight,
     onError = Color.White
 )
 
-private val SurfaceDarkColors = darkColorScheme(
+internal val SurfaceDarkColors = darkColorScheme(
     primary = ChromeInk,
     onPrimary = SurfaceInk,
     primaryContainer = ChromePill,
@@ -95,14 +105,17 @@ private val SurfaceDarkColors = darkColorScheme(
     surfaceContainer = ChromePill,
     surfaceContainerHigh = ChromePill,
     surfaceContainerHighest = ChromeOutline,
-    outline = ChromeOutline,
+    inverseSurface = ChromeOutline,
+    inverseOnSurface = ChromeInk,
+    inversePrimary = ChromeInk,
+    outline = ControlOnDark,
     outlineVariant = ChromeOutline,
-    error = AccentTamper,
-    onError = Color.White
+    error = ErrorOnDark,
+    onError = ChromeBase
 )
 
 /** Camera layer: Capture, Launch, Onboarding, Signature pad. Always this scheme, never the system's. */
-private val ChromeColors = darkColorScheme(
+internal val ChromeColors = darkColorScheme(
     primary = ChromeInk,
     onPrimary = ChromeBase,
     primaryContainer = ChromePill,
@@ -125,10 +138,13 @@ private val ChromeColors = darkColorScheme(
     surfaceContainer = ChromePill,
     surfaceContainerHigh = ChromePill,
     surfaceContainerHighest = ChromeOutline,
-    outline = ChromeOutline,
+    inverseSurface = ChromeOutline,
+    inverseOnSurface = ChromeInk,
+    inversePrimary = ChromeInk,
+    outline = ControlOnDark,
     outlineVariant = ChromeOutline,
-    error = AccentTamper,
-    onError = Color.White
+    error = ErrorOnDark,
+    onError = ChromeBase
 )
 
 /** Top-level theme for Gallery/Settings/Detail/Verify/About. Follows the system. */

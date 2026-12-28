@@ -1,5 +1,6 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.settings
 
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Choices
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,11 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,7 +74,8 @@ fun StampControls(fields: StampFields, onUpdate: ((StampFields) -> StampFields) 
         )
         Hint(
             if (fields.template == StampTemplate.BAR) tr("Every field, in a strip across the photo.")
-            else tr("A small label with coordinates and time only.")
+            else tr("A small label with coordinates and time only."),
+            Modifier.padding(top = 8.dp)
         )
     }
     SettingsCard(tr("Place")) {
@@ -88,7 +85,7 @@ fun StampControls(fields: StampFields, onUpdate: ((StampFields) -> StampFields) 
         }
         SwitchRow(tr("Address"), tr("Street address and Plus Code"), fields.showAddress) { on -> onUpdate { it.copy(showAddress = on) } }
         SwitchRow(tr("Coordinates"), tr("Latitude and longitude"), fields.showCoordinates) { on -> onUpdate { it.copy(showCoordinates = on) } }
-        SwitchRow(tr("Map"), tr("Zooms out by itself where there are no roads"), fields.showMap) { on -> onUpdate { it.copy(showMap = on) } }
+        SwitchRow(tr("Map"), tr("A wider view where there are no roads"), fields.showMap) { on -> onUpdate { it.copy(showMap = on) } }
     }
     SettingsCard(tr("Time")) {
         SwitchRow(tr("Date and time"), null, fields.showTimestamp) { on -> onUpdate { it.copy(showTimestamp = on) } }
@@ -100,7 +97,7 @@ fun StampControls(fields: StampFields, onUpdate: ((StampFields) -> StampFields) 
                     onPick = { order -> onUpdate { it.copy(dateFormat = order) } }
                 )
                 if (fields.dateFormat == StampDateFormat.PHONE) {
-                    Hint(tr("Follows the phone language. Pick DD/MM if the day should come first."), Modifier.padding(horizontal = 12.dp))
+                    Hint(tr("Follows the phone language. Pick DD/MM if the day should come first."), Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                 }
                 SwitchRow(tr("Seconds"), tr("The clock on the camera ticks"), fields.showSeconds) { on -> onUpdate { it.copy(showSeconds = on) } }
                 SwitchRow(tr("Time zone"), null, fields.showGmtOffset) { on -> onUpdate { it.copy(showGmtOffset = on) } }
@@ -110,7 +107,7 @@ fun StampControls(fields: StampFields, onUpdate: ((StampFields) -> StampFields) 
     SettingsCard(tr("Readings")) {
         SwitchRow(
             tr("Direction"),
-            if (hasCompass) tr("Where the camera points, with a cone on the map") else tr("This phone has no compass"),
+            if (hasCompass) tr("Where the camera points") else tr("This phone has no compass"),
             fields.showBearing
         ) { on -> onUpdate { it.copy(showBearing = on) } }
         SwitchRow(tr("GPS accuracy"), null, fields.showAccuracy) { on -> onUpdate { it.copy(showAccuracy = on) } }
@@ -133,26 +130,8 @@ internal fun Loading(modifier: Modifier = Modifier) {
 internal fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(
         text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+        modifier = modifier.padding(horizontal = 4.dp)
     )
-}
-
-/** Two to four choices side by side. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun <T> Choices(options: List<T>, selected: T, modifier: Modifier = Modifier, label: (T) -> String, onPick: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
-        options.forEachIndexed { i, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { if (option != selected) onPick(option) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                // No check icon and up to two lines: a long word must not be cut off at large font sizes.
-                icon = {},
-                label = { Text(label(option), maxLines = 2, textAlign = TextAlign.Center) }
-            )
-        }
-    }
 }
 
 @Composable
@@ -169,6 +148,16 @@ private val SAMPLE_FIX = LocationFix(
 /** The current stamp settings drawn on a sample frame, exactly as the camera would burn them in. */
 @Composable
 internal fun StampPreview(fields: StampFields, height: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier.fillMaxWidth().height(height).background(
+            Brush.verticalGradient(listOf(Color(0xFF8FB3C9), Color(0xFFC9D6CF), Color(0xFF6F7F62), Color(0xFF4A5544)))
+        )
+    ) { SampleStamp(fields, Modifier.fillMaxSize()) }
+}
+
+/** The stamp with the sample place, without a picture behind it. */
+@Composable
+internal fun SampleStamp(fields: StampFields, modifier: Modifier = Modifier) {
     val logo by produceState<android.graphics.Bitmap?>(null, fields.orgLogoUri) {
         value = fields.orgLogoUri?.let { path -> withContext(Dispatchers.IO) { LogoDecoder.decode(path) } }
     }
@@ -188,9 +177,5 @@ internal fun StampPreview(fields: StampFields, height: Dp, modifier: Modifier = 
             weatherChipText = "31°C " + tr("CLEAR")
         )
     }
-    Box(
-        modifier.fillMaxWidth().height(height).background(
-            Brush.verticalGradient(listOf(Color(0xFF8FB3C9), Color(0xFFC9D6CF), Color(0xFF6F7F62), Color(0xFF4A5544)))
-        )
-    ) { StampOverlay(spec, Modifier.fillMaxSize()) }
+    StampOverlay(spec, modifier)
 }

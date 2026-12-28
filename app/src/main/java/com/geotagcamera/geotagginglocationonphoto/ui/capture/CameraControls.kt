@@ -1,5 +1,11 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.capture
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Info
+import com.geotagcamera.geotagginglocationonphoto.ui.common.MainButton
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Choices
+import com.geotagcamera.geotagginglocationonphoto.ui.common.RiseRow
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Rise
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.Crossfade
@@ -30,8 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -146,7 +151,7 @@ internal fun CameraTopBar(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                option.label, color = if (option.selected) Amber else Ink, fontSize = 14.sp,
+                                option.label, color = if (option.selected) Amber else Ink, style = MaterialTheme.typography.labelLarge,
                                 fontWeight = if (option.selected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
@@ -170,7 +175,7 @@ private fun BarButton(icon: ImageVector?, text: String?, description: String, en
         val tint = if (enabled) Ink else Ink.copy(alpha = 0.38f)
         if (icon != null) Icon(icon, contentDescription = description, tint = tint, modifier = contentModifier.pressScale(scale).size(24.dp))
         else Text(
-            text.orEmpty(), color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            text.orEmpty(), color = tint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1,
             modifier = contentModifier.pressScale(scale).semantics { contentDescription = description }
         )
     }
@@ -238,7 +243,7 @@ internal fun ModeRow(modes: List<Int>, selected: Int, label: (Int) -> String, nu
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label(mode), color = color, fontSize = 13.sp, letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        Text(label(mode), color = color, style = MaterialTheme.typography.bodyMedium, letterSpacing = 0.6.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -298,9 +303,9 @@ internal fun ProValues(dials: List<ProDial>, open: Int, onOpen: (Int) -> Unit, m
                     .alpha(if (dial.enabled) 1f else 0.38f),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
             ) {
-                Text(dial.title, color = ChromeTokens.InkMuted, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(dial.title, color = ChromeTokens.InkMuted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    dial.value, color = if (dial.manual) Amber else Ink, fontSize = 13.sp, lineHeight = 17.sp,
+                    dial.value, color = if (dial.manual) Amber else Ink, style = MaterialTheme.typography.bodyMedium,
                     fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
@@ -403,11 +408,11 @@ internal fun ClosingCorners(progress: () -> Float, modifier: Modifier = Modifier
 internal fun FrameMessage(title: String, detail: String, modifier: Modifier = Modifier) {
     Column(modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            title, color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(SOLID_GLASS).padding(horizontal = 18.dp, vertical = 8.dp)
         )
         Text(
-            detail, color = Ink, fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center,
+            detail, color = Ink, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
             modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(SOLID_GLASS).padding(horizontal = 14.dp, vertical = 5.dp)
         )
     }
@@ -424,13 +429,13 @@ internal fun FrameButton(icon: ImageVector, text: String, onClick: () -> Unit, m
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
-        Text(text, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(text, color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
 
 /** Shows that the battery saver works, with the charge. A tap changes the mode. */
 @Composable
-internal fun BatteryChip(icon: ImageVector, percent: Int?, onPick: (BatterySaver) -> Unit, mode: BatterySaver, modifier: Modifier = Modifier) {
+internal fun BatteryChip(icon: ImageVector, percent: Int?, onPick: (BatterySaver) -> Unit, onDetails: () -> Unit, mode: BatterySaver, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
         Row(
@@ -439,24 +444,25 @@ internal fun BatteryChip(icon: ImageVector, percent: Int?, onPick: (BatterySaver
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(icon, contentDescription = tr("Battery saver"), tint = Ink, modifier = Modifier.size(15.dp))
-            if (percent != null) Text("$percent%", color = Ink, fontSize = 12.sp, lineHeight = 16.sp)
+            if (percent != null) Text("$percent%", color = Ink, style = MaterialTheme.typography.bodySmall)
         }
-        DropdownMenu(menu, onDismissRequest = { menu = false }) {
-            BatterySaver.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            when (option) {
-                                BatterySaver.OFF -> tr("Battery saver off")
-                                BatterySaver.AUTO -> tr("Automatic, from 15%")
-                                BatterySaver.ON -> tr("Battery saver on")
-                            }
-                        )
-                    },
-                    leadingIcon = { RadioButton(option == mode, onClick = null) },
-                    onClick = { menu = false; onPick(option) }
-                )
-            }
+        if (menu) Rise(
+            tr("Battery saver"), { menu = false },
+            tr("The camera rests after 30 seconds without a touch. Your photos stay the same: full quality, fresh location, signed.")
+        ) { close ->
+            Choices(
+                BatterySaver.entries, mode, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                label = {
+                    when (it) {
+                        BatterySaver.OFF -> tr("Off")
+                        BatterySaver.AUTO -> tr("Automatic")
+                        BatterySaver.ON -> tr("On")
+                    }
+                },
+                onPick = onPick
+            )
+            RiseRow(Icons.Outlined.Info, tr("See what changes"), trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }) { close(onDetails) }
+            MainButton(tr("Done"), { close {} }, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp))
         }
     }
 }

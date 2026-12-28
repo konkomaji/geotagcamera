@@ -107,6 +107,21 @@ class GeocoderRepository(
             })
         }
 
+    /** Places that match a typed name, from the phone's own address service. Empty when it finds nothing or is not there. */
+    suspend fun search(text: String): List<Address> = withTimeoutOrNull(8_000) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) suspendCancellableCoroutine { cont ->
+                geocoder.getFromLocationName(text, 6, object : Geocoder.GeocodeListener {
+                    override fun onGeocode(addresses: MutableList<Address>) { if (cont.isActive) cont.resume(addresses) }
+                    override fun onError(errorMessage: String?) { if (cont.isActive) cont.resume(emptyList()) }
+                })
+            } else {
+                @Suppress("DEPRECATION")
+                withContext(Dispatchers.IO) { geocoder.getFromLocationName(text, 6).orEmpty() }
+            }
+        }.getOrDefault(emptyList())
+    }.orEmpty().filter { it.hasLatitude() && it.hasLongitude() }
+
     private fun toAddressParts(address: Address): AddressParts {
         val place = listOfNotNull(
             address.locality ?: address.subLocality,

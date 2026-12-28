@@ -55,13 +55,13 @@ import com.geotagcamera.geotagginglocationonphoto.ui.common.thumbnailKey
  * or previous photo, tap a photo to see it full screen.
  */
 @Composable
-fun PhotoPager(photos: List<PhotoEntity>, startId: Long, onBack: () -> Unit, onDeleted: () -> Unit, onVerify: (String) -> Unit) {
+fun PhotoPager(photos: List<PhotoEntity>, startId: Long, onBack: () -> Unit, onDeleted: () -> Unit) {
     val pager = rememberPagerState(initialPage = photos.indexOfFirst { it.id == startId }.coerceAtLeast(0)) { photos.size }
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     HorizontalPager(pager, key = { photos[it].id }) { page ->
         val id = photos[page].id
         PhotoDetailScreen(
-            photoId = id, onBack = onBack, onDeleted = onDeleted, onVerify = onVerify, onFullScreen = { fullScreen = true },
+            photoId = id, onBack = onBack, onDeleted = onDeleted, onFullScreen = { fullScreen = true },
             viewModel = viewModel(key = "photo_$id")
         )
     }

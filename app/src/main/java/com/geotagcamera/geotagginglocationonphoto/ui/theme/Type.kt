@@ -5,6 +5,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 import com.geotagcamera.geotagginglocationonphoto.R
 
@@ -33,83 +35,121 @@ val RobotoMono = FontFamily(
     Font(R.font.roboto_mono_bold, FontWeight.Bold)
 )
 
+/** The letters stand in the middle of their line, so the gap above and below a text is equal. */
+private val EvenLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
+/**
+ * Every line height is a multiple of 4. Take a whole style, never only a size: a size alone
+ * keeps the line height of the text around it. Titles and sentences break by Android's own rules.
+ */
 val GeoTagCameraTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Light,
         fontSize = 32.sp,
-        lineHeight = 36.8.sp,
-        letterSpacing = (-0.02).em(32)
+        lineHeight = 40.sp,
+        letterSpacing = (-0.02).em(32),
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Heading
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = Poppins,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.015).em(28),
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Heading
     ),
     headlineSmall = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Normal,
         fontSize = 24.sp,
-        lineHeight = 29.sp,
-        letterSpacing = (-0.015).em(24)
+        lineHeight = 32.sp,
+        letterSpacing = (-0.015).em(24),
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Heading
     ),
     titleLarge = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Medium,
         fontSize = 22.sp,
-        lineHeight = 26.4.sp,
-        letterSpacing = (-0.01).em(22)
+        lineHeight = 28.sp,
+        letterSpacing = (-0.01).em(22),
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Heading
     ),
     titleMedium = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Medium,
         fontSize = 17.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.sp
+        lineHeight = 24.sp,
+        letterSpacing = 0.sp,
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Heading
     ),
     titleSmall = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.sp
+        letterSpacing = 0.sp,
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Heading
     ),
     bodyLarge = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 21.75.sp,
-        letterSpacing = 0.sp
+        lineHeight = 24.sp,
+        letterSpacing = 0.sp,
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Paragraph
     ),
     bodyMedium = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
-        lineHeight = 18.5.sp,
-        letterSpacing = 0.sp
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp,
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Paragraph
     ),
     bodySmall = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
-        lineHeight = 17.sp,
-        letterSpacing = 0.sp
+        lineHeight = 16.sp,
+        letterSpacing = 0.sp,
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Paragraph
     ),
     labelLarge = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.sp
+        letterSpacing = 0.sp,
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Heading
     ),
     labelMedium = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.sp
+        letterSpacing = 0.sp,
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Heading
     ),
     labelSmall = TextStyle(
         fontFamily = Poppins,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.2.sp
+        lineHeight = 16.sp,
+        letterSpacing = 0.2.sp,
+        lineHeightStyle = EvenLines,
+        lineBreak = LineBreak.Heading
     )
 )
 
@@ -119,7 +159,7 @@ val MonoDataStyle = TextStyle(
     fontFamily = RobotoMono,
     fontWeight = FontWeight.Medium,
     fontSize = 13.sp,
-    lineHeight = 18.2.sp,
+    lineHeight = 20.sp,
     letterSpacing = 0.sp,
     fontFeatureSettings = "tnum"
 )

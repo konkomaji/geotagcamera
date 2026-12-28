@@ -1,8 +1,26 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.onboarding
 
+import com.geotagcamera.geotagginglocationonphoto.ui.common.MainButton
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.LocationOn
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.remember
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import com.geotagcamera.geotagginglocationonphoto.ui.common.LocalPowerSaving
+import com.geotagcamera.geotagginglocationonphoto.ui.settings.SampleStamp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -20,10 +38,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -31,10 +49,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Engineering
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -54,20 +68,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.geotagcamera.geotagginglocationonphoto.profile.UserProfile
+import com.geotagcamera.geotagginglocationonphoto.stamp.StampFields
 import com.geotagcamera.geotagginglocationonphoto.stamp.StampPreferences
 import com.geotagcamera.geotagginglocationonphoto.ui.permissions.CAPTURE_PERMISSIONS
-import com.geotagcamera.geotagginglocationonphoto.ui.theme.ChromeTokens
-import com.geotagcamera.geotagginglocationonphoto.ui.theme.GeoTagChromeTheme
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.Motion
-import com.geotagcamera.geotagginglocationonphoto.ui.theme.Radii
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
 /**
- * First run, two steps. 1: who is this for (Field or Professional), which
- * sets sensible defaults and how much Settings shows. 2: what each
+ * First run, three steps. 1: what the app does, in one drawing. 2: who is this
+ * for (Field or Professional), which sets sensible defaults. 3: what each
  * permission is for, in plain words, before the OS dialog. Whatever the user
  * grants, onboarding completes and Capture handles denial itself, so this
  * never traps anyone.
@@ -93,27 +104,24 @@ fun PermissionPrimerScreen(onContinue: () -> Unit) {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { finish() }
 
-    BackHandler(enabled = step == 1) { step = 0 }
+    BackHandler(enabled = step > 0) { step-- }
 
-    GeoTagChromeTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = { fadeIn(tween(Motion.STANDARD)) togetherWith fadeOut(tween(Motion.QUICK)) },
-                label = "onboardingStep"
-            ) { current ->
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = { fadeIn(tween(Motion.STANDARD)) togetherWith fadeOut(tween(Motion.QUICK)) },
+            label = "onboardingStep"
+        ) { current ->
+            if (current == 0) WelcomeStep(onNext = { step = 1 })
+            else BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), Alignment.TopCenter) {
+                // At least as high as the page, so the button stands at the bottom, near the thumb.
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = Spacing.XL, vertical = Spacing.XXL),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    Modifier.verticalScroll(rememberScrollState()).widthIn(max = 560.dp).fillMaxWidth().heightIn(min = maxHeight)
+                        .padding(start = Spacing.XL, end = Spacing.XL, top = Spacing.XXL, bottom = Spacing.L),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(Modifier.widthIn(max = 560.dp)) {
-                        if (current == 0) ProfileStep(profile, onSelect = { profile = it }, onNext = { step = 1 })
-                        else PermissionStep(onContinue = { launcher.launch(CAPTURE_PERMISSIONS) })
-                    }
+                    if (current == 1) ProfileStep(profile, onSelect = { profile = it }, onNext = { step = 2 })
+                    else PermissionStep(onContinue = { launcher.launch(CAPTURE_PERMISSIONS) })
                 }
             }
         }
@@ -121,98 +129,119 @@ fun PermissionPrimerScreen(onContinue: () -> Unit) {
 }
 
 @Composable
-private fun ProfileStep(selected: UserProfile, onSelect: (UserProfile) -> Unit, onNext: () -> Unit) {
-    Text(tr("What are your photos for?"), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(6.dp))
-    Text(tr("This only sets defaults. You can change it any time in Settings."), color = Muted, fontSize = 13.sp)
-    Spacer(Modifier.height(Spacing.XL))
-    UserProfile.entries.forEach { profile ->
-        ProfileOption(
-            profile = profile,
-            icon = if (profile == UserProfile.FIELD) Icons.Outlined.School else Icons.Outlined.Engineering,
-            selected = profile == selected,
-            onClick = { onSelect(profile) }
-        )
-        Spacer(Modifier.height(Spacing.M))
+private fun WelcomeStep(onNext: () -> Unit) {
+    val paper = MaterialTheme.colorScheme.background
+    var shot by rememberSaveable { mutableStateOf(false) }
+    val printed by animateFloatAsState(if (shot) 1f else 0f, tween(320, easing = Motion.EaseOut), label = "stampPrints")
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val art: @Composable (Modifier) -> Unit = { m ->
+            Box(m.aspectRatio(360f / 470f)) {
+                WelcomeArt(Ink, paper, LocalPowerSaving.current, onShot = { shot = true }, modifier = Modifier.fillMaxSize().drawWithContent {
+                    drawContent()
+                    // The land runs out into the page.
+                    drawRect(Brush.verticalGradient(0.78f to paper.copy(alpha = 0f), 0.98f to paper))
+                })
+                // Exactly the drawing's viewfinder, so the stamp lies in it as on a real photo.
+                SampleStamp(
+                    remember { StampFields() },
+                    Modifier.fillMaxWidth(312 / 360f).fillMaxHeight(344 / 470f).align(BiasAlignment(0f, -0.08f)).padding(8.dp)
+                        .graphicsLayer { alpha = printed; translationY = (1 - printed) * 8.dp.toPx() }
+                )
+            }
+        }
+        val words: @Composable () -> Unit = {
+            Column(Modifier.widthIn(max = 560.dp).padding(horizontal = Spacing.XL, vertical = Spacing.L)) {
+                Text(tr("Photos that say where and when."), color = Ink, style = MaterialTheme.typography.headlineMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(tr("Place, address and time, printed on every photo. Works with no signal."), color = Muted, style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(Spacing.L))
+                MainButton(tr("Start"), onNext)
+                Spacer(Modifier.height(Spacing.S))
+                Text(tr("Free and open source. No ads. No account."), color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
+        }
+        if (maxWidth > maxHeight) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).fillMaxHeight(), Alignment.Center) { art(Modifier.fillMaxHeight()) }
+            Box(Modifier.weight(1f).verticalScroll(rememberScrollState()), Alignment.Center) { words() }
+        } else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // The words get the room they need, also with large letters; the drawing takes the rest.
+            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) { art(Modifier.fillMaxSize()) }
+            words()
+        }
     }
-    Spacer(Modifier.height(Spacing.L))
-    Button(onClick = onNext, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(tr("Continue")) }
 }
 
 @Composable
-private fun ProfileOption(profile: UserProfile, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Radii.M)
-    Column(
+private fun ProfileStep(selected: UserProfile, onSelect: (UserProfile) -> Unit, onNext: () -> Unit) {
+    Column(Modifier.padding(bottom = Spacing.XL)) {
+        Heading(tr("What are your photos for?"), tr("This sets up the stamp. You can change it later in Settings."))
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.M)) {
+            UserProfile.entries.forEach { profile -> ProfileOption(profile, profile == selected) { onSelect(profile) } }
+        }
+    }
+    MainButton(tr("Continue"), onNext)
+}
+
+@Composable
+private fun Heading(title: String, text: String?) {
+    Text(title, color = Ink, style = MaterialTheme.typography.headlineMedium)
+    if (text != null) {
+        Spacer(Modifier.height(Spacing.M))
+        Text(text, color = Muted, style = MaterialTheme.typography.bodyLarge)
+    }
+    Spacer(Modifier.height(Spacing.XL))
+}
+
+@Composable
+private fun ProfileOption(profile: UserProfile, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .border(BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Ink else ChromeTokens.Outline), shape)
+            .border(BorderStroke(1.5.dp, if (selected) Ink else MaterialTheme.colorScheme.outlineVariant), shape)
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(Spacing.L)
+            .padding(Spacing.L),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.L)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(Spacing.M))
-            Text(tr(profile.title), color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            RadioButton(selected = selected, onClick = null)
+        Column(Modifier.weight(1f)) {
+            Text(tr(profile.title), color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(Spacing.XS))
+            Text(tr(profile.summary), color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
-        Spacer(Modifier.height(Spacing.XS))
-        Text(tr(profile.summary), color = Muted, fontSize = 13.sp)
-        Spacer(Modifier.height(Spacing.S))
-        profile.details.forEach { line ->
-            Row(Modifier.padding(top = Spacing.XXS)) {
-                Icon(Icons.Outlined.Check, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp).padding(top = 2.dp))
-                Spacer(Modifier.width(Spacing.S))
-                Text(line, color = Ink, fontSize = 12.5.sp)
-            }
-        }
+        RadioButton(selected = selected, onClick = null)
     }
 }
 
 @Composable
 private fun PermissionStep(onContinue: () -> Unit) {
-    Text(tr("Two permissions. One reason each."), color = Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(6.dp))
-    Text(tr("Android asks you next. The app uses both only while it is open."), color = Muted, fontSize = 13.sp)
-    Spacer(Modifier.height(Spacing.XL))
-
-    PermissionRow(tr("Camera"), tr("To take the photo. Nothing else."))
-    PermissionRow(
-        tr("Location"),
-        tr("To stamp where the photo was taken. Only while the camera is open, never in the background. Precise or approximate both work.")
-    )
-    PermissionRow(
-        tr("Internet, no permission needed"),
-        tr("For the small map on the stamp (OpenStreetMap, drawn on your phone and kept for offline use), the optional weather, and your phone's own address lookup. Taking, stamping and signing photos works offline.")
-    )
-
-    Spacer(Modifier.height(20.dp))
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(tr("No ads. No account. No paywall."), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Column(Modifier.padding(bottom = Spacing.XL)) {
+        Heading(tr("Two permissions. One reason each."), null)
+        PermissionRow(Icons.Outlined.PhotoCamera, tr("Camera"), tr("To take your photos."))
+        HorizontalDivider()
+        PermissionRow(Icons.Outlined.LocationOn, tr("Location"), tr("To print the place on them. Only while the app is open."))
+        HorizontalDivider()
+        Spacer(Modifier.height(Spacing.L))
         Text(
-            // The Play build has consent-gated usage statistics; never claim "no analytics" there.
-            if (com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable)
-                tr("No ad SDK. Optional, anonymous usage statistics only if you agree. Your photos never leave the device unless you share them.")
-            else tr("No analytics, no ad SDK. Your photos never leave the device unless you share them."),
-            color = Muted, fontSize = 12.sp
+            tr("Your photos stay on this phone until you share them. The app goes online only for the map, the address and the extras you choose.") +
+                // The Play build has consent-gated usage statistics; never hide that there.
+                if (com.geotagcamera.geotagginglocationonphoto.analytics.Analytics.isAvailable) " " + tr("Usage statistics are off until you agree.") else "",
+            color = Muted, style = MaterialTheme.typography.bodyMedium
         )
     }
-
-    Spacer(Modifier.height(28.dp))
-    Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(tr("Continue")) }
+    MainButton(tr("Allow camera and location"), onContinue)
 }
 
 @Composable
-private fun PermissionRow(title: String, body: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-        Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(3.dp))
-        Text(body, color = Muted, fontSize = 12.5.sp)
+private fun PermissionRow(icon: ImageVector, title: String, body: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.L), horizontalArrangement = Arrangement.spacedBy(Spacing.L)) {
+        Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
+        Column {
+            Text(title, color = Ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(body, color = Muted, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
-private val Ink = ChromeTokens.Ink
-private val Muted = ChromeTokens.Muted
+private val Ink: Color @Composable get() = MaterialTheme.colorScheme.onBackground
+private val Muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant

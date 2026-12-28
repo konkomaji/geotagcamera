@@ -8,24 +8,14 @@ import com.geotagcamera.geotagginglocationonphoto.stamp.StampFields
  * changes defaults and how much Settings shows, never the look or the proof.
  * Anything Professional has can still be switched on from Field's settings.
  */
-enum class UserProfile(val title: String, val summary: String, val details: List<String>) {
+enum class UserProfile(val title: String, val summary: String) {
     FIELD(
         title = trKey("Field"),
-        summary = trKey("Students, NGO and field staff. Quick, simple, light on the phone."),
-        details = listOf(
-            trKey("Point and shoot: place, address, time and direction on every photo"),
-            trKey("Fewer settings to think about"),
-            trKey("Signing happens quietly in the background")
-        )
+        summary = trKey("Daily work, classes and travel. Place, address and time on every photo.")
     ),
     PROFESSIONAL(
         title = trKey("Professional"),
-        summary = trKey("Surveyors, inspectors, engineers. Every detail, signed and reportable."),
-        details = listOf(
-            trKey("Altitude, accuracy and bearing on the stamp"),
-            trKey("Field worker signature before each photo is saved"),
-            trKey("All stamp and capture settings visible")
-        )
+        summary = trKey("Surveys and inspections. Adds altitude and direction, and asks for a signature.")
     );
 
     /** The stamp defaults this profile starts from. Applied once, when the profile is chosen. */

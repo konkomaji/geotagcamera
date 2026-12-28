@@ -1,27 +1,27 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.capture
 
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Grab
+import com.geotagcamera.geotagginglocationonphoto.ui.common.SheetShape
+import com.geotagcamera.geotagginglocationonphoto.ui.common.PopupButtons
+import com.geotagcamera.geotagginglocationonphoto.ui.common.PopupTitle
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -36,18 +36,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.ChromeTokens
 import com.geotagcamera.geotagginglocationonphoto.ui.theme.Radii
 
 /**
  * Field-worker sign-off as a bottom sheet over the dimmed-but-visible
  * viewfinder (design system section 03/06), not a modal that hides the frame.
- * Split is 2:1 — "Attach & save" is the primary, twice the width of "Discard"
- * — and the "Stored on this device only" line answers the obvious privacy
+ * The "Stored on this device only" line answers the obvious privacy
  * question inline. The drawing/gesture logic ([SignaturePadState]) is unchanged.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,20 +62,13 @@ fun SignatureCaptureDialog(
         confirmValueChange = { target -> target != SheetValue.Hidden }
     )
 
-    ModalBottomSheet(onDismissRequest = onDiscard, sheetState = sheetState) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(
-                tr("Field worker signature"),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                tr("A signature is required before this photo is saved."),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(14.dp))
+    ModalBottomSheet(
+        onDismissRequest = onDiscard, sheetState = sheetState, shape = SheetShape,
+        containerColor = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, dragHandle = { Grab() }
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            PopupTitle(tr("Sign for this photo"), tr("Your signature is printed on the photo."))
+            Spacer(Modifier.height(16.dp))
 
             Box(
                 modifier = Modifier
@@ -117,22 +107,12 @@ fun SignatureCaptureDialog(
             Text(
                 tr("Stored on this device only."),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.5.sp
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(16.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = onDiscard,
-                    modifier = Modifier.weight(1f).height(52.dp)
-                ) { Text(tr("Discard")) }
-                Button(
-                    onClick = { padState.renderToBitmap(canvasSize.width, canvasSize.height)?.let(onConfirm) },
-                    enabled = !padState.isEmpty,
-                    modifier = Modifier.weight(2f).height(52.dp)
-                ) { Text(tr("Attach & save")) }
-            }
+            PopupButtons(
+                tr("Discard photo"), onDiscard,
+                tr("Save photo"), { padState.renderToBitmap(canvasSize.width, canvasSize.height)?.let(onConfirm) }, mainEnabled = !padState.isEmpty
+            )
         }
     }
 }

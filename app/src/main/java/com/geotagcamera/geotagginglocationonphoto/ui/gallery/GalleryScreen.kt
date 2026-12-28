@@ -1,5 +1,20 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.gallery
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.outlined.Settings
+import com.geotagcamera.geotagginglocationonphoto.ui.common.RiseRow
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Rise
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Ask
+import com.geotagcamera.geotagginglocationonphoto.ui.common.MainButton
+import com.geotagcamera.geotagginglocationonphoto.ui.common.EmptyPage
+import com.geotagcamera.geotagginglocationonphoto.ui.launch.BrandMark
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Search
 import com.geotagcamera.geotagginglocationonphoto.ui.common.thumbnailRequest
@@ -9,18 +24,11 @@ import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.AppErrors
 import com.geotagcamera.geotagginglocationonphoto.i18n.trn
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import kotlinx.coroutines.flow.first
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
@@ -45,7 +53,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -66,13 +73,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -115,6 +119,7 @@ fun GalleryScreen(
     /** Back to the camera, which is home. */
     onBack: () -> Unit = {},
     onOpenMap: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     viewModel: GalleryViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -170,6 +175,9 @@ fun GalleryScreen(
     BackHandler(enabled = searchOpen && !selecting) { searchOpen = false; viewModel.setSearch("") }
     BackHandler(enabled = selecting) { selected = emptySet() }
 
+    // Export and report act on the selection if there is one, else on what the filter shows.
+    val scope = photos.orEmpty().let { list -> if (selecting) list.filter { it.id in selected } else list }
+
     AppScaffold(
         snackbarHostState = snackbar,
         title = if (selecting) trn(selected.size, "{0} selected", "{0} selected") else tr("Gallery"),
@@ -177,23 +185,7 @@ fun GalleryScreen(
         backIcon = if (selecting) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
         backDescription = if (selecting) tr("Clear selection") else tr("Back"),
         actions = {
-            // Export and report act on the selection if there is one, else on what the filter shows.
-            val scope = photos.orEmpty().let { list -> if (selecting) list.filter { it.id in selected } else list }
-            if (selecting) {
-                IconButton(onClick = { moveDialog = true }) {
-                    Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = tr("Move to project"))
-                }
-                IconButton(onClick = { selected = photos.orEmpty().map { it.id }.toSet() }) {
-                    Icon(Icons.Outlined.SelectAll, contentDescription = tr("Select all"))
-                }
-                IconButton(onClick = {
-                    val uris = photos.orEmpty().filter { it.id in selected }.map { it.filePath }
-                    if (uris.isNotEmpty()) shareMultiple(context, uris)
-                }) { Icon(Icons.Outlined.Share, contentDescription = tr("Share")) }
-                IconButton(onClick = { confirmDelete = true }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = tr("Delete"))
-                }
-            }
+            if (selecting) TextButton(onClick = { selected = photos.orEmpty().map { it.id }.toSet() }) { Text(tr("All"), color = MaterialTheme.colorScheme.onBackground) }
             if (!selecting && hasPhotos == true) {
                 IconButton(onClick = { if (searchOpen) viewModel.setSearch(""); searchOpen = !searchOpen }) {
                     Icon(Icons.Outlined.Search, contentDescription = if (searchOpen) tr("Close search") else tr("Search photos"))
@@ -201,37 +193,20 @@ fun GalleryScreen(
                 IconButton(onClick = onOpenMap) { Icon(Icons.Outlined.Map, contentDescription = tr("Photo map")) }
             }
             if (hasPhotos != null) {
-                Box {
-                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = tr("More")) }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(tr("Export locations")) },
-                            leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
-                            enabled = scope.isNotEmpty(),
-                            onClick = { menuOpen = false; pickFormat = true }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(tr("PDF report")) },
-                            leadingIcon = { Icon(Icons.Outlined.PictureAsPdf, contentDescription = null) },
-                            enabled = scope.isNotEmpty(),
-                            onClick = { menuOpen = false; viewModel.buildReport(scope, viewModel.scopeTitle(), orgLabel) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(tr("Import photos")) },
-                            leadingIcon = { Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null) },
-                            onClick = { menuOpen = false; importAccess.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(tr("Verify a photo")) },
-                            leadingIcon = { Icon(Icons.Outlined.VerifiedUser, contentDescription = null) },
-                            onClick = { menuOpen = false; pickToVerify() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(tr("Manage projects")) },
-                            leadingIcon = { Icon(Icons.Outlined.Folder, contentDescription = null) },
-                            onClick = { menuOpen = false; manageProjects = true }
-                        )
+                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = tr("More")) }
+            }
+        },
+        bottomBar = {
+            if (selecting) Column(Modifier.background(MaterialTheme.colorScheme.background)) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    SelectionAction(Icons.Outlined.Share, tr("Share"), Modifier.weight(1f)) {
+                        val uris = photos.orEmpty().filter { it.id in selected }.map { it.filePath }
+                        if (uris.isNotEmpty()) shareMultiple(context, uris)
                     }
+                    SelectionAction(Icons.Outlined.Folder, tr("Move"), Modifier.weight(1f)) { moveDialog = true }
+                    SelectionAction(Icons.Outlined.PictureAsPdf, tr("Report"), Modifier.weight(1f)) { viewModel.buildReport(scope, viewModel.scopeTitle(), orgLabel) }
+                    SelectionAction(Icons.Outlined.Delete, tr("Delete"), Modifier.weight(1f)) { confirmDelete = true }
                 }
             }
         },
@@ -289,8 +264,21 @@ fun GalleryScreen(
         }
     }
 
+    if (menuOpen) Rise(if (selecting) trn(selected.size, "{0} selected", "{0} selected") else tr("Gallery"), { menuOpen = false }) { close ->
+        if (!selecting) RiseRow(Icons.Outlined.PictureAsPdf, tr("Make a PDF report"), enabled = scope.isNotEmpty()) {
+            close { viewModel.buildReport(scope, viewModel.scopeTitle(), orgLabel) }
+        }
+        RiseRow(Icons.Outlined.Map, tr("Export locations"), tr("CSV, KML or GeoJSON"), enabled = scope.isNotEmpty()) { close { pickFormat = true } }
+        if (!selecting) {
+            RiseRow(Icons.Outlined.AddPhotoAlternate, tr("Import photos"), tr("From this or another camera app")) {
+                close { importAccess.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) }
+            }
+            RiseRow(Icons.Outlined.Folder, tr("Projects")) { close { manageProjects = true } }
+            RiseRow(Icons.Outlined.VerifiedUser, tr("Verify a photo")) { close { pickToVerify() } }
+            RiseRow(Icons.Outlined.Settings, tr("Settings")) { close(onOpenSettings) }
+        }
+    }
     if (pickFormat) {
-        val scope = photos.orEmpty().let { list -> if (selecting) list.filter { it.id in selected } else list }
         ExportFormatDialog(
             count = scope.size,
             onPick = { format -> pickFormat = false; viewModel.exportLocations(format, scope, viewModel.scopeTitle()) },
@@ -312,20 +300,16 @@ fun GalleryScreen(
             onRename = viewModel::renameProject,
             onArchive = viewModel::setArchived,
             onDelete = viewModel::deleteProject,
+            onCreate = { name -> viewModel.createProjectAndMove(name, emptyList()) },
             onDismiss = { manageProjects = false }
         )
     }
     val foreign by viewModel.foreignPhotos.collectAsStateWithLifecycle()
-    if (foreign.isNotEmpty()) {
-        AlertDialog(
-            onDismissRequest = viewModel::skipForeignPhotos,
-            icon = { Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null) },
-            title = { Text(trn(foreign.size, "Stamp {0} photo from another camera app?", "Stamp {0} photos from other camera apps?")) },
-            text = { Text(tr("The app makes a stamped copy with the location and date saved in the photo. Your original stays as it is. The stamp says where the copy was imported from and that it is not verified, because this app did not take the photo.")) },
-            confirmButton = { TextButton(onClick = viewModel::stampForeignPhotos) { Text(tr("Make stamped copies")) } },
-            dismissButton = { TextButton(onClick = viewModel::skipForeignPhotos) { Text(tr("Skip")) } }
-        )
-    }
+    if (foreign.isNotEmpty()) Ask(
+        trn(foreign.size, "Add a stamp to {0} photo?", "Add a stamp to {0} photos?"),
+        tr("The app did not take these photos. You get stamped copies with the place and date saved in each photo, marked “not verified”. The originals stay as they are."),
+        viewModel::skipForeignPhotos, tr("Skip"), main = tr("Make copies"), onMain = viewModel::stampForeignPhotos
+    )
     ExportProgressDialog(
         state = exportState,
         onShare = { ready ->
@@ -337,20 +321,29 @@ fun GalleryScreen(
 
     if (confirmDelete) {
         val count = selected.size
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-            title = { Text(if (count == 1) tr("Delete this photo?") else trn(count, "Delete {0} photo?", "Delete {0} photos?")) },
-            text = { Text(tr("They will be removed from this device's gallery as well. This can't be undone. Imported photos only leave this list; their files stay.")) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.delete(photos.orEmpty().filter { it.id in selected })
-                    selected = emptySet()
-                    confirmDelete = false
-                }) { Text(if (count == 1) tr("Delete photo") else tr("Delete photos"), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Keep")) } }
+        Ask(
+            if (count == 1) tr("Delete this photo?") else trn(count, "Delete {0} photo?", "Delete {0} photos?"),
+            if (count == 1) tr("It also leaves your phone gallery. You cannot undo this. An imported photo only leaves this list; its file stays.")
+            else tr("They also leave your phone gallery. You cannot undo this. Imported photos only leave this list; their files stay."),
+            { confirmDelete = false }, tr("Keep"), main = tr("Delete"), danger = true,
+            onMain = {
+                viewModel.delete(photos.orEmpty().filter { it.id in selected })
+                selected = emptySet()
+                confirmDelete = false
+            }
         )
+    }
+}
+
+/** One action of the bar below a selection: the picture and its word. */
+@Composable
+private fun SelectionAction(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(vertical = 8.dp, horizontal = 4.dp),
+        Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally
+    ) {
+        Icon(icon, contentDescription = null)
+        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
     }
 }
 
@@ -405,8 +398,8 @@ private fun GalleryContent(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     // Landscape: keep tiles clear of the camera cutout and the side navigation bar.
-                    start = padding.calculateStartPadding(layoutDirection) + 12.dp,
-                    end = padding.calculateEndPadding(layoutDirection) + 12.dp,
+                    start = padding.calculateStartPadding(layoutDirection) + 16.dp,
+                    end = padding.calculateEndPadding(layoutDirection) + 16.dp,
                     bottom = padding.calculateBottomPadding() + 88.dp
                 ),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -418,7 +411,7 @@ private fun GalleryContent(
                             dayLabel(day),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp)
+                            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
                         )
                     }
                     items(dayPhotos, key = { it.id }) { photo ->
@@ -443,37 +436,14 @@ private fun GalleryContent(
 
 @Composable
 private fun EmptyGallery(modifier: Modifier, onOpenCamera: () -> Unit, onVerify: () -> Unit) {
-    Box(modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.widthIn(max = 360.dp).verticalScroll(rememberScrollState())
-        ) {
-            Icon(
-                Icons.Outlined.PhotoLibrary,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(56.dp)
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(tr("Your first photo goes here."), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                tr("Photos you take appear here with their location stamp and proof."),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(24.dp))
-            androidx.compose.material3.Button(
-                onClick = onOpenCamera,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
-            ) { Text(tr("Take a photo")) }
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = onVerify,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
-            ) { Text(tr("Verify a photo you received")) }
-        }
+    val ink = MaterialTheme.colorScheme.onBackground
+    EmptyPage(
+        tr("Your first photo goes here."), tr("Take one now. It will carry its place and time."), modifier,
+        // The mark's own margin is taken back, so its frame stands on the text's left edge.
+        picture = { Box(Modifier.offset(x = (-23).dp)) { BrandMark(1f, ink) } }
+    ) {
+        MainButton(tr("Open camera"), onOpenCamera)
+        MainButton(tr("Verify a photo you received"), onVerify, quiet = true)
     }
 }
 
@@ -518,7 +488,7 @@ private fun PhotoTile(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(6.dp)
+                    .padding(8.dp)
                     .size(22.dp)
                     .clip(CircleShape)
                     .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.25f))
@@ -547,7 +517,7 @@ private fun androidx.compose.foundation.layout.BoxScope.StatusBadge(
     Box(
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(5.dp)
+            .padding(4.dp)
             .size(20.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.92f)),

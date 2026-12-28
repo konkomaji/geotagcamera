@@ -49,7 +49,7 @@ object ChromeTokens {
 object ProofColors {
     val Verified = Color(0xFF56CB98)
     /** Same hue, darker, for 4.5:1 contrast on light surfaces. */
-    val VerifiedOnLight = Color(0xFF2FA878)
+    val VerifiedOnLight = Color(0xFF1B7F57)
     val Live = Color(0xFF6DB6FF)
     val Pending = Color(0xFFE5A24B)
     val Tamper = Color(0xFFE24947)

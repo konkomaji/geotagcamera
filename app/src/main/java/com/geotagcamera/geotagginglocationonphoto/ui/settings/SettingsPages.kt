@@ -1,5 +1,18 @@
 package com.geotagcamera.geotagginglocationonphoto.ui.settings
 
+import com.geotagcamera.geotagginglocationonphoto.ui.common.Choices
+import com.geotagcamera.geotagginglocationonphoto.ui.common.KeyValue
+import com.geotagcamera.geotagginglocationonphoto.ui.common.MainButton
+import com.geotagcamera.geotagginglocationonphoto.ui.common.rowLine
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.Refresh
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -19,10 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatterySaver
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.LocalCafe
@@ -67,7 +78,6 @@ import com.geotagcamera.geotagginglocationonphoto.data.BatterySaver
 import com.geotagcamera.geotagginglocationonphoto.i18n.Lang
 import com.geotagcamera.geotagginglocationonphoto.i18n.LangStore
 import com.geotagcamera.geotagginglocationonphoto.i18n.tr
-import com.geotagcamera.geotagginglocationonphoto.i18n.trn
 import com.geotagcamera.geotagginglocationonphoto.profile.UserProfile
 import com.geotagcamera.geotagginglocationonphoto.support.ReportThreads
 import com.geotagcamera.geotagginglocationonphoto.ui.common.AppScaffold
@@ -123,7 +133,7 @@ fun ProfileScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel()
             Page(PaddingValues(0.dp)) {
                 SettingsCard(tr("Set up for")) {
                     Choices(UserProfile.entries, profile, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), label = { tr(it.title) }, onPick = switchTo)
-                    Hint(tr(profile.summary) + " " + tr("Switching applies its recommended stamp fields."), Modifier.padding(horizontal = 12.dp))
+                    Hint(tr(profile.summary) + " " + tr("Switching applies its recommended stamp fields."), Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                 }
                 SettingsCard(tr("On every photo")) {
                     // Local text state: the field never waits on a DataStore round trip,
@@ -133,7 +143,7 @@ fun ProfileScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel()
                         value = name,
                         onValueChange = { value -> name = value; viewModel.update { it.copy(orgLabel = value) } },
                         label = { Text(tr("Name or organisation")) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         singleLine = true
                     )
                     if (name.isNotBlank()) SwitchRow(tr("Show the name"), null, fields.showOrgLabelToggle) { on -> viewModel.update { it.copy(showOrgLabelToggle = on) } }
@@ -143,7 +153,7 @@ fun ProfileScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel()
                         onValueChange = { value -> text = value.take(120); viewModel.update { it.copy(customText = value.take(120)) } },
                         label = { Text(tr("Fixed text (optional)")) },
                         supportingText = { Text(tr("For example a contract number. A note for one photo is set on the camera.")) },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         singleLine = true
                     )
                     if (text.isNotBlank()) SwitchRow(tr("Show the text"), null, fields.showCustomText) { on -> viewModel.update { it.copy(showCustomText = on) } }
@@ -196,18 +206,17 @@ fun CameraSavingScreen(onBack: () -> Unit, onOpenBattery: () -> Unit, viewModel:
             SettingsCard { NavRow(Icons.Outlined.BatterySaver, tr("Battery saver"), saverHint(saver), onClick = onOpenBattery) }
             SettingsCard(tr("When you take a photo")) {
                 SwitchRow(tr("Ask for a signature"), tr("Before each photo is saved"), fields.requireSignature) { on -> viewModel.update { it.copy(requireSignature = on) } }
-                SwitchRow(tr("Return to camera"), tr("4 seconds after each photo"), autoDismiss, viewModel::setAutoDismissReview)
-                SwitchRow(tr("Best quality"), tr("The shutter takes a moment longer"), bestQuality, viewModel::setBestQuality)
-                SwitchRow(tr("Low-light boost"), tr("On phones that support it, with the flash off"), lowLight, viewModel::setLowLightBoost)
+                SwitchRow(tr("Return to camera"), tr("4 seconds after each photo"), autoDismiss, onChange = viewModel::setAutoDismissReview)
+                SwitchRow(tr("Best quality"), tr("The shutter takes a moment longer"), bestQuality, onChange = viewModel::setBestQuality)
+                SwitchRow(tr("Low-light boost"), tr("On phones that support it, with the flash off"), lowLight, onChange = viewModel::setLowLightBoost)
             }
             SettingsCard(tr("What is saved")) {
-                SwitchRow(tr("Also save without the stamp"), tr("A second file. Location and time stay inside it"), cleanCopy, viewModel::setCleanCopy)
-                RowDivider()
+                SwitchRow(tr("Also save without the stamp"), tr("A second file. It keeps place and time"), cleanCopy, onChange = viewModel::setCleanCopy)
                 NavRow(
                     Icons.Outlined.Folder, tr("Copy to a folder"),
                     copyFolder?.let { folderLabel(it) } ?: tr("Off. For example a folder on your SD card")
                 ) { if (!pickFolder.tryLaunch(null)) tellNoPicker(context) }
-                if (copyFolder != null) TextButton(onClick = { viewModel.setCopyFolder(null) }, modifier = Modifier.padding(start = 8.dp)) { Text(tr("Stop copying")) }
+                if (copyFolder != null) TextButton(onClick = { viewModel.setCopyFolder(null) }, modifier = Modifier.padding(start = 4.dp)) { Text(tr("Stop copying")) }
             }
         }
     }
@@ -225,31 +234,40 @@ fun BatterySaverScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewMo
     val saver by viewModel.batterySaver.collectAsStateWithLifecycle()
     AppScaffold(title = tr("Battery saver"), onBack = onBack) { padding ->
         Page(padding) {
-            SettingsCard {
-                ChoiceRow(tr("Off"), tr("The camera never rests"), saver == BatterySaver.OFF) { viewModel.setBatterySaver(BatterySaver.OFF) }
-                ChoiceRow(tr("Automatic"), tr("At 15%, or when the phone's own battery saver is on"), saver == BatterySaver.AUTO) { viewModel.setBatterySaver(BatterySaver.AUTO) }
-                ChoiceRow(tr("On"), tr("All the time"), saver == BatterySaver.ON) { viewModel.setBatterySaver(BatterySaver.ON) }
+            Choices(
+                BatterySaver.entries, saver,
+                label = {
+                    when (it) {
+                        BatterySaver.OFF -> tr("Off")
+                        BatterySaver.AUTO -> tr("Automatic")
+                        BatterySaver.ON -> tr("On")
+                    }
+                }
+            ) { viewModel.setBatterySaver(it) }
+            val how = when (saver) {
+                BatterySaver.OFF -> tr("The app never saves battery by itself.")
+                BatterySaver.AUTO -> tr("Starts at 15%, or with your phone's battery saver.")
+                BatterySaver.ON -> tr("Always on, until you turn it off.")
             }
-            Hint(if (LocalPowerSaving.current) tr("The battery saver is working now.") else tr("The battery saver is not working now."))
+            Text(
+                if (LocalPowerSaving.current && saver == BatterySaver.AUTO) how + " " + tr("It is working now.") else how,
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp)
+            )
             SettingsCard(tr("What changes")) {
-                Line(tr("The camera rests after 30 seconds without a touch. A tap wakes it. The shutter wakes it and takes the photo."))
-                Line(tr("The pages are dark."))
-                Line(tr("The preview is a little less smooth."))
-                Line(tr("The location is read less often between photos."))
-                Line(tr("No weather and no movement."))
+                KeyValue(tr("Camera"), tr("Rests after 30 seconds without a touch. A tap or the shutter wakes it"))
+                KeyValue(tr("Pages"), tr("Dark, also when you chose day"))
+                KeyValue(tr("Preview"), tr("A little less smooth"))
+                KeyValue(tr("Location"), tr("Read less often between photos"))
+                KeyValue(tr("Weather"), tr("Not updated"))
+                KeyValue(tr("Movement"), tr("Off"))
             }
             SettingsCard(tr("What never changes")) {
-                Line(tr("Photo size and quality."))
-                Line(tr("Each photo still has a fresh location."))
-                Line(tr("Every photo is signed."))
+                KeyValue(tr("Photo"), tr("Same size and quality"))
+                KeyValue(tr("Place"), tr("Each photo still gets a fresh location"))
+                KeyValue(tr("Signature"), tr("Every photo is signed"))
             }
         }
     }
-}
-
-@Composable
-private fun Line(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
 @Composable
@@ -259,7 +277,7 @@ private fun ChoiceRow(title: String, subtitle: String, selected: Boolean, onClic
         supportingContent = { Text(subtitle) },
         trailingContent = { RadioButton(selected = selected, onClick = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.selectable(selected, role = Role.RadioButton, onClick = onClick)
+        modifier = Modifier.rowLine(16.dp).selectable(selected, role = Role.RadioButton, onClick = onClick)
     )
 }
 
@@ -287,21 +305,58 @@ fun AppearanceScreen(onBack: () -> Unit, onOpenLanguage: () -> Unit, viewModel: 
 }
 
 @Composable
-fun HelpScreen(onBack: () -> Unit, onReport: () -> Unit, onMyReports: () -> Unit) {
+fun HelpScreen(onBack: () -> Unit, onReport: () -> Unit, onOpenThread: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
     val threads by ReportThreads.threads.collectAsStateWithLifecycle()
-    val unread = threads.count { it.unread }
-    AppScaffold(title = tr("Help and reports"), onBack = onBack) { padding ->
+    var refreshing by remember { mutableStateOf(false) }
+    suspend fun refresh(quiet: Boolean) {
+        refreshing = true
+        val r = ReportThreads.refresh(context)
+        refreshing = false
+        if (!quiet) when (r) {
+            is ReportThreads.Outcome.Checked -> snackbar.showSnackbar(if (r.newlyAnswered.isEmpty()) tr("No new answers.") else tr("New answer received."))
+            is ReportThreads.Outcome.Rejected -> snackbar.showSnackbar(r.message)
+            ReportThreads.Outcome.Offline -> snackbar.showSnackbar(tr("No connection. Answers will arrive later."))
+        }
+    }
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { ReportThreads.all(context) }
+        refresh(quiet = true)
+    }
+    AppScaffold(
+        title = tr("Help and reports"), onBack = onBack, snackbarHostState = snackbar,
+        actions = {
+            if (refreshing) CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
+            else if (threads.isNotEmpty()) IconButton(onClick = { scope.launch { refresh(quiet = false) } }) { Icon(Icons.Outlined.Refresh, contentDescription = tr("Check for answers")) }
+        }
+    ) { padding ->
         Page(padding) {
-            SettingsCard {
-                NavRow(Icons.Outlined.BugReport, tr("Write to the developer"), tr("A problem, a question or an idea"), onClick = onReport)
-                RowDivider()
-                NavRow(
-                    Icons.Outlined.Forum, tr("My reports"),
-                    if (threads.isEmpty()) tr("Answers to reports you send appear here")
-                    else trn(threads.size, "{0} sent, read answers and reply", "{0} sent, read answers and reply"),
-                    badge = if (unread > 0) trn(unread, "{0} answer", "{0} answers") else null,
-                    onClick = onMyReports
-                )
+            Text(
+                tr("Something wrong, or something missing? Write to the person who makes this app."),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            MainButton(tr("Write to the developer"), onReport)
+            if (threads.isEmpty()) Hint(tr("Your messages and the answers appear here."))
+            else SettingsCard(tr("Your messages")) {
+                threads.forEach { t ->
+                    ListItem(
+                        headlineContent = { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (t.unread) FontWeight.SemiBold else FontWeight.Normal) },
+                        supportingContent = { Text(DateFormat.getDateInstance(DateFormat.MEDIUM, Lang.locale).format(Date(t.lastActivityMs))) },
+                        trailingContent = {
+                            val state = when {
+                                t.gone -> tr("Ended")
+                                t.closed -> tr("Closed")
+                                t.developerCount > 0 -> tr("Answered")
+                                else -> tr("Waiting")
+                            }
+                            if (t.unread) Badge(state) else Text(state, style = MaterialTheme.typography.bodyMedium)
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.rowLine(16.dp).clickable(role = Role.Button) { onOpenThread(t.id) }
+                    )
+                }
             }
             if (Analytics.isAvailable) {
                 var showConsent by remember { mutableStateOf(false) }
@@ -321,7 +376,7 @@ fun HelpScreen(onBack: () -> Unit, onReport: () -> Unit, onMyReports: () -> Unit
             if (BuildConfig.DONATE_URL.isNotEmpty()) {
                 val uriHandler = LocalUriHandler.current
                 SettingsCard {
-                    NavRow(Icons.Outlined.LocalCafe, tr("Buy me a coffee"), tr("The app stays free, with no ads and no tracking")) {
+                    NavRow(Icons.Outlined.LocalCafe, tr("Buy me a coffee"), tr("The app stays free, without ads")) {
                         runCatching { uriHandler.openUri(BuildConfig.DONATE_URL) }
                     }
                 }

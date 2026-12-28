@@ -4,6 +4,7 @@ import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import com.geotagcamera.geotagginglocationonphoto.util.loadUprightBitmap
 import com.geotagcamera.geotagginglocationonphoto.util.safeStateIn
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flatMapLatest
 import com.geotagcamera.geotagginglocationonphoto.data.ProjectWithCount
@@ -383,7 +384,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             }.collect { fix ->
                 noFixTimeout.cancel()
                 _latestFix.value = fix
-                _locationChip.value = LocationChipState.Locked(fix.accuracyMeters?.toInt())
+                _locationChip.value = LocationChipState.Locked(fix.accuracyMeters?.roundToInt())
                 resolve(fix, force = false)
             }
         }

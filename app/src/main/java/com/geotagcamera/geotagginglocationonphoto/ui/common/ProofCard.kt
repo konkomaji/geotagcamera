@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -51,31 +50,23 @@ import com.geotagcamera.geotagginglocationonphoto.ui.theme.ProofColors
 @Composable
 fun ProofCard(outcome: VerificationOutcome, deviceKeyBase64: String?, modifier: Modifier = Modifier) {
     val content = describe(outcome, deviceKeyBase64)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(content.accent.copy(alpha = 0.10f))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Answer(content.icon, content.accent, content.title, content.body, modifier, content.fingerprint)
+}
+
+/** One answer of the check: a mark, a verdict and one or two plain sentences. */
+@Composable
+fun Answer(icon: ImageVector, accent: Color, title: String, body: String, modifier: Modifier = Modifier, fingerprint: String? = null) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(content.icon, contentDescription = null, tint = content.accent, modifier = Modifier.size(24.dp))
-            Text(
-                content.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = content.accent
-            )
-        }
-        Text(content.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        content.fingerprint?.let {
-            Text(
-                tr("Key {0}", it),
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = RobotoMono,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = accent)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            fingerprint?.let {
+                Text(tr("Key {0}", it), style = MaterialTheme.typography.bodySmall, fontFamily = RobotoMono, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -95,7 +86,7 @@ private data class ProofContent(
 
 @Composable
 private fun describe(outcome: VerificationOutcome, deviceKey: String?): ProofContent {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val muted = MaterialTheme.colorScheme.onSurface
     return when (outcome) {
         is VerificationOutcome.Untampered -> {
             val p = outcome.payload
@@ -104,36 +95,36 @@ private fun describe(outcome: VerificationOutcome, deviceKey: String?): ProofCon
                 // Anyone can generate a key and sign any image with it, so a
                 // foreign key proves the file is consistent, not who made it.
                 return ProofContent(
-                    Icons.Outlined.Info, muted, tr("Matches its signature"),
-                    (signedOn(p)?.let { tr("Signed with the key below on {0}, and unchanged since.", it) } ?: tr("Signed with the key below, and unchanged since.")) + " " +
-                        tr("Anyone can create a signing key, so this proves who took the photo only if you know this key belongs to them: compare the fingerprint with the one shown in their app under Verify."),
+                    Icons.Outlined.Info, muted, tr("Not changed, signed by another phone"),
+                    (signedOn(p)?.let { tr("Signed on {0}.", it) + " " } ?: "") +
+                        tr("The file is intact. The signature cannot say who took the photo, unless you know the key below."),
                     KeyFingerprint.of(p.publicKeyBase64)
                 )
             }
-            val origin = signedOn(p)?.let { tr("Signed on this device on {0}.", it) } ?: tr("Signed on this device.")
+            val origin = signedOn(p)?.let { tr("Signed on {0}.", it) + " " } ?: ""
             ProofContent(
-                Icons.Filled.Verified, ProofColors.verified, tr("Unaltered since signing"),
-                "$origin " + if (p.claims != null) {
-                    tr("The image, including its stamp, and its GPS location and time match the signature exactly.")
+                Icons.Filled.Verified, ProofColors.verified, tr("Not changed"),
+                origin + if (p.claims != null) {
+                    tr("The picture, place and time are the same as when this phone signed them.")
                 } else {
-                    tr("The image, including its stamp, matches the signature exactly. This older proof does not cover the GPS location and time in the file's metadata.")
+                    tr("The picture is the same as when this phone signed it. This older signature does not cover the place and time.")
                 },
                 KeyFingerprint.of(p.publicKeyBase64)
             )
         }
         is VerificationOutcome.Edited -> ProofContent(
-            Icons.Filled.ErrorOutline, MaterialTheme.colorScheme.error, tr("Edited after signing"),
-            tr("This photo carries a GeoTag proof, but its pixels or its GPS location and time no longer match it. It was edited, cropped, re-compressed or had its metadata changed after it was signed."),
+            Icons.Filled.ErrorOutline, MaterialTheme.colorScheme.error, tr("Changed"),
+            tr("Someone edited, cropped or compressed this photo, or changed its place or time, after it was signed."),
             KeyFingerprint.of(outcome.payload.publicKeyBase64)
         )
         is VerificationOutcome.MetadataUnavailable -> ProofContent(
-            Icons.Outlined.Info, muted, tr("Image intact, location not checked"),
-            tr("The image matches its proof, but this copy has no readable GPS location or time to check against it. Sharing apps often strip that metadata. Verify the original file to check the location."),
+            Icons.Outlined.Info, muted, tr("Not changed, place not checked"),
+            tr("The picture matches its signature. This copy has no place or time to check, because sharing apps often remove them. Ask for the original file."),
             KeyFingerprint.of(outcome.payload.publicKeyBase64)
         )
         is VerificationOutcome.NoProof -> ProofContent(
-            Icons.Outlined.Info, muted, tr("No proof found"),
-            tr("This photo has no GeoTag proof. That isn't a failure: it just wasn't signed by this app, or a messaging app stripped its metadata."),
+            Icons.Outlined.Info, muted, tr("No signature found"),
+            tr("Another app took this photo, or a messaging app removed the signature. Ask for the original file."),
             null
         )
         is VerificationOutcome.Unreadable -> ProofContent(

@@ -18,7 +18,6 @@ import java.io.File
 object ProblemReport {
 
     const val EMAIL = "hello@konkomaji.com"
-    const val ISSUES_URL = "https://github.com/konkomaji/geotagcamera/issues/new"
     /** Where this build came from, for the bug form's version answer. */
     private val SOURCE = if (BuildConfig.FLAVOR == "play") "Google Play" else "GitHub or F-Droid"
 
@@ -79,38 +78,6 @@ object ProblemReport {
         } catch (e: ActivityNotFoundException) {
             false
         }
-    }
-
-    /**
-     * A GitHub issue form, prefilled with what the user wrote and (if they
-     * allowed it) the device details. Public: GitHub shows it to everyone,
-     * so crash details and logs are never put in. Nothing is posted until
-     * the user submits the form there.
-     */
-    fun issueUrl(kind: Kind, message: String, includeDevice: Boolean, context: Context): String {
-        val m = message.trim().take(1500)
-        val title = m.lineSequence().firstOrNull().orEmpty().take(80)
-        val params = buildList {
-            when (kind) {
-                Kind.PROBLEM -> {
-                    add("template" to "bug_report.yml")
-                    add("what-happened" to m)
-                    add("app-version" to "${BuildConfig.VERSION_NAME} (${AppVersion.code(context)}, ${BuildConfig.FLAVOR}, from $SOURCE)")
-                    if (includeDevice) add("device" to "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-                }
-                Kind.IDEA -> { add("template" to "feature_request.yml"); add("problem" to m) }
-                Kind.QUESTION -> {
-                    add("template" to "question.yml"); add("question" to m)
-                    if (includeDevice) add("context" to deviceInfo(context))
-                }
-            }
-            if (title.isNotBlank()) add("title" to title)
-        }
-        return ISSUES_URL + "?" + params.joinToString("&") { (k, v) -> "$k=${Uri.encode(v)}" }
-    }
-
-    fun openIssues(context: Context, url: String = ISSUES_URL) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** For phones with no email app: the whole report, ready to paste anywhere. */

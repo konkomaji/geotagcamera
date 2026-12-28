@@ -11,7 +11,7 @@ class PinnedStyleTest {
             "shade":{"type":"raster","tiles":["https://x/{z}/{x}/{y}.png"]},
             "openmaptiles":{"type":"vector","url":"https://x/planet"}},"layers":[{"id":"a"}]}"""
         val saved = "https://x/planet/20261220/{z}/{x}/{y}.pbf"
-        val out = JSONObject(OfflineMaps.pinStyle(style, saved))
+        val out = JSONObject(OfflineMaps.pinStyle(style, saved, 14.0))
         val vector = out.getJSONObject("sources").getJSONObject("openmaptiles")
         assertFalse(vector.has("url"))
         assertEquals(saved, vector.getJSONArray("tiles").getString(0))

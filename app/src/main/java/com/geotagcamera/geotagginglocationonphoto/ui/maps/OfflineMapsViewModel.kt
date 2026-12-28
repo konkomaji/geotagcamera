@@ -17,12 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Where "Save this area" will centre, once a fix is in. */
-sealed interface HereState {
-    data object Locating : HereState
-    data object Unavailable : HereState
-    data class Found(val fix: LocationFix, val placeName: String?) : HereState
-}
+data class FoundPlace(val name: String, val region: String, val latitude: Double, val longitude: Double)
 
 class OfflineMapsViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -31,8 +26,9 @@ class OfflineMapsViewModel(application: Application) : AndroidViewModel(applicat
 
     val areas: StateFlow<List<OfflineArea>> = OfflineMaps.areas
 
-    private val _here = MutableStateFlow<HereState>(HereState.Locating)
-    val here: StateFlow<HereState> = _here.asStateFlow()
+    /** Where the person is, when the app may know it. The map opens there. */
+    private val _here = MutableStateFlow<LocationFix?>(null)
+    val here: StateFlow<LocationFix?> = _here.asStateFlow()
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -41,44 +37,55 @@ class OfflineMapsViewModel(application: Application) : AndroidViewModel(applicat
 
     init {
         viewModelScope.launchSafely(tag = "OfflineMaps") { runCatching { OfflineMaps.load(application) } }
-        locate()
-    }
-
-    fun locate() {
-        _here.value = HereState.Locating
-        viewModelScope.launchSafely(tag = "OfflineMaps") {
-            // Throws without location permission; that's just "unavailable" here.
-            val fix = runCatching { locationProvider.getFreshFix() }.getOrNull()
-            if (fix == null) { _here.value = HereState.Unavailable; return@launchSafely }
-            _here.value = HereState.Found(fix, null)
-            val place = runCatching { geocoder.reverseGeocode(fix.latitude, fix.longitude)?.place }.getOrNull()
-            _here.value = HereState.Found(fix, place)
-        }
+        // Throws without location permission: then the map opens wide and the person looks for the place.
+        viewModelScope.launchSafely(tag = "OfflineMaps") { _here.value = runCatching { locationProvider.getFreshFix() }.getOrNull() }
     }
 
     /** True while a download is being set up; the button is disabled so a double tap can't start two. */
     private val _starting = MutableStateFlow(false)
     val starting: StateFlow<Boolean> = _starting.asStateFlow()
 
-    fun download(radiusKm: Int) {
-        val found = _here.value as? HereState.Found ?: return
+    /** Saves the framed area. [onStarted] runs when it is really being saved. */
+    fun download(latitude: Double, longitude: Double, radiusKm: Int, maxZoom: Double, onStarted: () -> Unit) {
         if (_starting.value) return
         _starting.value = true
-        val name = found.placeName ?: "%.4f, %.4f".format(java.util.Locale.US, found.fix.latitude, found.fix.longitude)
         viewModelScope.launchSafely(tag = "OfflineMaps") {
             try {
-                val error = runCatching {
-                    OfflineMaps.download(getApplication(), name, found.fix.latitude, found.fix.longitude, radiusKm)
-                }.getOrElse {
+                val name = runCatching { geocoder.reverseGeocode(latitude, longitude)?.place }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: "%.4f, %.4f".format(java.util.Locale.US, latitude, longitude)
+                val error = runCatching { OfflineMaps.download(getApplication(), name, latitude, longitude, radiusKm, maxZoom) }.getOrElse {
                     AppLog.w("OfflineMaps", "download failed", it)
                     tr("Couldn't start the download. Try again.")
                 }
-                _message.value = error ?: tr("Downloading {0} ({1} km). If the app is closed, it continues the next time you open it.", name, radiusKm)
+                if (error != null) _message.value = error else onStarted()
             } finally {
                 _starting.value = false
             }
         }
     }
+
+    /** Null while nothing was searched yet, empty when nothing was found. */
+    private val _found = MutableStateFlow<List<FoundPlace>?>(null)
+    val found: StateFlow<List<FoundPlace>?> = _found.asStateFlow()
+    private val _searching = MutableStateFlow(false)
+    val searching: StateFlow<Boolean> = _searching.asStateFlow()
+
+    fun search(text: String) {
+        if (text.isBlank() || _searching.value) return
+        _searching.value = true
+        viewModelScope.launchSafely(tag = "OfflineMaps") {
+            try {
+                _found.value = geocoder.search(text.trim()).map { a ->
+                    val name = a.featureName?.takeIf { n -> n.any(Char::isLetter) } ?: a.locality ?: text.trim()
+                    FoundPlace(name, listOfNotNull(a.locality, a.adminArea, a.countryName).filter { it != name }.distinct().joinToString(", "), a.latitude, a.longitude)
+                }
+            } finally {
+                _searching.value = false
+            }
+        }
+    }
+
+    fun clearSearch() { _found.value = null }
 
     fun pause(id: Long) = viewModelScope.launchSafely(tag = "OfflineMaps") { runCatching { OfflineMaps.pause(getApplication(), id) } }
     fun resume(id: Long) = viewModelScope.launchSafely(tag = "OfflineMaps") { runCatching { OfflineMaps.resume(getApplication(), id) } }
