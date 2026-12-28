@@ -171,7 +171,7 @@ class MapEngine(context: Context) {
     private fun colorDistance(a: Int, b: Int): Int =
         maxOf(kotlin.math.abs(Color.red(a) - Color.red(b)), kotlin.math.abs(Color.green(a) - Color.green(b)), kotlin.math.abs(Color.blue(a) - Color.blue(b)))
 
-    /** Centre pin plus the OSM attribution the licence asks for. */
+    /** Centre pin. The OSM credit is drawn by StampPainter: painted in here, a crop would cut it. */
     private fun decorate(bmp: Bitmap): Bitmap {
         val canvas = Canvas(bmp)
         val w = bmp.width.toFloat()
@@ -193,16 +193,6 @@ class MapEngine(context: Context) {
         canvas.drawPath(pin, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = r * 0.16f })
         canvas.drawCircle(cx, cy - r * 2.0f, r * 0.38f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
 
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(200, 40, 40, 40)
-            textSize = w * 0.05f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-        }
-        val label = "© OpenStreetMap"
-        val tw = textPaint.measureText(label)
-        val pad = w * 0.015f
-        canvas.drawRect(w - tw - pad * 3, bmp.height - textPaint.textSize - pad * 2, w, bmp.height.toFloat(), Paint().apply { color = Color.argb(150, 255, 255, 255) })
-        canvas.drawText(label, w - tw - pad * 1.5f, bmp.height - pad * 1.4f, textPaint)
         return bmp
     }
 

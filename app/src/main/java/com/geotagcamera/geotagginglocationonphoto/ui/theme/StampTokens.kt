@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.geotagcamera.geotagginglocationonphoto.R
 
@@ -23,6 +24,8 @@ object StampColors {
     val TextMuted = Color(0x99FFFFFF)
     val CountryChip = Color(0xFFE9EBEC)
     val CountryText = Color(0xFF0A0C0E)
+    val MapCreditText = Color(0xC8282828)
+    val MapCreditBack = Color(0x96FFFFFF)
 }
 
 private val Tight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
@@ -43,6 +46,8 @@ object StampType {
     val Note = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = 8.5.sp, lineHeight = 11.sp, color = StampColors.TextPrimary, lineHeightStyle = Tight)
     val Caption = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Medium, fontSize = 7.sp, lineHeight = 9.sp, color = StampColors.TextSecondary, lineHeightStyle = Tight)
     val Country = TextStyle(fontFamily = RobotoMono, fontWeight = FontWeight.Bold, fontSize = 7.sp, lineHeight = 10.sp, color = StampColors.CountryText, lineHeightStyle = Tight)
+    /** The map credit; [StampPainter] sets its size from the map tile. */
+    val MapCredit = TextStyle(fontFamily = Poppins, fontWeight = FontWeight.Normal, lineHeight = 1.1.em, color = StampColors.MapCreditText, lineHeightStyle = Tight)
     /** Country flags from the bundled font, so a stamp shows the same flag on every phone. */
     val Flag = TextStyle(
         fontFamily = FontFamily(Font(R.font.noto_color_flags)), fontSize = 11.sp, lineHeight = 14.sp, lineHeightStyle = Tight,

@@ -128,6 +128,7 @@ object StampPainter {
         // the width is capped the map is centre-cropped to the taller shape.
         spec.mapTile?.let { tile ->
             drawImageClipped(tile, Offset(x0, y0), Size(tileSize, cardHeight), corner, crop = true)
+            drawMapCredit(tm, Rect(Offset(x0, y0), Size(tileSize, cardHeight)), corner)
             drawRoundRect(StampColors.Border, Offset(x0, y0), Size(tileSize, cardHeight), corner, style = Stroke(px(1f)))
         }
 
@@ -341,6 +342,18 @@ object StampPainter {
                 dstOffset = IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()),
                 dstSize = IntSize(dst.width.roundToInt().coerceAtLeast(1), dst.height.roundToInt().coerceAtLeast(1))
             )
+        }
+    }
+
+    /** The credit the map licence asks for, sized to the tile so it is always whole. */
+    private fun DrawScope.drawMapCredit(tm: TextMeasurer, tile: Rect, corner: CornerRadius) {
+        if (tile.width < 1f) return
+        val text = tm.measure("© OpenStreetMap", StampType.MapCredit.copy(fontSize = (tile.width * 0.055f).toSp()), softWrap = false, maxLines = 1)
+        val pad = tile.width * 0.02f
+        val topLeft = Offset(tile.right - text.size.width - pad * 2, tile.bottom - text.size.height - pad)
+        clipPath(Path().apply { addRoundRect(RoundRect(tile, corner)) }) {
+            drawRect(StampColors.MapCreditBack, Offset(topLeft.x - pad, topLeft.y - pad), Size(tile.right - topLeft.x + pad, tile.bottom - topLeft.y + pad))
+            drawText(text, topLeft = topLeft)
         }
     }
 

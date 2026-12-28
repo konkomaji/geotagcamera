@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 - **Country flag on the stamp**: the stamp shows the country's flag beside the place name instead of the letters (IND). The flags of all countries are built into the app, so they need no internet and look the same on every phone.
 
+### Fixed
+- **Map credit on the stamp**: "© OpenStreetMap" is always whole. On a tall stamp its end was cut off.
+
 ## [1.4.6] - 2026-12-27
 
 Installs over 1.4.x and keeps your photos, projects and settings.
