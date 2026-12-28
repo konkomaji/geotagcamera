@@ -231,9 +231,11 @@ internal fun NewProject(button: String, onCreate: suspend (String) -> String?, o
     var error by remember { mutableStateOf<String?>(null) }
     if (!open) RiseRow(Icons.Outlined.Add, tr("New project")) { open = true }
     else Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focus.requestFocus() }
         OutlinedTextField(
             value = name, onValueChange = { name = it.take(80); error = null }, label = { Text(tr("New project name")) },
-            isError = error != null, supportingText = error?.let { { Text(it) } }, singleLine = true, modifier = Modifier.fillMaxWidth()
+            isError = error != null, supportingText = error?.let { { Text(it) } }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(focus)
         )
         PopupButtons(
             tr("Cancel"), { open = false; name = ""; error = null },
