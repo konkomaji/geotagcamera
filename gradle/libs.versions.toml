@@ -23,7 +23,7 @@ datastore = "1.3.0"
 exifinterface = "1.4.1"
 coroutines = "1.11.0"
 coil = "2.7.0"
-maplibre = "13.8.0"
+maplibre = "13.8.1"
 # room-testing needs serialization 1.8+; pin the whole family so app and tests agree.
 serialization = "1.13.0"
 
