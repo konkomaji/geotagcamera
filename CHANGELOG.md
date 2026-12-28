@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.7] - 2026-12-29
+
+Installs over 1.4.x and keeps your photos, projects and settings.
+
 ### Added
 - **Battery saver** (Settings > Camera and saving): Off, Automatic or On. Automatic starts at 15% charge, or together with the phone's own battery saver. The pages turn dark, movement stops, the location is read less often between photos, and the camera rests after 30 seconds without a touch. A tap wakes it; the shutter wakes it and takes the photo. Photo quality and the signature never change.
 - **Pro is a mode**: ISO, shutter, EV, focus and white balance on a ruler below the picture. A value starts from what Auto was using, so the picture does not jump, and each camera keeps its values until the app closes.
@@ -44,6 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - **Wrong direction in some positions**: a photo taken steeply upwards, a sideways photo pointed at the ground, and a front camera photo now show the direction the camera faced.
+- **Photo waiting for its location**: when location was off and you switched it on, the waiting photo could stay unsaved until you left the app and came back. It is now saved as soon as the location arrives.
 - **Camera permission**: after a "no", the app asked a second time at once, and Android can then block the camera for good. It now waits for you to press "Allow camera".
 - **Messages on the camera** stand at the top and no longer cover the stamp.
 - **Night mode**: a switch that is off is easy to see, and all text and controls have enough contrast. A test now guards this.

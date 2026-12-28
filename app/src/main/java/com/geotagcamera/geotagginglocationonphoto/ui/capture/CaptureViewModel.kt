@@ -4,6 +4,13 @@ import com.geotagcamera.geotagginglocationonphoto.i18n.tr
 import com.geotagcamera.geotagginglocationonphoto.util.launchSafely
 import com.geotagcamera.geotagginglocationonphoto.exif.JpegSplice
 import com.geotagcamera.geotagginglocationonphoto.util.loadFramedBitmap
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.location.LocationManager
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.geotagcamera.geotagginglocationonphoto.util.safeStateIn
@@ -390,7 +397,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     _heading.value = null
                 }
             }
-            power.map { it.saving }.distinctUntilChanged().flatMapLatest { saving ->
+            // Asked again when location is switched on: some phones never wake a request made while it was off,
+            // and a photo waiting for its place would wait for ever.
+            combine(power.map { it.saving }, locationSwitch(), ::Pair).distinctUntilChanged().flatMapLatest { (saving, on) ->
+                if (on && !hasRecentFix()) _locationChip.value = LocationChipState.Locating
                 locationProvider.updates(if (saving) SAVING_INTERVAL_MS else 2_000L)
             }.collect { fix ->
                 noFixTimeout.cancel()
@@ -409,6 +419,17 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val lm = getApplication<Application>().getSystemService(android.location.LocationManager::class.java)
         androidx.core.location.LocationManagerCompat.isLocationEnabled(lm)
     }.getOrDefault(true)
+
+    /** Whether the phone's location is switched on, now and at every change. */
+    private fun locationSwitch(): Flow<Boolean> = callbackFlow {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) { trySend(locationServicesOn()) }
+        }
+        val app = getApplication<Application>()
+        ContextCompat.registerReceiver(app, receiver, IntentFilter(LocationManager.MODE_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
+        trySend(locationServicesOn())
+        awaitClose { app.unregisterReceiver(receiver) }
+    }
 
     /** Re-resolves address/tile/weather when the user has moved or the data is old. */
     private fun resolve(fix: LocationFix, force: Boolean) {

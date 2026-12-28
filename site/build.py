@@ -40,7 +40,7 @@ FDROID_URL = "https://f-droid.org/packages/com.geotagcamera.geotagginglocationon
 YEAR = "2026"
 
 
-VERSION = "1.4.6"  # the published release; change it together with the APK sizes (README, Update)
+VERSION = "1.4.7"  # the published release; change it together with the APK sizes (README, Update)
 BUILD_DATE = datetime.date.today().isoformat()
 TODAY = datetime.date.today().isoformat()
 
@@ -113,7 +113,7 @@ FAQ = [
      "Yes. In the gallery, choose a project or select photos, then Export locations: CSV opens in Excel and Google Sheets, "
      "KML in Google Earth, and GeoJSON in QGIS or ArcGIS. You can also build a PDF site report with an overview map."),
     ("How do I report a bug, with a screenshot?",
-     "In the app, open Settings, Report a problem. Type what happened, add up to three screenshots or a screen recording, "
+     "In the app, open Settings, Help and reports. Type what happened, add up to three screenshots or a screen recording, "
      "and press Send: it goes straight to the developer. Screenshots have their hidden data, including GPS, removed before "
      "sending. You can also email hello@konkomaji.com or open an issue on GitHub."),
     ("Why does my GPS camera app show the wrong address?",
@@ -135,6 +135,10 @@ FAQ = [
      "cover the two ends of that range."),
     ("Can I put my college or organisation's name on the stamp?",
      "Yes, with a logo, a fixed custom line such as a contract number, and a hand-drawn signature. None of it is behind a paywall."),
+    ("Which languages does the app speak?",
+     "English is built in. In Settings, Appearance and language, you can download Bengali (India), Tamil, Chinese (Simplified), Japanese, "
+     "Korean, Indonesian, Vietnamese, Spanish, Portuguese (Brazil), French, German, Italian, Russian or Turkish. A language is a small "
+     "text file from this website. After that it works with no signal, in the app, on the stamp and in reports."),
     ("Do I need to sign up or make an account?",
      "No. There is no account, no login and no email address to give. Install the app, allow the camera and location, and take a photo. "
      "Your photos stay on your phone unless you share them."),
