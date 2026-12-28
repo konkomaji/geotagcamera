@@ -96,7 +96,7 @@ It is made for site inspections, surveys, construction, utility work, NGOs and s
   </tr>
 </table>
 
-<p align="center"><sub>Real screens of version 1.4.7, with a sample photo and a test location in Kolkata.</sub></p>
+<p align="center"><sub>Real screens of version 1.4.7, with sample photos and test locations in Kolkata. Photos: Biswarup Ganguly, Wikimedia Commons, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped (<a href="THIRD_PARTY_NOTICES.md#photos-in-the-screenshots">details</a>).</sub></p>
 
 ## Features
 

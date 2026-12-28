@@ -69,3 +69,11 @@ Some of these libraries pull in further AndroidX and Kotlin artifacts, all under
 | kotlinx-coroutines-test | Apache 2.0 |
 | JSON-java (`org.json`) | Public domain |
 | AndroidX Test, Espresso, Compose UI Test | Apache 2.0 |
+
+## Photos in the screenshots
+
+The README pictures (`assets/readme`) and the store screenshots (`fastlane/.../phoneScreenshots`) show the app with sample photos by Biswarup Ganguly from Wikimedia Commons, used under the [Creative Commons Attribution 3.0 licence](https://creativecommons.org/licenses/by/3.0/). Changes: the photos were cropped and made smaller, and the app printed its stamp on them. The time and the place on the stamps are test values. The photos are not part of the app.
+
+- [Barun Sengupta metro station under construction, EM Bypass, Kolkata](https://commons.wikimedia.org/wiki/File:Barun_Sengupta_Metro_Rail_Station_Under_Construction_-_EM_Byepass_-_Kolkata_2017-07-15_1511.JPG)
+- [University of Calcutta, College Street, Kolkata](https://commons.wikimedia.org/wiki/File:University_of_Calcutta_7388.JPG)
+- [Satyajit Ray metro station under construction, EM Bypass, Kolkata](https://commons.wikimedia.org/wiki/File:Proposed_Satyajit_Ray_Metro_Station_Under_Construction_-_Eastern_Metropolitan_Bypass_-_Kolkata_2016-06-23_5107.JPG)
