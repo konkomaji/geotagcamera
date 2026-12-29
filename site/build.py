@@ -100,7 +100,7 @@ FAQ = [
     ("Is the APK really built from the public source code?",
      "Yes, and you can check it. From 1.4.1 the build is reproducible: building a tagged version from the GitHub source "
      "gives a byte-identical APK. A CI job rebuilds every release on Debian with OpenJDK 17 and 21 and compares it with "
-     "the published APK, and F-Droid rebuilt the current version itself and got a matching file."),
+     "the published APK. F-Droid also rebuilds each version itself, and publishes it only if its file matches."),
     ("How do I add GPS location and time to photos on Android?",
      "Install GeoTag Camera, allow camera and location, wait for Location locked, and take the photo. The place, address, "
      "coordinates, date and time (and a small map) are burned into the image, and the same location and time are written "

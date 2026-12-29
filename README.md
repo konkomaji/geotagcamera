@@ -138,12 +138,15 @@ It is made for site inspections, surveys, construction, utility work, NGOs and s
 | Where | Status |
 |---|---|
 | [F-Droid](https://f-droid.org/packages/com.geotagcamera.geotagginglocationonphoto/) | **Available now**, with automatic updates. Same signature as the GitHub APK, so you can switch between the two without reinstalling |
+| [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/konkomaji/geotagcamera) | **Available now**. A free app that installs GeoTag Camera from this GitHub page and tells you about new versions |
 | [GitHub Releases](https://github.com/konkomaji/geotagcamera/releases/latest) | **Available now.** Signed APKs with SHA-256 checksums |
 | Google Play | Coming soon |
 
-GeoTag Camera is published only on GitHub, F-Droid and Google Play. An APK from any other site is not from this project.
+GeoTag Camera is published only on GitHub, F-Droid and Google Play. Obtainium downloads the same files from GitHub. An APK from any other site is not from this project.
 
 **From F-Droid:** open the [app page](https://f-droid.org/packages/com.geotagcamera.geotagginglocationonphoto/) or search for GeoTag Camera in the F-Droid app.
+
+**With Obtainium:** install [Obtainium](https://github.com/ImranR98/Obtainium), then open [this link](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/konkomaji/geotagcamera) on your phone and tap Add. If it shows several files, choose `arm64-v8a`, which fits nearly every phone sold in recent years.
 
 **From GitHub:**
 
