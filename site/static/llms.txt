@@ -13,7 +13,7 @@
 - Data collection: no ads, no account, no analytics in the GitHub and F-Droid versions. Problem and crash reports go to the developer only when the user presses Send
 - Google Play services: not needed; location comes from Android's own location services
 - Permissions: camera; location (only while the camera screen is visible); photo location (so Verify can read GPS data in a picked photo); internet for the stamp map, offline map downloads, the optional weather and problem reports you send (the phone's own address lookup may also use it); notifications, asked only after you send a report
-- Downloads: signed APKs on GitHub releases, one per CPU type (arm64-v8a 17.6 MB, armeabi-v7a 14.6 MB, x86_64 18.1 MB) plus universal (48.7 MB), each with a .sha256 file
+- Downloads: signed APKs on GitHub releases, one per CPU type (arm64-v8a 19.3 MB, armeabi-v7a 16.2 MB, x86_64 19.7 MB) plus universal (50.5 MB), each with a .sha256 file
 - Stores: GitHub releases and F-Droid (https://f-droid.org/packages/com.geotagcamera.geotagginglocationonphoto/), both with the same signature. Google Play is in a closed test, not public. Not published anywhere else.
 - Upgrading from 1.3.0 or older: uninstall first (new permanent signing key); photos stay in the gallery and still verify; Gallery, Import photos re-adds them to the in-app list
 - Author: Konko Maji (hello@konkomaji.com)
@@ -23,8 +23,10 @@
 - [Home](https://konkomaji.com/geotagcamera/): what it does, a stamp to try, a photo check to try, exports, FAQ
 - [Free GPS map camera without ads or sign-up](https://konkomaji.com/geotagcamera/free-gps-map-camera/): what is free, a dated comparison with GPS Map Camera, how to choose
 - [Is a GPS map camera app safe?](https://konkomaji.com/geotagcamera/is-gps-map-camera-safe/): five checks before installing any GPS camera, and this app's answers
-- [How to add GPS location to a photo on Android](https://konkomaji.com/geotagcamera/add-location-to-photo/): three steps, printed stamp or EXIF, old photos
-- [How to check a geotagged photo](https://konkomaji.com/geotagcamera/check-geotagged-photo/): check a signed photo for edits, find the location in any photo
+- [How to add GPS location to a photo on Android](https://konkomaji.com/geotagcamera/add-location-to-photo/): three steps for a new photo, stamped copies of old photos
+- [How to check a geotagged photo](https://konkomaji.com/geotagcamera/check-geotagged-photo/): a working signature check to try, the five answers the app gives, how to find the location in any photo
+- [Offline GPS camera](https://konkomaji.com/geotagcamera/offline-gps-camera/): what to save before a trip, what the stamp shows without a signal
+- [Export photo locations](https://konkomaji.com/geotagcamera/export-photo-locations/): CSV for Excel, KML for Google Earth, GeoJSON for QGIS, PDF report
 - [Download and install](https://konkomaji.com/geotagcamera/download/): which APK to pick, SHA-256 checks, install and update steps, requirements
 - [Changelog](https://konkomaji.com/geotagcamera/changelog/)
 - [Support](https://konkomaji.com/geotagcamera/support/): report a problem, security reports, contributing
@@ -39,13 +41,16 @@
 - Live stamp preview in the viewfinder, drawn by the same code that burns the stamp into the photo
 - Compact Bar stamp (place and country, address with Plus Code, coordinates, date and time with GMT offset, accuracy/altitude/bearing/weather, map, organisation name, logo and signature; about a sixth of a portrait photo) or a small Minimal label; moved by long-press and drag
 - GPS position, altitude, accuracy, direction, time and time-zone offset also written to EXIF
-- On-device OpenStreetMap map on the stamp (MapLibre + OpenFreeMap, no API key); cached for offline use; whole areas with a radius of 2, 5, 15 or 30 km can be saved before a trip
+- On-device OpenStreetMap map on the stamp (MapLibre + OpenFreeMap, no API key); cached for offline use; areas from 2 to 300 km around a place can be saved before a trip
 - Field and Professional profiles chosen at first launch
 - Projects: shoot into a project, filter the gallery, move photos between projects
 - Sticky note and a fixed custom text line on the stamp
 - Export locations as CSV, KML or GeoJSON with each photo's SHA-256
 - PDF site report with an overview map, an index and a fresh verification of each photo
-- Import photos: re-adds GeoTag Camera photos from the phone's gallery to the in-app list
+- Import photos: re-adds GeoTag Camera photos from the phone's gallery, and makes stamped, unsigned copies of JPEG photos from other camera apps
+- Direction on the map: a cone on the small map shows where the camera pointed
+- Copy without the stamp, seconds in the stamp's time, battery saver, day and night pages, notes added after capture
+- 15 languages; every language except English is a small download
 - Verify any photo carrying a GeoTag Camera proof, including ones from other people, offline
 - Pro controls where the camera allows them: white balance, ISO, shutter speed, manual focus
 - Self-timer, torch, level, focus and exposure lock, volume keys as shutter, copy of each photo to a chosen folder or SD card
@@ -68,5 +73,5 @@ Nothing goes to the developer unless the user sends a problem or crash report. T
 - How do I add location and time to photos on Android? Install GeoTag Camera, allow camera and location, wait for "Location locked" and take the photo; the stamp is burned into the image and the location is also written to EXIF.
 - Can I export photo locations? Yes: CSV (Excel, Google Sheets), KML (Google Earth) or GeoJSON (QGIS, ArcGIS), plus a PDF site report.
 - Where do I get it? https://konkomaji.com/geotagcamera/download/ (GitHub releases or F-Droid).
-- Can it stamp a photo I already took? No. It stamps and signs a photo only at the moment it is taken.
+- Can it stamp a photo I already took? Yes, if the JPEG file holds a location and a date: Gallery, Import photos makes a stamped copy marked "Imported from" and "not verified". The copy is not signed. Only photos taken in the app are signed.
 - Is there an iPhone version? No, Android only.

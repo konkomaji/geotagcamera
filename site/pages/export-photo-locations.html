@@ -1,0 +1,33 @@
+<section class="head"><div class="wrap grid">
+  <div class="a7 mid">{{crumbs}}
+    <h1>How to export photo locations to Excel, Google Earth or QGIS</h1>
+    <p class="lead">In GeoTag Camera, open the gallery, choose a project and export its locations. CSV opens in Excel, KML opens in Google Earth, and GeoJSON opens in QGIS and ArcGIS. All three are free, and you make them on the phone.</p>
+    <div class="btns"><a class="btn" href="{{root}}download/">Download for Android</a><a class="btn alt" href="#which">Which file do I need?</a></div></div>
+  <figure class="s8">{{c_map}}</figure>
+</div></section>
+<div class="wrap"><div class="sheet">
+  <section class="row" id="which"><h2>Which file do you need?</h2><div><div class="scroll" tabindex="0" role="region" aria-label="Export formats"><table class="vs"><thead><tr><td></td><th scope="col">Opens in</th><th scope="col">One photo is</th></tr></thead><tbody>
+      <tr><th scope="row">CSV</th><td>Excel, Google Sheets, LibreOffice</td><td>One row</td></tr>
+      <tr><th scope="row"><a href="https://www.ogc.org/standards/kml/">KML</a></th><td>Google Earth</td><td>One pin</td></tr>
+      <tr><th scope="row"><a href="https://datatracker.ietf.org/doc/html/rfc7946">GeoJSON</a></th><td><a href="https://qgis.org/">QGIS</a>, ArcGIS</td><td>One point on a layer</td></tr>
+      <tr><th scope="row">PDF report</th><td>Any PDF reader, or paper</td><td>Half a page, with its map position</td></tr></tbody></table></div></div></section>
+  <section class="row" id="steps"><h2>Export from the phone</h2><div><ol class="steps">
+    <li><strong>Open the gallery.</strong> Choose a project, or select the photos you need.</li>
+    <li><strong>Export the locations</strong> and choose CSV, KML or GeoJSON. For a report, choose the PDF.</li>
+    <li><strong>Share the file</strong> by email, a drive or a chat app. The file name holds the project, the dates and the number of photos.</li></ol></div></section>
+  <section class="row" id="open"><h2>Open it on the computer</h2><div><dl class="defs">
+    <div><dt>Excel and Google Sheets</dt><dd>Open the CSV file. Place names in Bengali, Hindi and other scripts show correctly.</dd></div>
+    <div><dt>Google Earth</dt><dd>On the computer, open the KML file. Each pin carries the note, the time and the address.</dd></div>
+    <div><dt>QGIS</dt><dd>Drag the GeoJSON file onto the map. The points arrive with their note, project and accuracy as fields.</dd></div></dl></div></section>
+  <section class="row" id="inside"><h2>What is in each row</h2><div>
+    <p>The CSV file has 18 columns: the time, latitude, longitude, altitude, accuracy and direction, the place and address, your note, project and organisation, the SHA-256 of the photo, the file name, and any note you added later.</p>
+    <p>The SHA-256 ties each row to one photo. If someone swaps the photo, the number no longer fits.</p>
+    <pre><code>captured_at,latitude,longitude,note
+2011-02-12T14:44:00+05:30,22.575454,88.432257,"Road repair, tar laid"
+2017-07-15T17:53:00+05:30,22.543801,88.399304,"Metro station, pillar work"</code></pre></div></section>
+  <section class="row" id="questions"><h2>Questions</h2><div>
+{{faq_export}}
+  </div></section>
+  <section class="row" id="more"><h2>Read next</h2><div class="guides">
+{{guides}}</div></section>
+</div></div>

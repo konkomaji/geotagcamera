@@ -1,85 +1,136 @@
-<section class="hero"><div class="pin"><div class="wrap">
-  {{s_hero}}
-  <div class="copy"><h1>A GPS map camera with no ads, no account and no paid version.</h1>
-    <p class="lead">GeoTag Camera prints the address, map, coordinates and time on every photo. Your phone then signs the photo, so later edits show. It works without a signal.</p>
-    <div class="btns"><a class="btn" href="{{root}}download/">Download for Android</a><button class="btn alt js-only" id="apart" type="button">Take the photo apart</button></div></div>
-  <ol class="parts">
-    <li><h2>Where</h2><p class="mono">Sector V, Kolkata, West Bengal</p><p>A map, the address and the coordinates from your phone's GPS.</p></li>
-    <li><h2>When</h2><p class="mono">12/02/2011 02:44 PM GMT +05:30</p><p>Date, time and time zone, printed at the moment you press the shutter.</p></li>
-    <li><h2>Proof</h2><p class="mono">Picture, location and time, signed</p><p>Change one of them later and the check fails.</p></li>
-  </ol>
-</div></div></section>
+<div class="load" aria-hidden="true"><svg viewBox="0 0 50 50"><path pathLength="1" d="M0 28V16Q0 0 16 0H28"/><path pathLength="1" d="M22 0H34Q50 0 50 16V28"/><path pathLength="1" d="M50 22V34Q50 50 34 50H22"/><path pathLength="1" d="M28 50H16Q0 50 0 34V22"/><circle cx="25" cy="25" r="7.5"/></svg></div>
+<section class="hero">
+  <canvas class="art" role="img" aria-label="A line drawing of a high-rise under construction and a survey crew on the land around it. One worker takes a photo, and the place and time appear on it."></canvas>
+  <noscript><img src="{{root}}assets/photos/drawing.webp" width="720" height="940" alt="A line drawing of a high-rise under construction and a survey crew on the land around it"></noscript>
+  <div class="shot" aria-hidden="true"><img src="{{root}}assets/photos/metro-plain.webp" width="1200" height="900" alt="" loading="lazy" fetchpriority="low"></div>
+  <canvas class="print" aria-hidden="true"></canvas>
+  <div class="wrap"><div class="copy"><h1>The free GPS map camera that shows if a photo was changed.</h1>
+    <p class="lead">It prints the address, a map and the time on every photo. Then your Android phone signs it. If someone edits the photo, the check says so. No ads, no account, no signal needed.</p>
+    <div class="btns"><a class="btn" href="{{root}}download/">Download for Android</a><button class="btn alt js-only" id="take" type="button"><i class="shutter" aria-hidden="true"></i><span>Take the photo</span></button><button class="ico hold js-only" type="button" aria-label="Pause the drawing"><svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button></div></div></div>
+</section>
 
-<section class="bill" id="free" data-night><div class="wrap grid">
-  <div class="a7"><h2>Here is the bill for the whole app.</h2>
-    <p class="lead">Some GPS camera apps charge you to remove their ads, take their mark off your photo or sort photos into projects. Here nothing is locked.</p>
-    <table><thead class="vh"><tr><th scope="col">What you get</th><th scope="col">Price</th></tr></thead><tbody>
-      <tr><th scope="row">Take our name off your photos<span>One switch in Settings, called App mark</span></th><td>0</td></tr>
-      <tr><th scope="row">Put your own logo and organisation on the stamp<span>College, company, NGO or department</span></th><td>0</td></tr>
-      <tr><th scope="row">Keep each site in its own project<span>As many projects as you need</span></th><td>0</td></tr>
-      <tr><th scope="row">Build a PDF site report<span>Overview map, numbered pins, two photos a page</span></th><td>0</td></tr>
-      <tr><th scope="row">Export to Excel, Google Earth and QGIS<span>CSV, KML and GeoJSON</span></th><td>0</td></tr>
-      <tr><th scope="row">Use it without seeing an ad<span>There is no ad code in the app</span></th><td>0</td></tr>
-    </tbody><tfoot><tr><th scope="row">Total<span>There is no paid version to upgrade to</span></th><td>0</td></tr></tfoot></table></div>
-  <div class="s9">{{s_bill}}</div>
+<section class="facts" id="facts"><div class="wrap grid">
+  <div class="a6"><h2>What is GeoTag Camera?</h2>
+    <p class="lead">GeoTag Camera is a free, open-source camera app for Android. It records where and when you took a photo, in two places: printed on the picture, where everyone can read it, and inside the file, where maps and spreadsheets can.</p>
+    <p class="mt">Surveyors, site engineers, inspectors, students and NGO field teams use this kind of photo to show that they were there. A printed stamp is easy to fake with any photo editor. That is why this app also signs the photo.</p>
+    <p class="mt"><a href="{{root}}free-gps-map-camera/">See how it compares with GPS Map Camera</a></p></div>
+  <dl class="s8 kv">
+    <div><dt>Price</dt><dd>Free. There is no paid version.</dd></div>
+    <div><dt>Ads and account</dt><dd>No ads, no account</dd></div>
+    <div><dt>Works on</dt><dd>Android 10 or newer</dd></div>
+    <div><dt>Download size</dt><dd>19.3 MB for most phones</dd></div>
+    <div><dt>Languages</dt><dd>15, from English and Bengali to Turkish</dd></div>
+    <div><dt>Version</dt><dd><a href="{{root}}changelog/">{{version}}, December 2026</a></dd></div>
+    <div><dt>Source code</dt><dd><a href="https://github.com/konkomaji/geotagcamera">Public, GPL 3.0 or later</a></dd></div>
+    <div><dt>Get it from</dt><dd><a href="{{root}}download/">GitHub</a> or <a href="{{fdroid}}">F-Droid</a></dd></div></dl>
 </div></section>
 
-<section class="build" id="try"><div class="wrap grid">
-  <div class="a5"><h2>Print only what your office asks for.</h2>
-    <p class="lead">Switch a line off and it leaves the photo. The names here are the ones in the app's settings.</p>
-    <form class="panel" aria-label="Set the example stamp">
+<section class="build dim" id="try"><div class="wrap grid">
+  <div class="a5"><h2>Print what your office asks for. Leave out the rest.</h2>
+    <p class="lead">Every line of the stamp has its own switch. Try them. The names are the ones you will find in the app.</p>
+    <form class="card" aria-label="Set the example stamp">
+      <label class="sw"><span>Place name<small>Town, district and state</small></span><input type="checkbox" name="place" role="switch" checked></label>
+      <label class="sw"><span>Country flag</span><input type="checkbox" name="flag" role="switch" checked></label>
       <label class="sw"><span>Address<small>Street address and Plus Code</small></span><input type="checkbox" name="address" role="switch" checked></label>
       <label class="sw"><span>Coordinates<small>Latitude and longitude</small></span><input type="checkbox" name="coordinates" role="switch" checked></label>
-      <label class="sw"><span>Date &amp; time<small>With the time zone</small></span><input type="checkbox" name="date" role="switch" checked></label>
-      <label class="sw"><span>Map thumbnail<small>Small street map</small></span><input type="checkbox" name="map" role="switch" checked></label>
+      <label class="sw"><span>Map</span><input type="checkbox" name="map" role="switch" checked></label>
+      <label class="sw"><span>Date and time</span><input type="checkbox" name="date" role="switch" checked></label>
+      <label class="sw"><span>Direction<small>Where the camera points</small></span><input type="checkbox" name="direction" role="switch" checked></label>
+      <label class="sw"><span>GPS accuracy</span><input type="checkbox" name="accuracy" role="switch" checked></label>
       <label class="sw"><span>App mark<small>The word GEOTAG in the corner</small></span><input type="checkbox" name="mark" role="switch" checked></label>
       <label class="field mt"><span>Your note</span><input type="text" name="note" maxlength="60" value="Metro station, pillar work" autocomplete="off"></label>
-    </form></div>
-  <div class="s6"><div class="view"><img src="{{root}}assets/photos/metro.webp" srcset="{{root}}assets/photos/metro-m.webp 720w, {{root}}assets/photos/metro.webp 1200w" sizes="(max-width:800px) 92vw, 760px" width="1200" height="900" alt="A metro station under construction on EM Bypass, Kolkata, with a map, address, coordinates, time and a note printed along the bottom" loading="lazy"><canvas aria-hidden="true" width="1200" height="900"></canvas>
-    <p class="soft small mt">You can also show altitude, accuracy, compass direction, weather, your logo and a drawn signature. Hold the stamp and drag it to the top or bottom of the picture. The smaller Minimal style shows only the coordinates and the time.</p></div></div>
+    </form>
+    <p class="small soft mt">The app can also print altitude, weather, seconds, your logo, your organisation and a signature drawn by hand. Hold the stamp to drag it to the top or the bottom.</p></div>
+  <figure class="s6 view"><div class="vf"><img src="{{root}}assets/photos/metro.webp" srcset="{{root}}assets/photos/metro-m.webp 720w, {{root}}assets/photos/metro.webp 1200w" sizes="(max-width:860px) 88vw, 680px" width="1200" height="900" alt="Geotagged photo of a metro station under construction in Kolkata, with a GPS map stamp: address, latitude, longitude, time and a note" loading="lazy"><canvas aria-hidden="true" width="1200" height="900"></canvas></div>
+    <figcaption><b>A Kolkata metro site, with the stamp you just set.</b> Flip a switch and watch it change.</figcaption></figure>
 </div></section>
 
-<section class="work" id="work"><div class="wrap"><h2>For photos that someone else has to believe.</h2>
-  <p class="soft mt">Example photos from Kolkata by Biswarup Ganguly, Wikimedia Commons, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, cropped and with the app's stamp added for this website. <a href="{{root}}licenses/#photo-credits">Photo credits</a></p>
-  <div class="grid">
-    <figure class="a8"><div class="zoom"><img src="{{root}}assets/photos/repair.webp" srcset="{{root}}assets/photos/repair-m.webp 720w, {{root}}assets/photos/repair.webp 1200w" sizes="(max-width:800px) 92vw, 760px" width="1200" height="800" alt="Workers repairing a road in Sector V, Kolkata, beside a road roller, with the location, coordinates and time printed on the photo, and the note: Road repair, tar laid" loading="lazy"></div><figcaption><b>Repairs and complaints.</b> The place, the date and your note stay on the picture when it is forwarded, printed or filed.</figcaption></figure>
-    <figure class="phone"><div class="zoom"><img src="{{root}}assets/photos/viewfinder.webp" width="720" height="1600" alt="The camera screen of GeoTag Camera, pointed at a metro pier in Kolkata, with the stamp already visible before the photo is taken" loading="lazy"></div><figcaption><b>You see the stamp first.</b> It is on the screen before you press the shutter.</figcaption></figure>
-    <figure class="a7"><div class="zoom"><img src="{{root}}assets/photos/campus.webp" srcset="{{root}}assets/photos/campus-m.webp 720w, {{root}}assets/photos/campus.webp 1200w" sizes="(max-width:800px) 92vw, 760px" width="1200" height="900" alt="The University of Calcutta on College Street, Kolkata, with the location, coordinates and time printed on the photo, and the note: Heritage survey, street front" loading="lazy"></div><figcaption><b>Student fieldwork and surveys.</b> With no signal you still get coordinates, time and a signed photo. Save the map area before you travel. <a href="{{root}}add-location-to-photo/">How to add a location to a photo</a></figcaption></figure>
-  </div></div></section>
+<section class="cam" id="proof"><div class="wrap">
+  <div class="grid"><h2 class="a7">Change one pixel. The check will tell you.</h2>
+    <p class="s8 mid soft">This is a real signature, not an animation. Your browser signed this photo a moment ago, with the same method that the app uses on your phone.</p></div>
+  <div class="demo">{{proof}}</div>
+  <p class="mt"><a href="{{root}}check-geotagged-photo/">How to check a photo that someone sent you</a></p>
+</div></section>
 
-<section class="proof" id="proof"><div class="wrap grid">
-  <div class="a5">{{s_proof}}</div>
-  <div class="s7 mid"><h2>Edit the photo. The check fails.</h2>
-    <p class="lead">Try it here. Anyone who has the app and your original file can run the real check, with no internet and no account.</p>
-    {{edit_proof}}
-    <p class="small soft mt">This is a demonstration. The app does the real check on your phone. <a href="{{root}}check-geotagged-photo/">How the check works</a></p></div>
+<section class="screens" id="screens"><div class="wrap grid"><h2 class="a7">You see the stamp before you press the shutter.</h2>
+  <p class="s8 mid soft">Seven screens of version {{version}}, with sample photos of Kolkata. They slide by themselves. Swipe to take over.</p></div>
+  <div class="reel settled"><ul class="row-x" tabindex="0" aria-label="Screens of the app">
+    <li><figure>{{p_camera}}<figcaption><b>The stamp is live</b>What stands on the screen is what the app prints on the photo.</figcaption></figure></li>
+    <li><figure>{{p_photo}}<figcaption><b>The answer comes first</b>Open a photo and the app tells you if it was changed.</figcaption></figure></li>
+    <li><figure>{{p_gallery}}<figcaption><b>One project for each site</b>Search by place or note, or filter by date.</figcaption></figure></li>
+    <li><figure>{{p_map}}<figcaption><b>Your photos on a map</b>Tap a point to open the photos you took there.</figcaption></figure></li>
+    <li><figure>{{p_pro}}<figcaption><b>Pro mode</b>ISO, shutter, exposure, focus and white balance, where your camera allows it.</figcaption></figure></li>
+    <li><figure>{{p_stamp}}<figcaption><b>One switch for each line</b>A preview at the top shows the result.</figcaption></figure></li>
+    <li><figure>{{p_language}}<figcaption><b>15 languages</b>Download yours once. After that it needs no signal.</figcaption></figure></li>
+  </ul>
+  <div class="reel-bar js-only"><button class="ico prev" type="button" aria-label="Previous screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button><div class="dots" role="group" aria-label="Choose a screen"></div><button class="ico next" type="button" aria-label="Next screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button><button class="ico hold stop" type="button" aria-label="Stop the slides"><svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button></div>
+  <p class="vh" role="status"></p></div></section>
+
+<section class="offline dim" id="offline"><div class="wrap grid">
+  <div class="a7"><h2>Go where there is no signal. The camera keeps working.</h2>
+    <p class="lead">GPS comes from satellites, not from your mobile network. Before the trip, save the map of your area, from 2 to 300 km around a place. An area of 15 km around Kolkata, with every street, takes about 10 MB.</p>
+    <div class="card two mt"><div><h3>Works without a signal</h3><ul class="plain"><li>GPS position and Plus Code</li><li>Taking, stamping and signing photos</li><li>Checking a photo for changes</li><li>Maps of the areas you saved</li><li>Addresses already looked up close by</li></ul></div>
+      <div><h3>Needs a connection</h3><ul class="plain"><li>A new address</li><li>A map you have not saved</li><li>Weather, if you switch it on</li><li>Downloading a language, once</li><li>Sending a problem report</li></ul></div></div>
+    <p class="mt"><a href="{{root}}offline-gps-camera/">How to prepare for a day without a signal</a></p></div>
+  <figure class="s8"><div class="rise">{{p_offline}}</div><figcaption class="small">Move the map under the frame and choose the size. The app tells you how much space it needs.</figcaption></figure>
 </div></section>
 
 <section class="files" id="exports"><div class="wrap grid">
-  <div class="a6"><h2>Four files your office can already open.</h2>
-    <p class="lead">Finish the site visit, then export the project. Each photo becomes a row, a pin, a point or a page.</p>
-    <div class="seg btns js-only" role="group" aria-label="Export format" data-format-for="files-stage">
-      <button type="button" data-set="csv" aria-pressed="false" data-say="CSV opens in Excel and Google Sheets. One photo is one row.">CSV</button>
-      <button type="button" data-set="kml" aria-pressed="true" data-say="KML opens in Google Earth. One photo is one pin.">KML</button>
-      <button type="button" data-set="geojson" aria-pressed="false" data-say="GeoJSON opens in QGIS and ArcGIS. One photo is one point, and you can join the points there into a site boundary.">GeoJSON</button>
-      <button type="button" data-set="pdf" aria-pressed="false" data-say="The PDF is a report you can print: an overview map, then two photos a page.">PDF</button></div>
-    <p class="format mt" role="status">KML opens in Google Earth. One photo is one pin.</p>
-    <div class="panel rows mt"><div class="scroll" tabindex="0" role="region" aria-label="Example rows of the CSV file"><table class="data"><thead><tr><th scope="col">captured_at</th><th scope="col">latitude</th><th scope="col">longitude</th></tr></thead><tbody>
-      <tr><td>2024-06-10T16:03:01+05:30</td><td>10.723611</td><td>79.069444</td></tr><tr><td>2025-01-01T16:12:32+05:30</td><td>23.847461</td><td>88.920281</td></tr><tr><td>2025-12-22T12:26:40+05:30</td><td>23.886142</td><td>88.923526</td></tr><tr><td>2026-08-08T07:18:35+05:30</td><td>12.489750</td><td>74.987922</td></tr></tbody></table></div>
-    <p class="small soft">Three of the 18 columns, for the photos on this page.</p></div></div>
-  <div class="s7">{{s_files}}</div>
+  <div class="a5"><h2>Turn a day of photos into a report before you leave the site.</h2>
+    <p class="lead">Choose a project and export it. You get a file that your office can already open. Nobody has to type coordinates again.</p>
+    <p class="mt"><a href="{{root}}export-photo-locations/">How to open the files in Excel, Google Earth and QGIS</a></p></div>
+  <div class="s6"><div class="tabs no-copy"><div role="tablist" aria-label="Export format"><button role="tab" type="button" id="x-csv" aria-controls="xp-csv" aria-selected="true">CSV</button><button role="tab" type="button" id="x-kml" aria-controls="xp-kml" aria-selected="false">KML</button><button role="tab" type="button" id="x-geo" aria-controls="xp-geo" aria-selected="false">GeoJSON</button><button role="tab" type="button" id="x-pdf" aria-controls="xp-pdf" aria-selected="false">PDF</button></div>
+    <div role="tabpanel" id="xp-csv" aria-labelledby="x-csv"><pre><code>captured_at,latitude,longitude,note
+2011-02-12T14:44:00+05:30,22.575454,88.432257,"Road repair, tar laid"
+2017-07-15T17:53:00+05:30,22.543801,88.399304,"Metro station, pillar work"
+2010-08-30T14:08:00+05:30,22.574945,88.362629,"Heritage survey, street front"
+2016-06-23T13:13:00+05:30,22.484678,88.392645,"Pier cap, height check"</code></pre><p class="small soft">Opens in Excel and Google Sheets. One photo is one row. This example shows 4 of the 18 columns.</p></div>
+    <div role="tabpanel" id="xp-kml" aria-labelledby="x-kml" hidden><pre><code>&lt;Placemark&gt;
+  &lt;name&gt;Metro station, pillar work&lt;/name&gt;
+  &lt;TimeStamp&gt;&lt;when&gt;2017-07-15T17:53:00+05:30&lt;/when&gt;&lt;/TimeStamp&gt;
+  &lt;Point&gt;&lt;coordinates&gt;88.399304,22.543801&lt;/coordinates&gt;&lt;/Point&gt;
+&lt;/Placemark&gt;</code></pre><p class="small soft">Opens in Google Earth. One photo is one pin.</p></div>
+    <div role="tabpanel" id="xp-geo" aria-labelledby="x-geo" hidden><pre><code>{
+  "type": "Feature",
+  "geometry": { "type": "Point", "coordinates": [88.392645, 22.484678] },
+  "properties": {
+    "captured_at": "2016-06-23T13:13:00+05:30",
+    "note": "Pier cap, height check"
+  }
+}</code></pre><p class="small soft">Opens in QGIS and ArcGIS. One photo is one point on your layer.</p></div>
+    <div role="tabpanel" id="xp-pdf" aria-labelledby="x-pdf" hidden><div class="card"><h3>A report you can print or send</h3><ul class="plain"><li>A cover with a map and numbered pins</li><li>An index of every photo</li><li>Two photos on each page, with place, time and note</li><li>A fresh check of each photo's signature</li></ul></div><p class="small soft">The app makes the PDF on your phone.</p></div></div></div>
 </div></section>
 
-<section class="signal" id="offline"><div class="wrap grid">
-  <div class="a4"><h2>No signal? Take the photo anyway.</h2></div>
-  <div class="s5 panel two">
-    <div><h3>Works with no connection</h3><ul class="plain"><li>GPS position and Plus Code</li><li>Taking, stamping and signing photos</li><li>Checking a photo for edits</li><li>Maps of areas you saved, from 2 to 300 km around a place</li><li>Addresses already looked up close by</li></ul></div>
-    <div><h3>Needs a connection</h3><ul class="plain"><li>A new address</li><li>A map of a place you have not saved</li><li>Weather, which is off until you switch it on</li><li>Downloading a language, once</li><li>Sending a problem report</li></ul></div></div>
+<section class="work dim" id="work"><div class="wrap"><h2>For photos that someone else has to believe.</h2>
+  <div class="grid">
+    <figure class="a7"><div class="vf"><img src="{{root}}assets/photos/repair.webp" srcset="{{root}}assets/photos/repair-m.webp 720w, {{root}}assets/photos/repair.webp 1200w" sizes="(max-width:860px) 88vw, 660px" width="1200" height="800" alt="GPS-stamped site photo of workers repairing a road in Sector V, Kolkata, with map, address, coordinates, time and the note: Road repair, tar laid" loading="lazy"></div><figcaption><b>The road crew says the tar is laid.</b> The photo says where and at what time. The words stay on it when it is forwarded, printed or filed.</figcaption></figure>
+    <figure class="s8"><div class="vf"><img src="{{root}}assets/photos/pier.webp" srcset="{{root}}assets/photos/pier-m.webp 540w, {{root}}assets/photos/pier.webp 960w" sizes="(max-width:860px) 88vw, 440px" width="960" height="1280" alt="Geotagged inspection photo of a concrete metro pier in Kolkata, with map, coordinates, time and the note: Pier cap, height check" loading="lazy"></div><figcaption><b>The engineer has forty piers to inspect.</b> The note tells them apart: "Pier cap, height check".</figcaption></figure>
+    <figure class="a7"><div class="vf"><img src="{{root}}assets/photos/campus.webp" srcset="{{root}}assets/photos/campus-m.webp 720w, {{root}}assets/photos/campus.webp 1200w" sizes="(max-width:860px) 88vw, 660px" width="1200" height="900" alt="Fieldwork photo of the University of Calcutta with its GPS location, address, date and time printed on it, and the note: Heritage survey, street front" loading="lazy"></div><figcaption><b>The student has to show the fieldwork was done.</b> One photo carries the street, the date and the hour. <a href="{{root}}add-location-to-photo/">How to add a location to a photo</a></figcaption></figure>
+    <p class="s8 mid soft small">These are example photos of Kolkata by Biswarup Ganguly, from <a href="https://commons.wikimedia.org/">Wikimedia Commons</a>, under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. I cropped them and added the app's stamp for this website. The stories are examples too. <a href="{{root}}licenses/#photo-credits">Photo credits</a></p>
+  </div></div></section>
+
+<section class="bill" id="free"><div class="wrap grid">
+  <div class="a5"><h2>Here is the bill for the whole app.</h2>
+    <p class="lead">Some GPS camera apps charge you to remove their ads, to take their name off your photo, or to sort photos into projects. This one has nothing to sell you.</p>
+    <p class="mt">One person makes it, in the open. You can <a href="https://github.com/konkomaji/geotagcamera">read every line of the code</a>.</p></div>
+  <div class="s7"><table><thead class="vh"><tr><th scope="col">What you get</th><th scope="col">Price</th></tr></thead><tbody>
+      <tr><th scope="row">Our name off your photos<span>One switch, called App mark</span></th><td>0</td></tr>
+      <tr><th scope="row">Your logo and organisation on the stamp<span>College, company, NGO or department</span></th><td>0</td></tr>
+      <tr><th scope="row">A project for each site<span>As many as you need</span></th><td>0</td></tr>
+      <tr><th scope="row">PDF site reports<span>With a map, an index and a check of each photo</span></th><td>0</td></tr>
+      <tr><th scope="row">Export to Excel, Google Earth and QGIS<span>CSV, KML and GeoJSON</span></th><td>0</td></tr>
+      <tr><th scope="row">A second copy without the stamp<span>With the same location in its file</span></th><td>0</td></tr>
+      <tr><th scope="row">Not one advertisement<span>There is no ad code in the app</span></th><td>0</td></tr>
+    </tbody><tfoot><tr><th scope="row">Total<span>There is no paid version to upgrade to</span></th><td>0</td></tr></tfoot></table>
+    <div class="btns"><a class="btn" href="{{root}}download/">Download for Android</a></div></div>
 </div></section>
+
+<section class="guides dim" id="guides"><div class="wrap"><h2>Read this before your next site visit.</h2>
+  {{guides}}</div></section>
 
 <section class="answers" id="questions"><div class="wrap grid">
-  <div class="a4"><h2>Before you install it</h2><p class="lead">Short answers. <a href="{{root}}support/#answers">All questions</a> are on the support page.</p></div>
-  <div class="s5 panel">
+  <div class="a4"><h2>What people ask before they install it</h2><p class="lead">You will find <a href="{{root}}support/#answers">every question</a> on the support page.</p></div>
+  <div class="s5 card">
 {{faq}}
   </div>
 </div></section>

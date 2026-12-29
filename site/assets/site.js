@@ -1,8 +1,7 @@
 /* GeoTag Camera website script.
-   No cookies, no tracking, no third-party requests. The only network call is
-   the form you send, to this site's own api/. The only thing stored is your day/night choice, in
-   localStorage, on your device. Pages can be read without this script; it
-   adds the 3D scene (assets/scene.js), and the demonstrations. */
+   No cookies, no tracking, no third-party requests. The only network call is the form you send, to this site's own api/.
+   Two things are stored, both on your device: your day or night choice, and, until you close the tab, that you have seen the opening.
+   Pages can be read without this script. It adds the drawing (land.js) and the demonstrations (stamp.js). */
 
 /* Store listings. Flip `live` to true once the app is published there; build.py reads this
    object too, so the static HTML and the script always agree. Keep it valid JSON. */
@@ -22,6 +21,11 @@ var STORES = {
     if (stored === 'dark' || stored === 'light') root.setAttribute('data-theme', stored);
   } catch (e) { /* storage blocked: follow the system setting */ }
   if ((root.getAttribute('data-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : '')) === 'dark') root.setAttribute('data-tone', 'night');
+  // The loading screen: the home page only, once per visit, never for people who asked for less movement.
+  try {
+    if (/\/geotagcamera\/(index\.html)?$/.test(location.pathname) && !location.hash && !sessionStorage.getItem('opened') && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('first');
+    sessionStorage.setItem('opened', '1');
+  } catch (e) { /* storage blocked: no loading screen */ }
 })();
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -31,13 +35,11 @@ document.addEventListener('DOMContentLoaded', function () {
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var siteRoot = document.body.getAttribute('data-root') || '';
 
-  /* ---------- day and night: your choice first, then the section on screen ---------- */
-  var toggles = $$('.tone'), nights = $$('[data-night]'), header = $('.top'), hero = $('.hero');
+  /* ---------- day and night: your choice first, then the phone's ---------- */
+  var toggles = $$('.tone'), header = $('.top'), dark = window.matchMedia('(prefers-color-scheme: dark)');
   function tone() {
-    var chosen = root.getAttribute('data-theme'), h = window.innerHeight, end = window.scrollY + h > document.documentElement.scrollHeight - 4;
-    var night = chosen ? chosen === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches || nights.some(function (s) { var r = s.getBoundingClientRect(); return r.top <= h * .3 && r.bottom > h * .4 || end && s.tagName === 'FOOTER'; });
-    var next = night ? 'night' : 'day';
-    if (root.getAttribute('data-tone') !== next) root.setAttribute('data-tone', next);
+    var chosen = root.getAttribute('data-theme'), night = chosen ? chosen === 'dark' : dark.matches;
+    if (night) root.setAttribute('data-tone', 'night'); else root.removeAttribute('data-tone');
     toggles.forEach(function (b) { b.setAttribute('aria-label', night ? 'Switch to day' : 'Switch to night'); });
   }
   toggles.forEach(function (b) { b.addEventListener('click', function () {
@@ -46,23 +48,11 @@ document.addEventListener('DOMContentLoaded', function () {
     try { localStorage.setItem('theme', next); } catch (e) {}
     tone();
   }); });
-
-  /* ---------- scroll: header, tone, and the hero photo coming apart ---------- */
-  var parts = $$('.parts li'), stage = hero && $('.stage', hero);
-  function onScroll() {
-    if (header) header.classList.toggle('on', window.scrollY > (hero ? Math.max(8, hero.offsetHeight - window.innerHeight) : 8));
-    tone();
-    if (!hero) return;
-    var room = hero.offsetHeight - window.innerHeight, v = room > 80 ? Math.max(0, Math.min(1, window.scrollY / room * 1.3)) : 0;
-    stage.dataset.open = v.toFixed(3);
-    hero.classList.toggle('apart', v > .3);
-    parts.forEach(function (l, i) { l.classList.toggle('on', v > [.3, .5, .72][i]); });
-  }
+  dark.addEventListener('change', tone);
+  tone();
+  var onScroll = function () { header.classList.toggle('on', window.scrollY > 8); };
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
   onScroll();
-  var apart = $('#apart');
-  if (apart) apart.addEventListener('click', function () { window.scrollTo({ top: (hero.offsetHeight - window.innerHeight) * .85, behavior: reduced ? 'auto' : 'smooth' }); });
 
   /* ---------- menu ---------- */
   var menuBtn = $('#menu');
@@ -74,53 +64,139 @@ document.addEventListener('DOMContentLoaded', function () {
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && header.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
   }
 
-  /* ---------- controls that move an object in the scene ---------- */
-  var press = function (group, b) { $$('button', group).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); };
-  $$('[data-edit-for]').forEach(function (g) {
-    var st = document.getElementById(g.getAttribute('data-edit-for')), box = $('.verdict', g.parentNode);
-    $$('[data-set]', g).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var k = b.getAttribute('data-set'); st.dataset.edit = k; press(g, b);
-        box.classList.toggle('bad', !!k);
-        $('strong', box).textContent = k ? 'Edited after signing' : 'Unaltered since signing';
-        $('p', box).textContent = k ? 'This photo carries a GeoTag proof, but its pixels or its GPS location and time no longer match it.' : 'The image, including its stamp, and its GPS location and time match the signature exactly.';
-      });
-    });
+  /* ---------- viewfinder corners close in on a picture when it comes into view ---------- */
+  var near = function (el, margin, go) {
+    var io = new IntersectionObserver(function (e) { if (e.some(function (x) { return x.isIntersecting; })) { io.disconnect(); go(); } }, { rootMargin: margin });
+    io.observe(el);
+  };
+  $$('.vf').forEach(function (v) { near(v, '-22% 0px', function () { v.classList.add('seen'); }); });
+
+  /* ---------- the drawing ---------- */
+  var mod = function (n) { return import(new URL(document.body.getAttribute('data-' + n), document.baseURI).href); };
+  var hero = $('.hero');
+  if (hero) opening(hero); else $$('.head .art').forEach(function (c) {
+    mod('land').then(function (m) { m.land(c, { still: reduced, view: function (w) { return { S: w / 360, OX: 0, OY: 0 }; } }); });
   });
-  $$('[data-format-for]').forEach(function (g) {
-    var st = document.getElementById(g.getAttribute('data-format-for')), out = $('.format', g.parentNode), rows = $('.rows', g.parentNode);
-    rows.hidden = true;
-    $$('button', g).forEach(function (b) { b.addEventListener('click', function () { st.dataset.format = b.getAttribute('data-set'); rows.hidden = b.getAttribute('data-set') !== 'csv'; press(g, b); out.textContent = b.getAttribute('data-say'); }); });
-  });
-  $$('[data-steps-for]').forEach(function (g) {
-    var st = document.getElementById(g.getAttribute('data-steps-for'));
-    $$('button', g).forEach(function (b) { b.addEventListener('click', function () { st.dataset.open = b.getAttribute('data-set'); press(g, b); }); });
-  });
-  var fix = $('#fix');
-  if (fix) $$('.head .btn').forEach(function (b) { b.addEventListener('click', function () { fix.dataset.lost = ''; }); });
-  $$('[data-stage="zero"]').forEach(function (s) {
-    var x; s.addEventListener('pointerdown', function (e) { x = e.clientX; });
-    s.addEventListener('click', function (e) { if (Math.abs(e.clientX - x) < 6) { if (s.dataset.lost) s.dataset.lost = ''; else s.dataset.hit = '1'; } });
+  var strip = $('.strip');
+  if (strip) near(strip, '300px', function () {
+    mod('land').then(function (m) { m.land(strip, { strip: true, still: reduced, view: function (w, h) { var S = Math.max(.8, h / 250); return { S: S, OX: w / S / 2 - 172, OY: h / S * .62 - 258 }; } }); });
   });
 
-  /* ---------- the 3D scene: after the page has loaded, and only where the phone can draw it ---------- */
-  var land = $('.land'), form = $('.build form');
-  var nav = navigator.connection || {}, weak = nav.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2);
-  if (form) form.addEventListener('submit', function (e) { e.preventDefault(); });
-  var wake = function () {
-    import(new URL(document.body.getAttribute('data-scene'), document.baseURI).href).then(function (m) {
-      if (form) { // the stamp demonstration loads its own photo, so wait until it is near
-        var go = function () { m.builder(form, $('.build canvas'), siteRoot); };
-        if (weak || !window.IntersectionObserver) go();
-        else { var io = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { io.disconnect(); go(); } }, { rootMargin: '600px' }); io.observe(form); }
-      }
-      if (weak) return;
-      var c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); land.appendChild(c);
-      return m.start(c, siteRoot).catch(function () { root.classList.remove('gl'); c.remove(); });
-    }).catch(function () { /* the still pictures stay */ });
+  function opening(hero) {
+    var cv = $('.art', hero), shot = $('.shot', hero), print = $('.print', hero), take = $('#take'), hold = $('.hold', hero), load = $('.load'), first = root.classList.contains('first');
+    var at = null, stamp = null, map = null;
+    var step = function (p) { if (first) load.style.setProperty('--p', p); };
+    // where the 360 x 470 drawing sits: under the header on a phone, at the right edge of the text column on a wide screen
+    var view = function (w, h) {
+      var S, OX, OY;
+      if (window.innerWidth <= 860) { S = Math.min(w / 360, (h - 74) / 350); OX = (w / S - 360) / 2; OY = (h - 6) / S - 406; }
+      else { var gut = Math.max(parseFloat(getComputedStyle($('.wrap', hero)).paddingLeft), (w - 1200) / 2); S = Math.min((h - 76 - 70) / 344, w * .43 / 312); OX = (w - gut) / S - 338; OY = (76 + h) / 2 / S - 230; }
+      at = { S: S, OX: OX, OY: OY, clear: window.innerWidth > 860 }; // clear: keep the nearest pylon out of the text
+      place();
+      return at;
+    };
+    function box(el, x, y, w, h) { el.style.left = (x + at.OX) * at.S + 'px'; el.style.top = (y + at.OY) * at.S + 'px'; el.style.width = w * at.S + 'px'; if (h) el.style.height = h * at.S + 'px'; }
+    function place() {
+      box(shot, 32, 66, 296, 328);
+      if (!stamp) return;
+      stamp.print(print, line(), map, 312, Math.round(280 * at.S * Math.min(2, window.devicePixelRatio || 1)));
+      box(print, 40, 386 - 280 * print.height / print.width, 280, 280 * print.height / print.width);
+    }
+    function line() {
+      var s = stamp.STAMPS.metro;
+      return { deg: 88, solid: !hero.classList.contains('taken'), lines: [['title', 'Kolkata, West Bengal'], ['body', '7MJCG9VX+GP, EM Bypass, Kolkata, 700105'], s.lines[2], ['body', stamp.now()], ['meta', '\u00b14 m  \u00b7  88\u00b0 E']] };
+    }
+    step(.3);
+    Promise.all([mod('land'), mod('stamp')]).then(function (m) {
+      stamp = m[1]; step(.65);
+      return Promise.all([stamp.load(siteRoot + 'assets/photos/metro-map.webp'), stamp.fonts()]).then(function (r) {
+        map = r[0];
+        var art = m[0].land(cv, { still: reduced, view: view, onshot: function () { hero.classList.add('printed'); } });
+        art.pause(true);
+        step(1);
+        var go = function () { art.pause(false); };
+        if (!first || !load || getComputedStyle(load).opacity !== '1') { root.classList.remove('first'); go(); } else setTimeout(function () {
+          if (getComputedStyle(load).opacity !== '1') { root.classList.remove('first'); return go(); }
+          // the mark flies to where the drawing starts, and the drawing takes over
+          var svg = $('svg', load), a = svg.getBoundingClientRect(), b = cv.getBoundingClientRect();
+          svg.style.transform = 'translate(' + (b.left + (155 + at.OX) * at.S - a.left) + 'px,' + (b.top + (316 + at.OY) * at.S - a.top) + 'px) scale(' + 50 * at.S / a.width + ')';
+          root.classList.add('ready');
+          setTimeout(function () { root.classList.remove('first', 'ready'); go(); }, 330);
+        }, 60);
+        take.addEventListener('click', function () {
+          var on = !hero.classList.contains('taken');
+          art.snap();
+          if (on) { hero.classList.remove('printed'); shot.querySelector('img').loading = 'eager'; }
+          setTimeout(function () { hero.classList.toggle('taken', on); place(); hero.classList.add('printed'); $('span', take).textContent = on ? 'Back to the drawing' : 'Take the photo'; }, reduced ? 0 : 160);
+        });
+        hold.addEventListener('click', function () {
+          var off = hold.classList.toggle('off');
+          art.pause(off); hold.setAttribute('aria-label', off ? 'Play the drawing' : 'Pause the drawing');
+        });
+      });
+    }).catch(function () { root.classList.remove('first'); });
+  }
+
+  /* ---------- the screens: an endless row. After each move the row is renumbered, so that the middle phone always has three on each side ---------- */
+  var reel = $('.reel');
+  if (reel) near(reel, '1000px', function () {
+    var row = $('.row-x', reel), items = $$('li', row), n = items.length, half = n >> 1, cur = 0, off = reduced, hover = false, until = 0, seen = false, timer, byHand = false, say = $('[role=status]', reel), stop = $('.stop', reel), dots = $('.dots', reel);
+    var wide = 0;
+    var middle = function () { row.style.scrollBehavior = 'auto'; row.scrollLeft = half * wide; };
+    items.forEach(function (li, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', $('b', li).textContent);
+      b.addEventListener('click', function () { hand(); go((i - cur + half + n) % n - half); });
+      dots.appendChild(b);
+    });
+    function order() {
+      items.forEach(function (li, i) { li.style.order = (i - cur + half + n) % n; });
+      $$('button', dots).forEach(function (b, i) { if (i === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    }
+    function go(by) { if (by) row.scrollTo({ left: Math.round(row.scrollLeft / wide + by) * wide, behavior: reduced ? 'auto' : 'smooth' }); }
+    function hand() { byHand = true; until = Date.now() + 7000; }
+    function settle() {
+      var by = Math.round(row.scrollLeft / wide) - half;
+      if (by) { cur = (cur + by + n) % n; order(); middle(); if (byHand) say.textContent = $('b', items[cur]).textContent + ', ' + (cur + 1) + ' of ' + n; }
+      byHand = false; reel.classList.add('settled');
+    }
+    row.addEventListener('scroll', function () {
+      if (Math.abs(row.scrollLeft - half * wide) > 2) reel.classList.remove('settled');
+      if (!('onscrollend' in window)) { clearTimeout(timer); timer = setTimeout(settle, 140); }
+    }, { passive: true });
+    row.addEventListener('scrollend', settle);
+    row.addEventListener('pointerdown', hand); row.addEventListener('wheel', hand, { passive: true });
+    row.addEventListener('keydown', function (e) { var d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); hand(); go(d); } });
+    reel.addEventListener('pointerenter', function (e) { hover = e.pointerType === 'mouse'; }); reel.addEventListener('pointerleave', function () { hover = false; });
+    $('.prev', reel).addEventListener('click', function () { hand(); go(-1); });
+    $('.next', reel).addEventListener('click', function () { hand(); go(1); });
+    function label() { stop.classList.toggle('off', off); stop.setAttribute('aria-label', off ? 'Start the slides' : 'Stop the slides'); }
+    stop.addEventListener('click', function () { off = !off; until = 0; label(); });
+    new IntersectionObserver(function (e) { seen = e[0].isIntersecting; }, { threshold: .5 }).observe(row);
+    $$('img', row).forEach(function (i) { i.loading = 'eager'; });
+    new ResizeObserver(function () { wide = pitch(); middle(); }).observe(row);
+    function pitch() { var g = parseFloat(getComputedStyle(row).columnGap) || 0; return items[0].offsetWidth + g; }
+    setInterval(function () { if (!off && seen && !hover && !document.hidden && Date.now() > until && !row.matches(':focus-visible') && reel.classList.contains('settled')) go(1); }, 3200);
+    label(); order(); wide = pitch(); middle();
+  });
+
+  /* ---------- the next page is fetched when you reach for its link ---------- */
+  var fetched = {}, saver = navigator.connection && navigator.connection.saveData;
+  var fetchPage = function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || saver || a.origin !== location.origin || a.pathname === location.pathname || fetched[a.pathname] || a.pathname.slice(-1) !== '/') return;
+    fetched[a.pathname] = 1;
+    var l = document.createElement('link'); l.rel = 'prefetch'; l.href = a.origin + a.pathname; document.head.appendChild(l);
   };
-  if (weak) { if (form) form.addEventListener('input', wake, { once: true }); }
-  else if (document.readyState === 'complete') wake(); else window.addEventListener('load', function () { (window.requestIdleCallback || setTimeout)(wake); });
+  document.addEventListener('pointerover', fetchPage, { passive: true });
+  document.addEventListener('touchstart', fetchPage, { passive: true });
+
+  /* ---------- the demonstrations load when they are near ---------- */
+  var form = $('.build form'), check = $('.proof[data-proof]');
+  if (form) { form.addEventListener('submit', function (e) { e.preventDefault(); }); near(form, '600px', function () { mod('stamp').then(function (m) { return m.builder(form, $('.build canvas'), siteRoot); }); }); }
+  if (check) {
+    if (!window.crypto || !crypto.subtle) $$('[data-do]', check).forEach(function (b) { b.disabled = true; });
+    else near(check, '600px', function () { mod('stamp').then(function (m) { return m.proof(check, siteRoot); }); });
+  }
 
   /* ---------- store badges: STORES is the single switch ---------- */
   $$('[data-store]').forEach(function (el) {
@@ -203,9 +279,10 @@ document.addEventListener('DOMContentLoaded', function () {
     var map = {};
     tocLinks.forEach(function (a) { map[a.getAttribute('href').slice(1)] = a; });
     var tio = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { tocLinks.forEach(function (a) { a.classList.remove('active'); }); var a = map[e.target.id]; if (a) a.classList.add('active'); }
-      });
+      if (!entries.length) return;
+      var at = tocLinks[0];
+      tocLinks.forEach(function (a) { var h = document.getElementById(a.getAttribute('href').slice(1)); if (h && h.getBoundingClientRect().top < window.innerHeight * .3 + 4) at = a; });
+      tocLinks.forEach(function (a) { a.classList.toggle('active', a === at); });
     }, { rootMargin: '-80px 0px -70% 0px' });
     Object.keys(map).forEach(function (id) { var h = document.getElementById(id); if (h) tio.observe(h); });
   }

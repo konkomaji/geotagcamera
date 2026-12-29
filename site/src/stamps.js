@@ -1,7 +1,0 @@
-// Capture times come from each photo's own public record. The cameras saved no position: places are looked up on OpenStreetMap (see the photo credits). Notes are examples.
-export const STAMPS={
- repair:{iso:'IND',at:'22.575454, 88.432257',lines:[['title','Sector V, Kolkata, West Bengal'],['body','7MJCHCGJ+5W, Street Number 13, DN Block, Sector V, Kolkata, 700091'],['data','Lat 22.575454°  Long 88.432257°'],['body','Saturday, 12/02/2011 02:44 PM GMT +05:30'],['note','Road repair, tar laid']]},
- metro:{iso:'IND',at:'22.543801, 88.399304',lines:[['title','Tapuriaghat, Kolkata, West Bengal'],['body','7MJCG9VX+GP, Barun Sengupta Metro Station, EM Bypass, Kolkata, 700105'],['data','Lat 22.543801°  Long 88.399304°'],['body','Saturday, 15/07/2017 05:53 PM GMT +05:30'],['note','Metro station, pillar work']]},
- campus:{iso:'IND',at:'22.574945, 88.362629',lines:[['title','College Street, Kolkata, West Bengal'],['body','7MJCH9F7+X3, University of Calcutta, College Street Campus, Kolkata'],['data','Lat 22.574945°  Long 88.362629°'],['body','Monday, 30/08/2010 02:08 PM GMT +05:30'],['note','Heritage survey, street front']]},
- pier:{iso:'IND',at:'22.484678, 88.392645',lines:[['title','Mukundapur, Kolkata, West Bengal'],['body','7MJCF9MV+V3, Satyajit Ray Metro Station, EM Bypass, Kolkata, 700075'],['data','Lat 22.484678°  Long 88.392645°'],['body','Thursday, 23/06/2016 01:13 PM GMT +05:30'],['note','Pier cap, height check']]}
-}

@@ -1,9 +1,9 @@
 <section class="head"><div class="wrap grid">
-  <div class="a7 mid"><h1>Is a GPS map camera app safe?</h1>
-    <p class="lead">It can be. Every GPS camera needs your camera and your location. The risk is in what else it does with them, and you can check that in five minutes before you install.</p>
-    <div class="seg btns js-only" role="group" aria-label="Show what a stamped photo gives away" data-steps-for="gives-photo"><button type="button" data-set="0" aria-pressed="true">The photo</button><button type="button" data-set="1" aria-pressed="false">What it gives away</button></div>
-    <p class="mt"><a href="#checks">Go to the five checks</a></p></div>
-  {{s_gives}}
+  <div class="a7 mid">{{crumbs}}
+    <h1>Is a GPS map camera app safe? Check these five things first.</h1>
+    <p class="lead">It can be. Every GPS camera needs your camera and your location. The risk is in what else it does with them. You can find out in five minutes, before you install it.</p>
+    <div class="btns"><a class="btn" href="#checks">See the five checks</a><a class="btn alt" href="#ours">How this app does</a></div></div>
+  <figure class="s8"><div class="vf"><img src="{{root}}assets/photos/campus-m.webp" width="720" height="540" alt="GPS map camera photo of College Street, Kolkata: the printed map, address and coordinates tell everyone where it was taken"></div><figcaption class="small mt"><b>Look at what one photo gives away.</b> The street, the exact coordinates, the day and the minute.</figcaption></figure>
 </div></section>
 <div class="wrap"><div class="sheet">
   <section class="row" id="checks"><h2>Five checks before you install</h2><div><ol class="steps">
@@ -17,12 +17,14 @@
     <div><dt>Data</dt><dd>Photos and locations stay on your phone unless you share them. The stamp map asks OpenFreeMap for the map of your area. The address comes from your phone's own service, which is usually Google's. Weather is off until you turn it on.</dd></div>
     <div><dt>Permissions</dt><dd>Camera, location while the camera is open, the location inside photos you check, and internet for maps. Notifications only after you send a report.</dd></div>
     <div><dt>Account</dt><dd>None.</dd></div>
-    <div><dt>Code</dt><dd><a href="https://github.com/konkomaji/geotagcamera">Public</a>, under the GPL. F-Droid rebuilt the current version from it and got a matching file.</dd></div></dl>
+    <div><dt>Code</dt><dd><a href="https://github.com/konkomaji/geotagcamera">Public</a>, under the GPL. F-Droid rebuilds each version from it before it publishes that version.</dd></div></dl>
     <p class="soft">The GitHub and F-Droid versions contain no analytics. The Google Play version can send usage statistics, only if you agree. The <a href="{{root}}privacy/">privacy policy</a> has the full list. See also <a href="{{root}}free-gps-map-camera/">what is free in GeoTag Camera</a>.</p></div></section>
-  <section class="row" id="photo"><h2>The photo can tell too much</h2><div>
+  <section class="row" id="photo"><h2>Your photo can tell strangers too much</h2><div>
     <p>A stamped photo shows its place to everyone who sees it. The file can also carry the exact coordinates, even when you crop the stamp away.</p>
     <p>Before you post a photo in public, ask whether you would print that address under it. Send the original only to the person who needs it.</p></div></section>
   <section class="row" id="questions"><h2>Questions</h2><div>
 {{faq_safe}}
     <p class="small soft">Written by Konko Maji, who makes GeoTag Camera. I have not tested other developers' apps for this page.</p></div></section>
+  <section class="row" id="more"><h2>Read next</h2><div class="guides">
+{{guides}}</div></section>
 </div></div>
