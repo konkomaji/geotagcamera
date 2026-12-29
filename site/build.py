@@ -81,8 +81,8 @@ FAQ = [
      "a short fingerprint of the signing key and whether it is your own phone's key, so you can compare it with the "
      "fingerprint the sender gives you. Ask for the original file: messaging apps often recompress photos."),
     ("Which APK should I download?",
-     "Most phones need the arm64-v8a file (18.0 MB). Older 32-bit phones need armeabi-v7a (15.1 MB). Chromebooks and emulators need x86_64 (18.5 MB). "
-     "If you're not sure, the universal file (49.1 MB) works on all of them. On F-Droid you don't choose: it picks the right one."),
+     "Most phones need the arm64-v8a file (19.3 MB). Older 32-bit phones need armeabi-v7a (16.2 MB). Chromebooks and emulators need x86_64 (19.7 MB). "
+     "If you're not sure, the universal file (50.5 MB) works on all of them. On F-Droid you don't choose: it picks the right one."),
     ("Why won't it install over my old version 1.3.0?",
      "Versions up to 1.3.0 were signed with a development key and 1.4.0 uses the project's permanent key, so Android "
      "treats them as different apps. Uninstall the old version first, then install the current one. Your photos stay in the gallery "
@@ -637,7 +637,7 @@ def structured_data(page):
             "keywords": "free GPS map camera, GPS camera without ads, GPS camera no sign-up, geotag camera, geotag photos, timestamp camera, "
                         "location stamp on photo, offline GPS camera, field survey photos, tamper-evident photos, open source, Android",
             "featureList": FEATURES,
-            "fileSize": "18.0MB",
+            "fileSize": "19.3MB",
             "inLanguage": "en",
             "datePublished": "2026-07-30",
             "dateModified": BUILD_DATE,
@@ -811,7 +811,7 @@ def partials():
         s_proof=stage("photo", photo, "tallstage", ident="proof-photo", edit=""), s_check=stage("photo", photo, "s8", hint=True, ident="check-photo", edit=""),
         s_steps=stage("photo", photo, "s8", "open", hint=True, ident="steps-photo", open="1"),
         s_files=stage("files", "The four example photos arranged as rows, as pins on a map, as a joined shape or as report pages", "tallstage", ident="files-stage", format="kml"),
-        s_blocks=stage("blocks", "Four blocks as tall as the four download files are large: 18.0, 15.1, 18.5 and 49.1 megabytes", "s8", hint=True, sizes="18.0,15.1,18.5,49.1",
+        s_blocks=stage("blocks", "Four blocks as tall as the four download files are large: 19.3, 16.2, 19.7 and 50.5 megabytes", "s8", hint=True, sizes="19.3,16.2,19.7,50.5",
                        abi="arm64-v8a,armeabi-v7a,x86_64,universal", pick="arm64-v8a"),
         s_zero=stage("zero", "The logo ring stretched into a large zero with a green ball inside", "s8", "zero", hint=True, tall="1"),
         s_mark=stage("zero", "The logo ring with its green ball fallen out. Pressing a button puts it back", "s8", "lost", ident="fix", hint=True, lost="1"),
