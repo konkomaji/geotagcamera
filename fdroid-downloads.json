@@ -1,4 +1,10 @@
 {
   "total": 0,
-  "weeks": {}
+  "weeks": {
+    "2026-12-21": {
+      "http02.fdroid.net": 0,
+      "http03.fdroid.net": 0,
+      "http04.fdroid.net": 0
+    }
+  }
 }
